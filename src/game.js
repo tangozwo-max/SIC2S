@@ -23,7 +23,7 @@ addEventListener("keydown", e => {
   if (k.startsWith("arrow")) e.preventDefault(); if (KEYMAP[k] === "u" && isPlay()) { if (!e.repeat) upKey(1); } else if (KEYMAP[k] && isPlay()) inp[KEYMAP[k]] = 1; if (e.repeat) return;
   if (k === "escape" || k === "p") { if (UI.studyOpen()) UI.study(false); else if (isPlay()) UI.pause(!G.paused); }
   if (k === "c") { G.camMode = (G.camMode + 1) % 3; UI.toast(["Chase camera", "Beach camera", "Front camera"][G.camMode]); }
-  if (k === "m") UI.sound(); if (k === "h") UI.toggleKeys(); if (k === "l" && (G.state === "PADDLE" || G.state === "WALK" || G.state === "CARD")) { UI.card(null); card = null; toLineup(); } if (k === "t" && isPlay()) UI.pause(!G.paused); if (k === "g" || k === "b") UI.study(!UI.studyOpen());
+  if (k === "m") UI.sound(); if (k === "n") musicNext(); if (k === "h") UI.toggleKeys(); if (k === "l" && (G.state === "PADDLE" || G.state === "WALK" || G.state === "CARD")) { UI.card(null); card = null; toLineup(); } if (k === "t" && isPlay()) UI.pause(!G.paused); if (k === "g" || k === "b") UI.study(!UI.studyOpen());
 });
 addEventListener("keyup", e => { const k = e.key.toLowerCase(); if (e.code === "Space") release(); if (KEYMAP[k] === "u") upKey(0); else if (KEYMAP[k]) inp[KEYMAP[k]] = 0; });
 addEventListener("blur", () => { inp.l = inp.r = inp.u = inp.d = inp.q = inp.e = inp.act = tapU.on = tapU.fast = 0; if (isPlay() && !G.auto) UI.pause(true); });
@@ -83,7 +83,7 @@ function impactCheck(dt) {
 }
 /* out of breath: heavy breathing until recovered */
 function breathing(dt) { P.hv = damp(P.hv || 0, P.puff && P.dive < 0 && P.chg < 0 && !P.swim ? (P.brN % 2 ? .011 : -.005) : 0, 3.2, dt); // chest rises with the in-breath, sinks with the out-breath
-  if (P.stam < .22) P.puff = true; if (P.stam > .5) P.puff = false; if (!P.puff || P.held > 0 || P.dive >= 0) { P.brT = .1; return; } P.brT -= dt; if (P.brT <= 0) { P.brN++; { const o = P.brN % 2 === 0, tired = ss(.5, .05, P.stam), len = sfx.pant(o, lerp(.12, .34, tired)); if (len) { P.brT = len + (o ? lerp(.42, .16, tired) : lerp(.85, .24, tired)); return; } } const out = P.brN % 2 === 0; sfx.breath(out, lerp(1.15, .45, P.stam)); P.brT = lerp(.52, .85, P.stam) * (out ? 1.15 : .9); } }
+  if (P.stam < .22) P.puff = true; if (P.stam > .5) P.puff = false; if (!P.puff || P.held > 0 || P.dive >= 0) { P.brT = .1; return; } P.brT -= dt; if (P.brT <= 0) { P.brN++; { const o = P.brN % 2 === 0, tired = ss(.5, .05, P.stam), len = sfx.pant(o, lerp(.12, .34, tired)); if (len) { P.brT = len + (o ? lerp(.40, .16, tired) : lerp(1.15, .42, tired)); return; } } const out = P.brN % 2 === 0; sfx.breath(out, lerp(1.15, .45, P.stam)); P.brT = lerp(.52, .85, P.stam) * (out ? 1.15 : .9); } }
 function sandCloud(n, z) { for (let i = 0; i < n; i++) { const g = landH(P.x, z); emit(3, [P.x + rnd(-.35, .35), g + rnd(.02, .15), z + rnd(-.3, .3)], [rnd(-.5, .5), rnd(.15, .6), rnd(-.3, .5)], rnd(.10, .28), rnd(1, 2), .5, .28, .25, 1.4); } }
 function updatePaddle(dt) {
   if (P.wm) { updateWash(dt); return; } if (P.under) { updateUnder(dt); return; } if (P.swim) { updateSwim(dt); return; }
@@ -195,18 +195,20 @@ function updateWalk(dt) {
 
 // ================= riding =================
 const repeat = n => Math.pow(.72, n);
-function award(id, name, pts, quiet) { if (!R) return; const n = R.n[id] = (R.n[id] || 0) + 1, near = 1 + .45 * Math.exp(-Math.max(0, R.p) / 6), v = Math.round(pts * near * repeat(n - 1) * lerp(.72, 1.25, clamp((R.w.base - 1.2) / 4, 0, 1))); R.pts += v; R.lines.push(name); if (!quiet) UI.trick(name, v, near > 1.2 && id !== "take"); if (id !== "take" && id !== "bt") sfx.score(clamp(v / 150, .2, 1)); }
+function award(id, name, pts, quiet) { if (!R) return; const n = R.n[id] = (R.n[id] || 0) + 1, near = 1 + .45 * Math.exp(-Math.max(0, R.p) / 6), v = Math.round(pts * near * repeat(n - 1) * lerp(.72, 1.25, clamp((R.w.base - 1.2) / 4, 0, 1))); R.pts += v; R.lines.push(name); if (!quiet) UI.trick(name, v, near > 1.2 && id !== "take"); if (v > 70 && id !== "take" && id !== "bt" && id !== "tube" && !G.auto && Math.random() < .5) crowdCheers(); if (id !== "take" && id !== "bt") sfx.score(clamp(v / 150, .2, 1)); }
+/* she is happy about a good ride, a tube or a landed air */
+function happy(p = 1) { if (G.auto || G.t < (G.hpT || 0) || Math.random() > p || !(G.state === "RIDE" || G.state === "KICK" || G.state === "PADDLE") || P.wm || P.under) return; G.hpT = G.t + 14; const s = pickSay("happy"); UI.speak(VOICES[s].t); if (!clip(s, .5)) sfx.yell(1, .7); }
 const judge = pts => 10 * (1 - Math.exp(-pts / 1350));
 /* a wave that was only ridden lying down gives no score */
 function finishProne(msg) { const x = R.x, z = actor.pos[2]; resetP({ x, z, psi: Math.PI, v: 3, grace: 1 }); if (msg) UI.say(msg, ""); }
 function finish(title, clean) {
   if (R.prone) { finishProne(title); return 0; }
-  if (R.tubeT > .4) bankTube(clean); const sc = Math.round(judge(R.pts * (clean ? 1 : .82)) * 100) / 100; card = { t: 0, title, clean, score: sc, time: R.t, tube: R.bestTube, lines: R.lines.slice(-9), n: R.n };
+  if (R.tubeT > .4) bankTube(clean); const sc = Math.round(judge(R.pts * (clean ? 1 : .82)) * 100) / 100; if (clean && sc >= 4) setTimeout(() => happy(), 600); card = { t: 0, title, clean, score: sc, time: R.t, tube: R.bestTube, lines: R.lines.slice(-9), n: R.n };
   if (!G.auto) { G.scores.push(sc); if (sc > G.best) { G.best = sc; card.pb = true; try { localStorage.setItem("surfgame.best", sc); } catch (e) { } } }
   if (clean && !G.auto) { G.scores.pop(); card = null; kick(title); return sc; } P.x = R.x; P.z = crestZ(R.w, R.x) + 2; if (clean) { W = { t: 0, clean: true, x: R.x, z: crestZ(R.w, R.x) - 2.5 }; G.state = "CARD"; UI.card(card); } return sc;
 }
 function wipe(title, sub, flip) { if (R) { finish(title, false); if (card) card.sub = sub; } else card = null; const p = actor.pos.slice(), v = R ? [D.dir * R.v * .5, 3.2, 2.5] : [0, 3, 4]; W = { t: 0, p, v, title, sub, x: p[0], z: p[2], flip }; if (flip) { W.v = [D.dir * .6, 2.6, D.c + 2.4]; W.p[1] = Math.max(W.p[1], seaY(p[0], p[2])) + .3; P.sit = 0; } if (!R) UI.say(title, sub, "bad"); G.state = "WIPE"; cam.shake = 1.4; G.slow = .45; sfx.wipe(); for (let i = 0; i < 60; i++) emit(i % 3 ? 1 : 0, p, [rnd(-4, 4), rnd(1, 6), rnd(-3, 4)], i % 3 ? rnd(.02, .06) : rnd(.25, .6), rnd(.7, 1.3), .9, i % 3 ? 0 : .7, i % 3 ? 9.8 : 3); }
-function bankTube(ok) { const s = R.tubeT; R.bestTube = Math.max(R.bestTube, s); R.tubeT = 0; if (ok && s > 1.8 && !G.auto) crowdCheers(); if (ok) award("tube", s > 3 ? "Deep barrel " + s.toFixed(1) + " s" : "Tube " + s.toFixed(1) + " s", 46 * s * (1 + .20 * s)); }
+function bankTube(ok) { const s = R.tubeT; R.bestTube = Math.max(R.bestTube, s); R.tubeT = 0; if (ok && s > 1.5 && !G.auto) { crowdCheers(); setTimeout(() => happy(), 500); } if (ok) award("tube", s > 3 ? "Deep barrel " + s.toFixed(1) + " s" : "Tube " + s.toFixed(1) + " s", 46 * s * (1 + .20 * s)); }
 function endTurn() { // a turn is over: name it and score it
   const r = R.rot, a = Math.abs(r), pw = clamp(R.vMax / 9.5, .5, 1.5), back = R.thx; if (a > .75) {
     const sq = R.snq, sd = D.dir > 0 ? "Backside " : "Frontside "; R.snq = null; const lk = R.t - R.bt < 1.9 ? 1.35 : 1; // regular stance: going right with the wave behind you = backside
@@ -281,7 +283,7 @@ function updateAir(dt, w) {
   const good = -.55, near = wrapPi(good - (a.th0 + a.spin)); if (Math.abs(st) > .05) a.w = damp(a.w, st * 6.4, 7, dt); else a.w = damp(a.w, clamp(near / Math.max(left, .16), -5.5, 5.5), 9, dt); a.spin += a.w * dt; R.th = a.th0 + a.spin; R.m = lerp(.97, .80, clamp(a.t / a.T, 0, 1));
   const Fr = faceFrame(w, R.x, R.m), flat = V.norm([dir, 0, 0]), sea1 = V.norm([0, .35, -1]), F = V.add(V.mul(flat, Math.cos(R.th)), V.mul(sea1, Math.sin(R.th))), k = ss(.8, 0, a.y), N = V.norm(V.lerp(V.norm([0, 1, .35]), Fr.N, k)), base = V.mad(Fr.P, Fr.N, .04);
   setBoard([base[0], base[1] + Math.max(a.y, 0), base[2] + .35 * Math.sin(Math.PI * clamp(a.t / a.T, 0, 1))], V.sub(F, V.mul(N, V.dot(F, N))), N); actor.shA = ss(2, 0, a.y); const u = V.norm(toBoard(V.norm(V.add(V.mul(actor.Y, .8), [0, .4, 0])))); R.crouch = damp(R.crouch, a.t < a.T * .7 ? 1.0 : .55, 8, dt); const ps = poseStand(u, R.crouch, clamp(a.w * .10, -.8, .8), .55, 0, G.t); if (a.top > .5) { const g = ss(.15, .35, a.t) * ss(a.T, a.T * .72, a.t); ps.haR = V.lerp(ps.haR, [-.24, .09, .02], g); } actor.pose = ps; actor.shade = 1;
-  if (a.y <= 0 && a.vy < 0) { const err = Math.abs(wrapPi(good - R.th)), turns = Math.abs(a.spin); R.air = null; R.gap = true; if (err > 1.25) { wipe("Dug a rail", "Land with the nose pointing down the line"); return; } R.th = wrapPi(R.th); R.m = .80; R.rot = 0; R.om = 0; R.v = clamp(R.v * .92 + 1, 5, 15); cam.shake = .5; sfx.splash(.7); const f = turns > 5.2 ? "360 air" : turns > 2.9 ? "Air reverse" : "Air"; award("air" + f, f + "  " + a.top.toFixed(1) + " m", 70 + a.top * 62 + Math.max(0, turns - 1.6) * 42); for (let i = 0; i < 30; i++) emit(i % 2, V.add(actor.pos, [rnd(-.6, .6), .05, rnd(-.4, .4)]), [rnd(-2.5, 2.5), rnd(.8, 3), rnd(-1, 2.5)], i % 2 ? rnd(.02, .05) : rnd(.15, .4), .7, .8, .5, 7); }
+  if (a.y <= 0 && a.vy < 0) { const err = Math.abs(wrapPi(good - R.th)), turns = Math.abs(a.spin); R.air = null; R.gap = true; if (err > 1.25) { wipe("Dug a rail", "Land with the nose pointing down the line"); return; } R.th = wrapPi(R.th); R.m = .80; R.rot = 0; R.om = 0; R.v = clamp(R.v * .92 + 1, 5, 15); cam.shake = .5; sfx.splash(.7); const f = turns > 5.2 ? "360 air" : turns > 2.9 ? "Air reverse" : "Air"; award("air" + f, f + "  " + a.top.toFixed(1) + " m", 70 + a.top * 62 + Math.max(0, turns - 1.6) * 42); setTimeout(() => happy(.7), 250); for (let i = 0; i < 30; i++) emit(i % 2, V.add(actor.pos, [rnd(-.6, .6), .05, rnd(-.4, .4)]), [rnd(-2.5, 2.5), rnd(.8, 3), rnd(-1, 2.5)], i % 2 ? rnd(.02, .05) : rnd(.15, .4), .7, .8, .5, 7); }
 }
 /* pitched over the falls: nose digs in, the tail comes over the head, surfer and board turn over together */
 function poseFlip(dt) {
@@ -367,7 +369,7 @@ function step(dt) {
   waveSpray(dt); updateParts(dt); updateCamera(dt); if (G.auto && !G.title) G.auto = false;
 }
 function frame(now) {
-  requestAnimationFrame(frame); let raw = Math.min(.1, (now - last) / 1000); last = now; pollPad(); if (G.paused || UI.studyOpen() || document.hidden) return;
+  requestAnimationFrame(frame); let raw = Math.min(.1, (now - last) / 1000); last = now; pollPad(); musicTick(raw); if (G.paused || UI.studyOpen() || document.hidden) return;
   acc += raw * G.slow; let n = 0; while (acc >= STEP && n < 12) { step(STEP); acc -= STEP; n++; } if (n === 12) acc = 0; render(); audioTick(); hudT += raw; if (hudT > .05) { UI.tick(hudT); hudT = 0; }
   fpsT += raw; fpsN++; if (fpsT > 1.2) { const f = fpsN / fpsT; G.fps = f; fpsT = fpsN = 0; const o = resScale; if (f < 42) resScale = Math.max(.45, resScale * .85); else if (f > 57 && resScale < 1) resScale = Math.min(1, resScale * 1.08); if (Math.abs(o - resScale) > .01) resize(); }
 }

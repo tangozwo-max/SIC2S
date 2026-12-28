@@ -1,4 +1,4 @@
-# SIC2S: Sorry I Came To Surf
+# Sorry I came 2 surf!
 
 A realistic surf game for the browser, in plain WebGL 2.
 
@@ -14,12 +14,13 @@ Open `index.html` in a browser (needs WebGL 2). No build step, no libraries, no 
 | `src/game.js` | Input, paddling, dive rules, ride physics, scoring, cameras, autopilot |
 | `src/swim.js` | Easy/Real values (`DIFF`), energy (`spend`, `rest`), washing machine, swimming up under water, swimming to the board on the leash, diving without the board |
 | `src/moves.js` | Sections that close out ahead (`planSection`), riding out over the back (`kick`), bailing (`bail`), lip hits (`lipContact`), broken board and snapped leash (`boardFate`), chicken dive |
-| `src/crowd.js` | The other surfers: line-up, two or three on one wave (`squabble`), getting out of the way (`dodge`, `jumpOff`), trouble after a collision. How each one surfs: `STYLES` |
-| `src/voices.js` | Recorded shouts, breathing and coughing (mp3 as text). Which clip is used when: `SAY` in `src/audio.js`. Open `sounds.html` to listen to every clip |
+| `src/crowd.js` | The other surfers: line-up, two or three on one wave (`squabble`), getting out of the way (`dodge`, `jumpOff`), trouble after a collision, conversations in the line-up (`updateTalks`), cheering (`crowdCheers`). How each one surfs: `STYLES` |
+| `src/voices.js` | Recorded shouts, conversations, cheers, breathing and coughing (mp3 as text). Which clip is used when: `SAY`, `TEMPER` (angry, by language) and `CHEER` in `src/audio.js`. Open `sounds.html` to listen to every clip |
+| `src/music.js`, `music/` | Background music (made with Suno). Tracks are listed in `TRACKS`, loudness in `MUSIC_VOL` |
 | `src/audio.js`, `src/ui.js` | Sound, menus and HUD |
 
 Easy or Real is chosen on the title screen. Most balance numbers are in `DIFF` at the top of `src/swim.js`.
 
-Controls: W paddle or walk, tap W fast (or tap, then hold) = sprint or run, Q and Shift still work too, Space while running = jump on the board, A D turn, S stall, let go, or lean back while sitting (turns fast), Space hold = load duck dive, let go = dive, Space = stand up / air at the lip, E radical turn (riding) or chicken dive (paddling). Riding up over the shoulder leaves the wave. Space while riding away from the wave (or held on the face) = jump off feet first, W + Space on the face = dive through the wave, up and over a very steep wave = thrown off without the board, F shout, C camera, L line-up, P pause, G duck dive study, M sound, H show or hide the key list. Without the board: W swim, A D turn, S pull the leash, hold Space = dive down. Gamepad and touch work too.
+Controls: W paddle or walk, tap W fast (or tap, then hold) = sprint or run, Q and Shift still work too, Space while running = jump on the board, A D turn, S stall, let go, or lean back while sitting (turns fast), Space hold = load duck dive, let go = dive, Space = stand up / air at the lip, E radical turn (riding) or chicken dive (paddling). Riding up over the shoulder leaves the wave. Space while riding away from the wave (or held on the face) = jump off feet first, W + Space on the face = dive through the wave, up and over a very steep wave = thrown off without the board, F shout, C camera, L line-up, P pause, G duck dive study, M sound, N next track or no music, H show or hide the key list. Without the board: W swim, A D turn, S pull the leash, hold Space = dive down. Gamepad and touch work too.
 
 URL switches: `?ft=8&per=14&ang=-20`, `?start=paddle` (beach), `?start=inside`, `?start=lineup`, `?touch`, `?mode=easy` or `?mode=real`, `?crowd=0` to `?crowd=24`.
