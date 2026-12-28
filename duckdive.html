@@ -1,0 +1,286 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Duck dive study</title>
+<style>
+*{box-sizing:border-box}
+body{margin:0;background:#0b2238;color:#fff;font:13px/1.3 system-ui,Arial,sans-serif;min-width:1280px}
+header{display:flex;align-items:center;gap:16px;padding:8px 16px}
+header h1{font-size:18px;margin:0;letter-spacing:.06em}
+header a{color:#ffd54a;font-size:13px}
+header span{opacity:.7;font-size:12px}
+#grid{display:grid;grid-template-columns:62px repeat(6,196px);gap:4px;padding:0 16px;width:max-content}
+.rl{display:flex;align-items:center;justify-content:center;font-weight:700;letter-spacing:.1em;font-size:12px;color:#9fd4ff}
+.cell{position:relative;width:196px;height:142px;border-radius:6px;overflow:hidden;border:1px solid rgba(255,255,255,.25)}
+.cell canvas{width:196px;height:124px;display:block}
+.cell .lb{position:absolute;left:0;right:0;bottom:0;height:18px;text-align:center;font-size:11px;font-weight:700;background:rgba(5,30,60,.9);padding:2px 4px}
+.cell .nm{position:absolute;right:4px;bottom:3px;font-size:10px;background:rgba(5,30,60,.72);padding:1px 6px;border-radius:8px;opacity:.9}
+#loopbox{position:relative;margin:6px 16px 6px;width:340px}
+#loop{width:340px;height:191px;display:block;border-radius:8px;border:1px solid rgba(255,255,255,.3)}
+#loopbox button{position:absolute;right:8px;top:8px;background:rgba(5,30,60,.8);color:#fff;border:1px solid rgba(255,255,255,.6);border-radius:16px;padding:6px 14px;font-size:13px;font-weight:700;cursor:pointer}
+#legend{position:absolute;left:400px;top:0;width:520px;font-size:13px;opacity:.9}
+#legend li{margin:4px 0}
+#wrap{position:relative}
+body.embed{min-width:0;background:transparent;padding-bottom:30px}
+body.embed header span,body.embed header a,body.embed #legend,body.embed .rl,body.embed .cell .nm{display:none}
+body.embed header{padding:8px 60px 4px 14px}
+body.embed #grid{width:auto;grid-template-columns:repeat(3,1fr);gap:8px;padding:0 14px}
+body.embed .cell{width:auto;height:auto;background:rgba(10,40,80,.8)}
+body.embed .cell canvas{width:100%;height:auto;aspect-ratio:392/248}
+body.embed .cell .lb{position:static;height:auto;min-height:40px;font-size:14px;line-height:1.25;padding:6px 8px;background:rgba(5,30,60,.9)}
+body.embed #loopbox{width:min(640px,calc(100% - 28px));margin:10px 14px}
+body.embed #loop{width:100%;height:auto;aspect-ratio:16/9}
+body.embed #loopbox #playBtn{display:block}
+body.embed{display:flex;flex-direction:column;height:100vh;padding-bottom:6px}
+body.embed #wrap{order:1;flex:1 1 auto;min-height:0;display:flex;flex-direction:column;align-items:center}
+body.embed #grid{order:2;flex:0 0 auto;grid-template-columns:repeat(6,1fr);margin-bottom:4px}
+body.embed #loopbox{flex:0 0 auto;width:min(100%,calc((100vh - 255px)*1.92));margin:0 auto}
+body.embed #loop{height:auto;width:100%;aspect-ratio:960/500}
+body.embed .cell .lb{min-height:0;font-size:12px;padding:4px 6px}
+body.embed .cell{cursor:pointer;border:2px solid rgba(255,255,255,.25)}
+.cell.hi{border-color:#ffd54a !important;box-shadow:0 0 14px #ffd54a}
+#sent{display:none;text-align:center;font-size:15px;font-weight:600;padding:4px 16px;min-height:24px;color:#fff}
+body.embed #sent{display:block;order:3}
+body.embed #loopbox button{padding:8px 14px}
+@media(max-width:900px){body.embed #grid{grid-template-columns:repeat(3,1fr)}body.embed #loopbox{max-width:100%}body.embed .cell .lb{font-size:11px}}
+#loopbox #playBtn{display:none;position:absolute;left:8px;right:auto;top:8px;min-height:44px;background:#ffd54a;color:#0b2238;border:0;border-radius:22px;padding:6px 18px;font:800 15px system-ui;cursor:pointer}
+</style></head><body>
+<header><h1>DUCK DIVE STUDY</h1><span>six positions &times; three cameras. Water line is blue, the board is always white.</span><a href="index.html">&larr; back to the game</a></header>
+<div id="grid"></div>
+<div id="wrap"><div id="loopbox"><canvas id="loop" width="960" height="500"></canvas><button id="camBtn">Camera: side</button><button id="playBtn">PLAY</button></div>
+<div id="legend"><b>The dive in 2.2 s</b> (fixed time step, loops)<ol>
+<li>Paddle hard, prone, keep speed</li><li>Hands on the rails at the chest, arms straight</li><li>Push: the nose goes down about 45&deg; under the surface</li><li>Foot or knee pushes the tail under</li><li>Level glide under the foam</li><li>Nose angles up, buoyancy lifts you, paddle on</li></ol>
+<div style="opacity:.65;font-size:12px">Numbers come from one table, DIVE_POSES, at the top of the script.</div></div></div>
+<div id="sent">Hover or tap a frame to freeze the dive on that pose.</div>
+<canvas id="gl" width="960" height="500" style="display:none"></canvas>
+<script>
+// ===================== THE ONE TABLE =====================
+// name; t = seconds on the 2.2 s loop; depth_m = board centre below water (+ = under);
+// pitch_deg: board pitch, negative = nose down; chestUp 0..1 chest raised on straight arms;
+// armsStraight 0..1; tailPush 0..1 foot/knee pressing on the tail; foamZ = centre of foam band (null = none).
+// Sources: references/research.md duck-dive phases 1-6.
+const DIVE_POSES=[
+ {name:"Paddle hard",   t:0.00, depth_m:0.00, pitch_deg:  0, chestUp:0.25, armsStraight:0.0, tailPush:0.0, foamZ:null},  // phase 1: prone, paddle hard, keep speed
+ {name:"Grip, arms straight", t:0.40, depth_m:0.02, pitch_deg: -6, chestUp:1.00, armsStraight:1.0, tailPush:0.0, foamZ:null},  // phases 2+3a: grip rails near chest, straight arms start pushing the nose
+ {name:"Nose down 45°",  t:0.80, depth_m:0.50, pitch_deg:-45, chestUp:0.85, armsStraight:1.0, tailPush:0.0, foamZ:null},  // phase 3: nose down and forward about 45 degrees
+ {name:"Push the tail", t:1.20, depth_m:0.85, pitch_deg:-28, chestUp:0.30, armsStraight:0.6, tailPush:1.0, foamZ:-0.3},  // phase 4: knee or foot presses tail under, foam arrives
+ {name:"Level glide",   t:1.65, depth_m:0.95, pitch_deg:  0, chestUp:0.00, armsStraight:0.3, tailPush:0.2, foamZ:0.0},   // phase 5: board levels out under the water, foam rolls over the back
+ {name:"Nose up, rise", t:2.00, depth_m:0.45, pitch_deg: 28, chestUp:0.00, armsStraight:0.0, tailPush:0.0, foamZ:null}   // phase 6: nose angled up, buoyancy lifts you, paddle on
+];
+const LOOP_T=2.2;
+
+// ===================== WebGL setup =====================
+const glc=document.getElementById("gl"),GW=960,GH=500;
+const gl=glc.getContext("webgl",{antialias:true,alpha:false})||glc.getContext("experimental-webgl");
+function sh(t,s){const x=gl.createShader(t);gl.shaderSource(x,s);gl.compileShader(x);if(!gl.getShaderParameter(x,gl.COMPILE_STATUS))console.error(gl.getShaderInfoLog(x));return x;}
+const prog=gl.createProgram();
+gl.attachShader(prog,sh(gl.VERTEX_SHADER,`attribute vec3 aP;attribute vec3 aN;uniform mat4 uVP,uM;uniform float uModeV,uTV;varying vec3 vW,vN;
+void main(){vec4 w=uM*vec4(aP,1.0);
+ if(uModeV>2.5){w.y+=0.035*sin(w.x*3.0+uTV*1.6)*sin(w.z*2.3+uTV*1.2)+0.02*sin(w.z*5.0-uTV*2.0+w.x);}
+ vW=w.xyz;vN=mat3(uM)*aN;gl_Position=uVP*w;}`));
+gl.attachShader(prog,sh(gl.FRAGMENT_SHADER,`precision mediump float;varying vec3 vW,vN;uniform vec4 uC;uniform float uTint,uMode,uT;
+void main(){
+ if(uMode>1.5&&uMode<2.5){ // backdrop: sky above, turquoise-to-deep-blue below
+  float y=vW.y;
+  vec3 sky=mix(vec3(0.82,0.93,0.98),vec3(0.35,0.66,0.92),clamp(y/9.0,0.0,1.0));
+  vec3 wat=mix(vec3(0.42,0.86,0.86),vec3(0.043,0.24,0.43),clamp(-y/2.4,0.0,1.0));
+  gl_FragColor=vec4(y>0.0?sky:wat,1.0);return;}
+ if(uMode>2.5){ // rippled surface
+  float s=0.5+0.5*sin(vW.x*3.0+uT*1.6)*sin(vW.z*2.3+uT*1.2);
+  vec3 sc=vec3(0.165,0.62,0.75)*(0.88+0.2*s)+vec3(0.06,0.1,0.1)*pow(s,3.0);
+  gl_FragColor=vec4(sc,uC.a);return;}
+ vec3 n=normalize(vN);if(!gl_FrontFacing)n=-n;
+ vec3 L=normalize(vec3(-0.35,0.9,0.4));
+ float d=max(dot(n,L),0.0);float amb=0.62+0.18*n.y;
+ vec3 c=uC.rgb*(amb+0.55*d);
+ float u=clamp(-vW.y*5.0,0.0,1.0)*uTint;
+ c=mix(c,c*vec3(0.7,0.88,1.0)+vec3(0.0,0.03,0.08),u);
+ gl_FragColor=vec4(c,uC.a);}`));
+gl.bindAttribLocation(prog,0,"aP");gl.bindAttribLocation(prog,1,"aN");gl.linkProgram(prog);gl.useProgram(prog);
+const U=n=>gl.getUniformLocation(prog,n);
+const uVP=U("uVP"),uM=U("uM"),uC=U("uC"),uTint=U("uTint"),uMode=U("uMode"),uModeV=U("uModeV"),uT=U("uT"),uTV=U("uTV");
+// ---- soft foam sprites
+const sp=gl.createProgram();
+gl.attachShader(sp,sh(gl.VERTEX_SHADER,`attribute vec2 aQ;uniform mat4 uVP;uniform vec3 uCen,uR,uUp;uniform float uS;varying vec2 vUV;
+void main(){vUV=aQ*0.5+0.5;gl_Position=uVP*vec4(uCen+(uR*aQ.x+uUp*aQ.y)*uS,1.0);}`));
+gl.attachShader(sp,sh(gl.FRAGMENT_SHADER,`precision mediump float;varying vec2 vUV;uniform sampler2D uTex;uniform float uA;
+void main(){vec4 t=texture2D(uTex,vUV);gl_FragColor=vec4(1.0,1.0,1.0,t.a*uA);}`));
+gl.bindAttribLocation(sp,0,"aQ");gl.linkProgram(sp);
+const sVP=gl.getUniformLocation(sp,"uVP"),sCen=gl.getUniformLocation(sp,"uCen"),sR=gl.getUniformLocation(sp,"uR"),sUp=gl.getUniformLocation(sp,"uUp"),sS=gl.getUniformLocation(sp,"uS"),sA=gl.getUniformLocation(sp,"uA"),sTex=gl.getUniformLocation(sp,"uTex");
+const quadB=gl.createBuffer();gl.bindBuffer(gl.ARRAY_BUFFER,quadB);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array([-1,-1,1,-1,-1,1,1,1]),gl.STATIC_DRAW);
+const foamTex=(function(){const c=document.createElement("canvas");c.width=c.height=64;const x=c.getContext("2d");
+ const g=x.createRadialGradient(32,32,0,32,32,32);g.addColorStop(0,"rgba(255,255,255,1)");g.addColorStop(0.35,"rgba(255,255,255,0.7)");g.addColorStop(0.7,"rgba(255,255,255,0.2)");g.addColorStop(1,"rgba(255,255,255,0)");
+ x.fillStyle=g;x.fillRect(0,0,64,64);const t=gl.createTexture();gl.bindTexture(gl.TEXTURE_2D,t);
+ gl.texImage2D(gl.TEXTURE_2D,0,gl.RGBA,gl.RGBA,gl.UNSIGNED_BYTE,c);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MIN_FILTER,gl.LINEAR);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_MAG_FILTER,gl.LINEAR);
+ gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_S,gl.CLAMP_TO_EDGE);gl.texParameteri(gl.TEXTURE_2D,gl.TEXTURE_WRAP_T,gl.CLAMP_TO_EDGE);return t;})();
+const FOAM=[];(function(){let s=7;const r=()=>{s=(s*16807)%2147483647;return s/2147483647;};
+ for(let i=0;i<170;i++)FOAM.push({dz:(r()+r()+r()-1.5)*1.7,dx:(r()-0.5)*1.2,dy:(r()+r()-1)*0.5,sz:0.2+0.6*r(),ph:r()*6.28,sp:(0.5+r())*(r()<0.5?1:-1),rad:0.08+0.18*r()});})();
+let RT=0;
+const surfM=(function(){const P=[],N=[],I=[],G=80,E=20;for(let j=0;j<=G;j++)for(let i=0;i<=G;i++){P.push(-E+2*E*i/G,0,-E+2*E*j/G);N.push(0,1,0);}
+ for(let j=0;j<G;j++)for(let i=0;i<G;i++){const a=j*(G+1)+i,b=a+G+1;I.push(a,b,a+1,a+1,b,b+1);}return mkMesh(P,N,I);})();
+function drawFoam(cam,VP,zc,fa){
+ const e=cam.e,c=cam.c;let f=[c[0]-e[0],c[1]-e[1],c[2]-e[2]];let l=Math.hypot(...f);f=f.map(v=>v/l);
+ let r=[-f[2],0,f[0]];l=Math.hypot(...r);r=r.map(v=>v/l);const u=[r[1]*f[2]-r[2]*f[1],r[2]*f[0]-r[0]*f[2],r[0]*f[1]-r[1]*f[0]];
+ gl.useProgram(sp);gl.uniformMatrix4fv(sVP,false,VP);gl.uniform3fv(sR,r);gl.uniform3fv(sUp,u);
+ gl.activeTexture(gl.TEXTURE0);gl.bindTexture(gl.TEXTURE_2D,foamTex);gl.uniform1i(sTex,0);
+ gl.bindBuffer(gl.ARRAY_BUFFER,quadB);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,2,gl.FLOAT,false,0,0);gl.disableVertexAttribArray(1);
+ for(const p of FOAM){const a=p.ph+RT*p.sp*1.6;
+  gl.uniform3f(sCen,p.dx+0.15*Math.sin(a*0.7),-0.18+p.dy+p.rad*Math.sin(a),zc+p.dz+p.rad*1.4*Math.cos(a));
+  gl.uniform1f(sS,p.sz*0.5);gl.uniform1f(sA,0.32*fa);gl.drawArrays(gl.TRIANGLE_STRIP,0,4);}
+ gl.useProgram(prog);gl.enableVertexAttribArray(1);}
+function mkMesh(pos,nor,idx){const b=gl.createBuffer(),nb=gl.createBuffer(),ib=gl.createBuffer();
+ gl.bindBuffer(gl.ARRAY_BUFFER,b);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(pos),gl.STATIC_DRAW);
+ gl.bindBuffer(gl.ARRAY_BUFFER,nb);gl.bufferData(gl.ARRAY_BUFFER,new Float32Array(nor),gl.STATIC_DRAW);
+ gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,ib);gl.bufferData(gl.ELEMENT_ARRAY_BUFFER,new Uint16Array(idx),gl.STATIC_DRAW);
+ return{b,nb,ib,n:idx.length};}
+// unit cube
+const cubeM=(function(){const P=[],N=[],I=[];const f=[[0,0,1],[0,0,-1],[1,0,0],[-1,0,0],[0,1,0],[0,-1,0]];
+ f.forEach(n=>{const a=n[0]?[0,1,0]:[1,0,0];const u=a,v=[n[1]*u[2]-n[2]*u[1],n[2]*u[0]-n[0]*u[2],n[0]*u[1]-n[1]*u[0]];
+  const o=P.length/3;[[-1,-1],[1,-1],[1,1],[-1,1]].forEach(([s,t])=>{P.push((n[0]+u[0]*s+v[0]*t)/2,(n[1]+u[1]*s+v[1]*t)/2,(n[2]+u[2]*s+v[2]*t)/2);N.push(...n);});
+  I.push(o,o+1,o+2,o,o+2,o+3);});return mkMesh(P,N,I);})();
+// unit sphere (radius 1)
+const sphM=(function(){const P=[],N=[],I=[],A=14,B=10;for(let j=0;j<=B;j++){const th=j/B*Math.PI;for(let i=0;i<=A;i++){const ph=i/A*6.2832;const x=Math.sin(th)*Math.cos(ph),y=Math.cos(th),z=Math.sin(th)*Math.sin(ph);P.push(x,y,z);N.push(x,y,z);}}
+ for(let j=0;j<B;j++)for(let i=0;i<A;i++){const a=j*(A+1)+i,b=a+A+1;I.push(a,b,a+1,a+1,b,b+1);}return mkMesh(P,N,I);})();
+// cylinder along y, y 0..1 -> centred -0.5..0.5, radius 0.5
+const cylM=(function(){const P=[],N=[],I=[],A=12;for(let i=0;i<=A;i++){const ph=i/A*6.2832,c=Math.cos(ph),s=Math.sin(ph);P.push(c*0.5,-0.5,s*0.5,c*0.5,0.5,s*0.5);N.push(c,0,s,c,0,s);}
+ for(let i=0;i<A;i++){const a=i*2;I.push(a,a+1,a+2,a+1,a+3,a+2);}return mkMesh(P,N,I);})();
+// surfboard, loft along z (-1..1 -> length 2.0), rings of 14
+const boardM=(function(){const P=[],N=[],I=[],S=30,R=14;
+ for(let i=0;i<=S;i++){const z=-1+2*i/S;const q=Math.abs(z);
+  const hw=0.26*Math.pow(Math.max(0,1-Math.pow(q,2.4)),0.55)*(z>0?1:0.82+0.18*(1-q)); // pointed nose, rounder tail
+  const ht=0.045*Math.pow(Math.max(0,1-Math.pow(q,3)),0.5)+0.012;
+  const zz=z+ (z>0?0:0); const rock=0.07*q*q; // nose rocker up
+  for(let k=0;k<R;k++){const a=k/R*6.2832,c=Math.cos(a),s=Math.sin(a);
+   P.push(c*hw,s*ht+0.045+rock*(z>0?1:0.4),zz);const nx=c/Math.max(hw,0.02),ny=s/ht;const l=Math.hypot(nx,ny);N.push(nx/l,ny/l,0);}}
+ for(let i=0;i<S;i++)for(let k=0;k<R;k++){const a=i*R+k,b=i*R+(k+1)%R,c=a+R,d=b+R;I.push(a,c,b,b,c,d);}
+ return mkMesh(P,N,I);})();
+function bind(m){gl.bindBuffer(gl.ARRAY_BUFFER,m.b);gl.enableVertexAttribArray(0);gl.vertexAttribPointer(0,3,gl.FLOAT,false,0,0);
+ gl.bindBuffer(gl.ARRAY_BUFFER,m.nb);gl.enableVertexAttribArray(1);gl.vertexAttribPointer(1,3,gl.FLOAT,false,0,0);gl.bindBuffer(gl.ELEMENT_ARRAY_BUFFER,m.ib);}
+// ---- matrices (column major)
+function mMul(a,b){const o=new Float32Array(16);for(let c=0;c<4;c++)for(let r=0;r<4;r++){let s=0;for(let k=0;k<4;k++)s+=a[k*4+r]*b[c*4+k];o[c*4+r]=s;}return o;}
+function mT(x,y,z){return new Float32Array([1,0,0,0,0,1,0,0,0,0,1,0,x,y,z,1]);}
+function mS(x,y,z){return new Float32Array([x,0,0,0,0,y,0,0,0,0,z,0,0,0,0,1]);}
+function mRx(a){const c=Math.cos(a),s=Math.sin(a);return new Float32Array([1,0,0,0,0,c,s,0,0,-s,c,0,0,0,0,1]);}
+function persp(fov,asp,n,f){const t=1/Math.tan(fov/2);return new Float32Array([t/asp,0,0,0,0,t,0,0,0,0,(f+n)/(n-f),-1,0,0,2*f*n/(n-f),0]);}
+function lookAt(e,c,u){let z=[e[0]-c[0],e[1]-c[1],e[2]-c[2]];let l=Math.hypot(...z);z=z.map(v=>v/l);
+ let x=[u[1]*z[2]-u[2]*z[1],u[2]*z[0]-u[0]*z[2],u[0]*z[1]-u[1]*z[0]];l=Math.hypot(...x);x=x.map(v=>v/l);
+ const y=[z[1]*x[2]-z[2]*x[1],z[2]*x[0]-z[0]*x[2],z[0]*x[1]-z[1]*x[0]];
+ return new Float32Array([x[0],y[0],z[0],0,x[1],y[1],z[1],0,x[2],y[2],z[2],0,-(x[0]*e[0]+x[1]*e[1]+x[2]*e[2]),-(y[0]*e[0]+y[1]*e[1]+y[2]*e[2]),-(z[0]*e[0]+z[1]*e[1]+z[2]*e[2]),1]);}
+function draw(m,M,col,tint,foam){bind(m);gl.uniformMatrix4fv(uM,false,M);gl.uniform4fv(uC,col);gl.uniform1f(uTint,tint);gl.uniform1f(uMode,foam||0);gl.uniform1f(uModeV,foam||0);gl.uniform1f(uT,RT);gl.uniform1f(uTV,RT);gl.drawElements(gl.TRIANGLES,m.n,gl.UNSIGNED_SHORT,0);}
+// limb between two points (tapered look via cylinder), radius r
+function limb(PM,A,B,r,col,tint){const d=[B[0]-A[0],B[1]-A[1],B[2]-A[2]];const L=Math.hypot(...d)||1e-4;const y=d.map(v=>v/L);
+ let r0=Math.abs(y[1])<0.9?[0,1,0]:[1,0,0];let x=[r0[1]*y[2]-r0[2]*y[1],r0[2]*y[0]-r0[0]*y[2],r0[0]*y[1]-r0[1]*y[0]];let l=Math.hypot(...x);x=x.map(v=>v/l);
+ const z=[y[1]*x[2]-y[2]*x[1],y[2]*x[0]-y[0]*x[2],y[0]*x[1]-y[1]*x[0]];
+ const m=new Float32Array([x[0]*2*r,x[1]*2*r,x[2]*2*r,0,y[0]*L,y[1]*L,y[2]*L,0,z[0]*2*r,z[1]*2*r,z[2]*2*r,0,(A[0]+B[0])/2,(A[1]+B[1])/2,(A[2]+B[2])/2,1]);
+ draw(cylM,mMul(PM,m),col,tint);draw(sphM,mMul(PM,mMul(mT(A[0],A[1],A[2]),mS(r,r,r))),col,tint);draw(sphM,mMul(PM,mMul(mT(B[0],B[1],B[2]),mS(r,r,r))),col,tint);}
+function ball(PM,p,sx,sy,sz,col,tint){draw(sphM,mMul(PM,mMul(mT(p[0],p[1],p[2]),mS(sx,sy,sz))),col,tint);}
+
+// ===================== rider built only from one pose =====================
+const lerp=(a,b,k)=>a+(b-a)*k;
+const ss=x=>{x=Math.min(1,Math.max(0,x));return x*x*(3-2*x);};
+function rig(p){ // board space: +z nose, +y up, board top at y~0.06
+ const J={};const up=p.chestUp;
+ const ang=(8+up*50)*Math.PI/180;
+ J.hip=[0,0.16,-0.42];
+ J.chest=[0,J.hip[1]+0.6*Math.sin(ang),J.hip[2]+0.6*Math.cos(ang)];
+ J.head=[0,J.chest[1]+0.17+0.1*up,J.chest[2]+0.2+0.08*(1-up)];
+ for(const s of [-1,1]){const k=s<0?"L":"R";
+  const sh=[s*0.2,J.chest[1]-0.02,J.chest[2]-0.04];J["sh"+k]=sh;
+  // hand target: paddle = under the chest stroking forward, rails = near the rails a bit behind the nose
+  const hp=[s*0.2,0.1,J.chest[2]+0.28],hr=[s*0.27,0.1,0.3];
+  const tg=[lerp(hp[0],hr[0],p.armsStraight),lerp(hp[1],hr[1],p.armsStraight),lerp(hp[2],hr[2],p.armsStraight)];
+  let dv=[tg[0]-sh[0],tg[1]-sh[1],tg[2]-sh[2]];const dl=Math.hypot(...dv)||1;
+  const reach=Math.min(dl,0.66*(0.78+0.22*p.armsStraight));
+  const h=[sh[0]+dv[0]/dl*reach,sh[1]+dv[1]/dl*reach,sh[2]+dv[2]/dl*reach];
+  const mid=[(sh[0]+h[0])/2,(sh[1]+h[1])/2,(sh[2]+h[2])/2];
+  const bend=Math.sqrt(Math.max(0,0.33*0.33-(reach/2)*(reach/2)));
+  J["el"+k]=[mid[0]+s*bend*0.8,mid[1]+bend*0.55,mid[2]-bend*0.2];J["ha"+k]=h;
+  const hy=J.hip;J["hp"+k]=[s*0.1,hy[1],hy[2]];
+  if(s>0){ // right leg is the pushing one
+   const kn0=[0.1,0.12,-0.7],ft0=[0.1,0.1,-1.0];
+   const kn1=[0.13,0.44,-0.62],ft1=[0.09,0.12,-0.93];
+   J.knR=kn0.map((v,i)=>lerp(v,kn1[i],p.tailPush));J.ftR=ft0.map((v,i)=>lerp(v,ft1[i],p.tailPush));
+  }else{J.knL=[-0.1,0.12,-0.7];J.ftL=[-0.1,0.1,-1.0];}
+ }
+ return J;}
+const C_TOP=[0.96,0.32,0.12,1],C_SHORT=[0.15,0.18,0.28,1],C_SKIN=[1.0,0.68,0.46,1],C_HAIR=[0.15,0.1,0.07,1],C_SUIT=[0.1,0.55,0.75,1];
+function drawRider(PM,J,tint){
+ limb(PM,J.hip,J.chest,0.16,C_TOP,tint);limb(PM,J.hip,[J.hip[0],J.hip[1],J.hip[2]-0.12],0.17,C_SHORT,tint);
+ for(const k of ["L","R"]){limb(PM,J["hp"+k],J["kn"+k],0.1,C_SUIT,tint);limb(PM,J["kn"+k],J["ft"+k],0.065,C_SKIN,tint);
+  ball(PM,[J["ft"+k][0],J["ft"+k][1]+0.01,J["ft"+k][2]-0.06],0.06,0.04,0.13,C_SKIN,tint);
+  limb(PM,J["sh"+k],J["el"+k],0.075,C_TOP,tint);limb(PM,J["el"+k],J["ha"+k],0.06,C_SKIN,tint);ball(PM,J["ha"+k],0.07,0.045,0.11,C_SKIN,tint);}
+ limb(PM,J.chest,[J.head[0],J.head[1]-0.1,J.head[2]-0.04],0.06,C_SKIN,tint);
+ ball(PM,J.head,0.14,0.16,0.15,C_SKIN,tint);ball(PM,[J.head[0],J.head[1]+0.03,J.head[2]-0.03],0.15,0.12,0.16,C_HAIR,tint);}
+
+// ===================== pose from table =====================
+const KEYS=["depth_m","pitch_deg","chestUp","armsStraight","tailPush"];
+function poseAt(t){ // blend between table entries; after the last entry fall back to entry 0 by LOOP_T
+ t=((t%LOOP_T)+LOOP_T)%LOOP_T;const T=DIVE_POSES;let a,b,u;
+ if(t>=T[T.length-1].t){a=T[T.length-1];b=T[0];u=ss((t-a.t)/(LOOP_T-a.t));}
+ else{let i=0;while(i<T.length-2&&t>=T[i+1].t)i++;a=T[i];b=T[i+1];u=ss((t-a.t)/(b.t-a.t));}
+ const o={};for(const k of KEYS)o[k]=lerp(a[k],b[k],u);return o;}
+function poseFromEntry(e){const o={};for(const k of KEYS)o[k]=e[k];return o;}
+
+// ===================== render one view =====================
+const CAMS={
+ side:{e:[4.6,0.3,0],c:[0,-0.5,0],fov:36,line:true},
+ chase:{e:[0,1.5,-3.3],c:[0,-0.05,0.3],fov:42,line:false},
+ front:{e:[0,0.8,3.8],c:[0,-0.1,0],fov:42,line:false}};
+const SIDE_WIDE={e:[6.2,0.35,0],c:[0,-0.45,0],fov:38,line:true};
+const CHASE_WIDE={e:[0,1.8,-4.2],c:[0,-0.3,0.3],fov:44,line:false};
+function render(w,h,cam,pose,foamZ,foamA){
+ gl.viewport(0,0,w,h);gl.disable(gl.SCISSOR_TEST);
+ gl.clearColor(0.72,0.87,0.97,1);gl.clear(gl.COLOR_BUFFER_BIT|gl.DEPTH_BUFFER_BIT);
+ gl.enable(gl.DEPTH_TEST);gl.disable(gl.BLEND);gl.disable(gl.CULL_FACE);
+ const VP=mMul(persp(cam.fov*Math.PI/180,w/h,0.1,80),lookAt(cam.e,cam.c,[0,1,0]));
+ gl.uniformMatrix4fv(uVP,false,VP);
+ const PM=mMul(mT(0,-pose.depth_m,0),mRx(-pose.pitch_deg*Math.PI/180));
+ draw(cubeM,mMul(mT(0,8,0),mS(60,40,60)),[1,1,1,1],0,2); // sky + water gradient backdrop
+ draw(boardM,PM,[1.3,1.3,1.3,1],0.0);
+ drawRider(PM,rig(pose),0.3);
+ gl.enable(gl.BLEND);gl.blendFunc(gl.SRC_ALPHA,gl.ONE_MINUS_SRC_ALPHA);gl.depthMask(false);
+ draw(surfM,mT(0,0,0),[1,1,1,0.2],0,3);
+ if(foamZ!=null&&foamA>0)drawFoam(cam,VP,foamZ,foamA);
+ gl.depthMask(true);gl.disable(gl.BLEND);}
+function blit(ctx,w,h){ctx.drawImage(glc,0,GH-h,w,h,0,0,w,h);}
+
+// ===================== grid =====================
+const grid=document.getElementById("grid");
+const EMB=/embed=1/.test(location.search);if(EMB){document.body.classList.add("embed");document.querySelector("header h1").textContent="DUCK DIVE STUDY – the game's six poses";
+addEventListener("keydown",e=>{if(e.key==="Escape"||e.key==="g"||e.key==="G")parent.postMessage("closeStudy","*")});}
+const ROWS=EMB?[["SIDE",CAMS.side]]:[["SIDE",CAMS.side],["BEHIND",CAMS.chase],["FRONT",CAMS.front]];
+document.getElementById("playBtn").onclick=function(){ft=0;};
+const CAPS=["1 Paddle hard and keep speed","2 Grip the rails and push the nose down about 45°","3 Knee or foot pushes the tail under","4 Glide level under the foam","5 Nose up and float","6 Pop up behind the foam and paddle"];
+const LBL=["1 Approach","2 Grip rails","3 Nose down 45°","4 Knee/foot pushes tail","5 Level glide","6 Nose up, surface"];
+const cells=[];
+ROWS.forEach((r,ri)=>{const l=document.createElement("div");l.className="rl";l.textContent=r[0];grid.appendChild(l);
+ DIVE_POSES.forEach((p,pi)=>{const d=document.createElement("div");d.className="cell";const c=document.createElement("canvas");c.width=392;c.height=248;
+  d.appendChild(c);const lb=document.createElement("div");lb.className="lb";lb.textContent=EMB?LBL[pi]:["1 approach","2 grip","3 nose down 45°","4 tail push / foot","5 level glide under foam","6 nose up and surface"][pi];d.appendChild(lb);
+  grid.appendChild(d);cells.push({c,ri,pi,d});});});
+cells.forEach(o=>{const p=DIVE_POSES[o.pi];RT=1.3+o.pi*0.9;render(392,248,ROWS[o.ri][1],poseFromEntry(p),p.foamZ,p.foamZ!=null?1:0);blit(o.c.getContext("2d"),392,248);});
+
+// ===================== looping canvas, fixed time step =====================
+const lc=document.getElementById("loop"),lx=lc.getContext("2d");let camMode="side",ft=0.4;
+const CAMLIST=[["side",SIDE_WIDE],["front ¾",{e:[3.6,1.1,4.4],c:[0,-0.35,0],fov:40,line:false}],["top",{e:[0,8,-1.4],c:[0,-0.3,0],fov:34,line:false}]];
+let camI=0,frozen=-1;
+document.getElementById("camBtn").onclick=function(){camI=(camI+1)%3;this.textContent="Camera: "+CAMLIST[camI][0];};
+const SENT=["Approach: paddle hard and keep speed; start 1–2 body lengths before the foam.","Grip the rails near the chest, a little behind the nose, arms straight.","Straight arms push the nose down and forward at about 45°.","Knee or foot pushes the tail down, or the foam grabs it and flips you back.","Level glide under the surface while the foam rolls over your back.","Angle the nose up, let buoyancy lift you, and paddle on."];
+function freeze(i){frozen=i;cells.forEach(o=>o.d.classList.toggle("hi",o.pi===i));const s=document.getElementById("sent");s.textContent=i<0?"Hover or tap a frame to freeze the dive on that pose.":SENT[i];if(i>=0)ft=DIVE_POSES[i].t;}
+cells.forEach(o=>{o.d.addEventListener("mouseenter",()=>freeze(o.pi));o.d.addEventListener("mouseleave",()=>freeze(-1));
+ o.d.addEventListener("click",()=>freeze(frozen===o.pi&&window.__tap?-1:o.pi));o.d.addEventListener("touchstart",()=>{window.__tap=1;},{passive:true});});
+function loopFrame(){
+ if(frozen<0)ft=(ft+1/60)%LOOP_T; // fixed step, no wall clock
+ const p=frozen>=0?poseFromEntry(DIVE_POSES[frozen]):poseAt(ft);
+ RT+=1/60;
+ let fz=(ft-1.3)*2.4,fa=ss((ft-0.95)/0.25)*(1-ss((ft-1.95)/0.25));
+ if(frozen>=0){fz=DIVE_POSES[frozen].foamZ;fa=fz==null?0:1;}
+ render(GW,GH,CAMLIST[camI][1],p,fz,fa);
+ blit(lx,GW,GH);
+ // caption
+ let near=0,bd=9;DIVE_POSES.forEach((e,i)=>{const d=Math.abs(e.t-ft);if(d<bd){bd=d;near=i;}});
+ lx.fillStyle="rgba(5,30,60,.75)";lx.fillRect(10,GH-40,330,28);lx.fillStyle="#fff";lx.font="bold 18px system-ui,Arial";
+ lx.fillText(LBL[near],18,GH-20);
+ lx.fillStyle="rgba(255,255,255,.35)";lx.fillRect(0,GH-3,GW,3);lx.fillStyle="#ffd54a";lx.fillRect(0,GH-3,GW*ft/LOOP_T,3);
+ requestAnimationFrame(loopFrame);}
+loopFrame();
+</script></body></html>

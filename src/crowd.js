@@ -1,0 +1,150 @@
+"use strict";
+/* crowd.js - the other surfers. How many is set on the start screen (`G.cn`). Each one sits in the line-up, paddles out, duck dives, now and then takes a wave, and gets in your way.
+   st: SIT, OUT (paddle to the spot), DIVE, GO (paddle for the wave w), RIDE, WIPE */
+/* roles: the first ones = the pack, waiting close together where the waves break; then the ones always on the way out, further down the line and in your way when you ride; the last few = another spot */
+let PACK = 6, LANES = 6; const PACK_X = [4, -7, -3.5, 12, 8, -11, 0, 15, -14, 6, -5], isPack = n => n.i < PACK, isOut = n => n.i >= PACK && n.i < PACK + LANES, peakX = () => -D.dir * 90, BOARDS = [{ deck: [.96, .93, .82, 1], s1: [.15, .30, .42, 1], s2: [.15, .30, .42, 1], rail: [.90, .86, .74, 1], bot: [.88, .85, .75, .8] }, { deck: [.97, .98, .98, 1], s1: [.97, .98, .98, 1], s2: [.80, .18, .16, 1], rail: [.80, .18, .16, 1], bot: [.9, .92, .93, .8] }, { deck: [.62, .82, .80, 1], s1: [.95, .95, .92, 1], s2: [.95, .95, .92, 1], rail: [.40, .64, .64, 1], bot: [.62, .82, .80, .8] }].map(mkBoard), LONGS = [{ deck: [.93, .88, .74, 1], s1: [.62, .16, .14, 1], s2: [.62, .16, .14, 1], rail: [.80, .72, .55, 1], bot: [.85, .78, .62, .8], len: 2.78, w: .285 }, { deck: [.55, .74, .78, 1], s1: [.96, .94, .88, 1], s2: [.96, .94, .88, 1], rail: [.40, .60, .65, 1], bot: [.55, .74, .78, .8], len: 2.78, w: .285 }].map(mkBoard);
+/* everybody surfs his own way. c = basic crouch, base/amp/f = where on the face and how much up and down, k = how hard the turns are, o = arms */
+const STYLES = [
+  { c: .22, base: .50, amp: .07, f: .8, k: 2.4, arms: 0, o: { eF: -1.0, eB: -1.15, rF: .46, rB: .44 } }, // relaxed, straight down the line, arms hanging
+  { long: 1, c: .15, base: .56, amp: .03, f: .6, k: 2, arms: .1, o: { eF: -.9, eB: -1.0 } }, // longboard: walks to the nose
+  { c: .42, base: .47, amp: .44, f: 2.5, k: 4.6, arms: .35, o: {} }, // radical, from the bottom to the lip and back
+  { c: .86, base: .42, amp: .14, f: 1.5, k: 3, arms: 0, o: { eF: -.55, eB: -.35, aB: -.9, wide: 1.12 } }, // very low, back arm behind
+  { c: .30, base: .48, amp: .26, f: 1.7, k: 3.2, arms: .6, o: { eF: -.50, eB: -.62, aB: -.6, rF: .54, rB: .53 } }, // tall, arms wide
+  { long: 1, five: 1, c: .15, base: .56, amp: .03, f: .6, k: 2, arms: .1, o: { eF: -.9, eB: -1.0 } }];
+let crowd = []; const crowdN = () => G.real ? G.cnR : G.cnE; /* n.ag = temper, 0 polite ... 1 never gives way */
+const crowdSpot = i => i < PACK ? { x: peakX() + D.dir * (PACK_X[i % 11] + rnd(-1, 1)), z: LINEUP_Z - (i < 6 ? rnd(4, 14) : rnd(12, 21)) } : i < PACK + LANES ? { x: peakX() + D.dir * (26 + (i - PACK) * 108 / Math.max(LANES, 4) + rnd(-6, 6)), z: LINEUP_Z - rnd(4, 12) } : { x: peakX() + D.dir * (162 + (i - PACK - LANES) * 9), z: LINEUP_Z - rnd(4, 12) };
+function seedCrowd() {
+  crowd.forEach(n => { gl.deleteBuffer(n.vao.buf); gl.deleteVertexArray(n.vao.vao); }); crowd = []; SCENE = null; if (G.title) return; const N = crowdN(); PACK = Math.ceil(N * .43); LANES = Math.min(N - PACK, Math.round(N * .43));
+  for (let i = 0; i < N; i++) { const s = crowdSpot(i), out = i === 1 && N > 5 || i >= PACK && i < PACK + LANES; crowd.push({ i, look: [1, 5, 2, 6, 3, 4][i % 6], sty: STYLES[i % 6], ag: Math.random(), brd: STYLES[i % 6].long ? LONGS[(i / 6 | 0) + (i % 6 === 5 ? 1 : 0) & 1] : BOARDS[i % 3], home: s, x: s.x, z: i === 1 && out ? -120 : out ? -30 - 22 * ((i * 5) % 6) - rnd(0, 15) : s.z, st: out ? "OUT" : "SIT", psi: 0, v: 0, ph: rnd(6), sit: out ? 0 : 1, t: rnd(4), sp: rnd(1.9, 2.5), dv: -1, ld: -1, hs: -1, under: 0, fr: i, vao: Object.assign(makeVAO(new Float32Array(15000 * 10), [3, 3, 4], gl.DYNAMIC_DRAW), { n: 0 }) }); }
+}
+/* call out, with a speech bubble over his head */
+function yell(n, kind) { const d = n.pos ? Math.hypot(n.pos[0] - actor.pos[0], n.pos[2] - actor.pos[2]) : 99; if (d > 110) return; const s = pickSay(kind), k = .85 / (1 + Math.pow(d / 8, 2)); if (d > 60) return; /* loud only next to you: a third at 11 m, hardly there at 30 m */ UI.speak(VOICES[s].t, n); if (!clip(s, k, [1, .94, 1.06, .97, 1.03, .91, 1.09][n.i % 7], 0, clamp(d / 90, 0, 1))) sfx.yell({ call: 0, angry: 3, sorry: 4, woo: 1 }[kind], k); } // everybody has his own pitch
+/* who takes this set wave? The peak forms near the group and he has to paddle over to it */
+function chooseTaker(w) {
+  w.ask = 1; const wait = G.state === "PADDLE" && P.lineup; seedCrowd.k = (seedCrowd.k || 0) + 1; const c = crowd.filter(n => n.st === "SIT" && isPack(n) && !n.w && !n.mad && Math.abs(n.x - P.x) > 2.5); if (!c.length) return; const near = x => c.filter(q => !q.w && !q.mad && Math.abs(q.x - x) < 42).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0], join = q => { q.w = w; q.two = 1; q.said = 0; };
+  const battle = (x, first) => { const more = clamp(.22 + .075 * PACK, .3, .85), third = clamp((PACK - 3) * .10, 0, .55); let r = first; for (const k of [more, third]) { if (Math.random() > k) break; const q = near(x + D.dir * (r + 1) * 3); if (!q) break; join(q); q.rk = ++r; } if (r === first) { const q = near(x + D.dir * 10); if (q && Math.random() < .5) q.riv = w; } }; // two or three paddle for the same wave; or one more just tries and pulls back
+  if (wait ? seedCrowd.k % 3 !== 0 : Math.random() < .25) { if (wait && Math.random() < .5) battle(P.x, 0); return; } // your wave, but others next to you may go for it as well
+  const n = c[Math.floor(Math.random() * c.length)]; w.tk = n; n.w = w; n.two = 0; n.rk = 0; n.said = 0; w.px = peakX() + D.dir * rnd(-17, 1); if (wait && Math.abs(w.px + D.dir * 7.5 - P.x) < 3.5) w.px += D.dir * (D.dir * (w.px + D.dir * 7.5 - P.x) > 0 ? 4 : -4);
+  battle(w.px + D.dir * 7.5, 0);
+}
+const mates = n => crowd.filter(q => q !== n && q.st === "RIDE" && q.w === n.w);
+const dropTk = n => { const w = n.w; if (w && w.tk === n) w.tk = null; if (w && w.npc === n) w.npc = mates(n).sort((a, b) => D.dir * (a.x - b.x))[0] || null; n.w = null; n.two = 0; n.rk = 0; n.ev = null; };
+const ahead = n => D.dir * (n.x - (R ? R.x : P.x)); // metres in front of you along the wave, negative = deeper than you
+/* you have shouted. Only somebody in front of you while you are surfing takes it seriously, and some need to hear it twice. While you just sit or paddle nobody cares */
+function crowdHears() {
+  if (!R) { const n = crowd.filter(n => n.pos && n.under < .3 && Math.hypot(n.x - P.x, n.z - P.z) < 16 && !n.mad).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0]; if (n) { n.gl = 1.6; if (n.w && Math.random() < .6) setTimeout(() => yell(n, "angry"), 1000); } return; } // looks round at most
+  for (const n of crowd) { if (n.w !== R.w || n.hs >= 0 || !n.pos) continue; const a = ahead(n); if (Math.abs(a) > 45) continue; if (a <= 0) { setTimeout(() => yell(n, "angry"), 900); continue; } if (n.need === undefined) n.need = n.ag > .55 ? 2 : 1; n.heard = (n.heard || 0) + 1; if (n.heard >= n.need) n.hs = 0; else n.gl = 1.4; }
+}
+/* two or three on one wave. The deepest one has priority and shouts at the others. The polite ones leave, the hot-headed ones shout back and stay.
+   Then the deeper one gives up first: straight down and off the board in front of the white water, or out over the back. Very seldom nobody gives way and they collide */
+function squabble(n, M, front, rk, dt) {
+  n.gap = 1; if (n.t < 1.1) return; const w = n.w;
+  if (rk === 0 && front.length && !n.out && !n.ev) {
+    n.row += dt; n.yn -= dt; if (n.yn <= 0) { n.yn = rnd(2, 3.2); yell(n, "angry"); for (const q of front) { if (q.hs >= 0 || q.out || q.ev) continue; q.told = (q.told || 0) + 1; const e = q.ag < .35 ? 1 : q.ag < .6 ? 2 : 99; if (q.told >= e) { q.hs = 0; q.by = n; } else if (Math.random() < .7) setTimeout(() => { if (q.st === "RIDE") { q.by = n; q.gl = 1; yell(q, "angry"); } }, 700); } }
+    const st = front.filter(q => q.hs < 0 && !q.out && !q.ev); if (st.length && n.row > 3 + 2.5 * n.ag) { const r = Math.random(); if (r < .07 && Math.abs(st[0].x - n.x) < 14) { n.ev = "crash"; n.evT = 0; n.vs = st[0]; } else if (r < .60) { n.ev = "wash"; n.evT = 0; } else n.out = 1; }
+  }
+  for (const q of M) {
+    const dx = D.dir * (q.x - n.x), d = Math.hypot(q.pos[0] - n.pos[0], q.pos[1] - n.pos[1], q.pos[2] - n.pos[2]);
+    if (n.ev === "crash" && n.vs === q || q.ev === "crash" && q.vs === n) { if (d < 1.15) { const W2 = w; for (const m of [n, q]) { m.w = W2; fallOff(m); } setTimeout(() => { if (crowd.includes(n)) yell(n, "angry"); }, 3600); setTimeout(() => { if (crowd.includes(q)) yell(q, "angry"); }, 4700); return; } continue; }
+    if (dx > 0 && dx < 3.6) n.gap = Math.min(n.gap, lerp(.62, 1, ss(1.2, 3.6, dx))); else if (dx < 0 && dx > -2.6) n.gap = Math.max(n.gap, 1.14); // the one behind brakes, the one in front speeds up
+    if (d < 1.5 && dx > 0 && q.ev !== "wash") { jumpOff(n); return; } // too close: rather off the board than into him
+  }
+  if (n.ev === "crash" && ((n.evT += dt) > 2.5 || !M.includes(n.vs))) n.ev = null;
+  if (n.ev === "wash") { n.evT += dt; if (n.m < .10 || n.evT > 1.5) jumpOff(n); }
+}
+/* steers above or below whoever is close in front: another rider, somebody paddling out, or you */
+function dodge(n, w, c, M, tm) {
+  n.av = 0; if (n.ev === "crash") return n.vs.m; if (n.ev === "wash") return tm; let best = 99, qm = 0; const see = (x, m, far) => { const a = D.dir * (x - n.x); if (a > -1.2 && a < far && Math.abs(a) < best && m > -.45 && m < 1.25) { best = Math.abs(a); qm = m; } }, fm = (x, z) => 1 - (z - crestZ(w, x)) / Math.max(1, faceW(section(w, x)));
+  for (const q of M) see(q.x, q.m, 4.5); for (const q of crowd) if (q.st !== "RIDE" && q.st !== "WIPE" && q.under < .45 && q.pos) see(q.x, fm(q.x, q.z), 13); if (G.state === "PADDLE" && !P.under) see(P.x, fm(P.x, P.z), 13);
+  if (best > 90) return tm; n.av = 1; const up = Math.abs(n.m - qm) > .12 ? n.m > qm : qm < .45; return clamp(up ? Math.max(tm, qm + .42) : Math.min(tm, qm - .42), .04, .88);
+}
+const fallOff = n => { n.st = "WIPE"; n.t = 0; n.off = 0; n.out = 0; n.hs = -1; n.told = 0; dropTk(n); };
+/* feet first into the water, the board runs on without him */
+function jumpOff(n) { const p = n.pos.slice(), z = n.Z.slice(); fallOff(n); n.off = 1; n.p0 = p; n.f0 = V.norm([z[0], 0, z[2]]); }
+/* only the head turns towards you */
+function glance(n, pose, k = 1) { const d = V.norm(V.sub([actor.pos[0], actor.pos[1] + .5, actor.pos[2]], n.pos)), l = [V.dot(d, n.X), V.dot(d, n.Y), V.dot(d, n.Z)]; if (l[2] < -.3) l[2] = -.3; return Object.assign({}, pose, { look: V.norm(V.lerp(pose.look, l, .85 * k)) }); }
+/* ---------------- trouble after a collision ----------------
+   he comes over, friends paddle in, everybody shouts and waves until the next wave breaks it up */
+let SCENE = null;
+function startScene(n) { const q = m => Math.hypot(m.x - n.x, m.z - n.z), fr = crowd.filter(m => m !== n && (m.st === "SIT" || m.st === "OUT") && !m.w && q(m) < 75).sort((a, b) => q(a) - q(b)).slice(0, 2 + Math.floor(Math.random() * 2)); SCENE = { t: 0, next: 4.2, who: [n, ...fr] }; SCENE.who.forEach((m, i) => { m.mad = 1; m.slot = [0, 2.0, -2.0, 3.1][i] + rnd(-.2, .2); m.gest = rnd(6); m.fury = i ? .75 : 1; }); }
+function endScene() { if (!SCENE) return; for (const m of SCENE.who) { m.mad = 0; if (m.st === "SIT") m.st = "OUT"; } SCENE = null; }
+function updateScene(dt) {
+  const s = SCENE; if (!s) return; s.t += dt; if (G.state === "RIDE" || G.state === "WALK" || s.t > 45 || !crowd.includes(s.who[0])) { endScene(); return; }
+  if (s.t < 7) for (const m of s.who) m.brk = 0; // the wave you both fell off has to pass first
+  for (const m of s.who.slice()) if (m.brk) { m.mad = 0; m.brk = 0; if (m.st === "SIT") m.st = "OUT"; s.who.splice(s.who.indexOf(m), 1); } if (!s.who.length) { SCENE = null; return; } // a wave is coming: back to work
+  s.next -= dt; if (s.next <= 0 && !P.wm && !P.under) { const l = s.who.filter(m => m.pos && m.st !== "WIPE" && Math.hypot(m.x - P.x, m.z - P.z) < 14); if (l.length) { const m = l[Math.floor(Math.random() * l.length)]; m.burst = 1.8; yell(m, "angry"); s.next = rnd(1.7, 3.2); } else s.next = .5; }
+}
+/* arms thrown up, pointing, palms turned out: a different mix for everyone, stronger while he shouts */
+function madPose(n, pose) {
+  const k = clamp(.35 + (n.burst > 0 ? .65 : 0), 0, 1) * n.fury, t = n.t * 5.2 + n.gest, a = Math.sin(t), b = Math.sin(t * .63 + 1), pt = Math.sin(n.t * .9 + n.gest) > 0, C = pose.che, up = [n.X[1], n.Y[1], n.Z[1]], add = (x, y, z) => V.add(C, V.add([x, 0, z], V.mul(up, y)));
+  const q = Object.assign({}, pose, pt ? { haR: add(-.16 + .05 * a, .02 + .13 * a, .52), haL: add(.44, -.10 + .16 * b, .22) } : { haR: add(-.42, .20 + .20 * a, .20), haL: add(.42, .20 + .20 * Math.sin(t + .5), .20) }, { elL: [1, -.6, -.3], elR: [-1, -.6, -.3], che: V.add(C, [0, 0, .04 * a * k]) }); return blendPose(pose, q, k);
+}
+/* somebody close enough saw that */
+function crowdCheers() { const q = n => Math.hypot(n.pos[0] - actor.pos[0], n.pos[2] - actor.pos[2]), n = crowd.filter(n => n.pos && n.st !== "WIPE" && n.under < .3 && q(n) < 70).sort((a, b) => q(a) - q(b))[0]; if (n) setTimeout(() => yell(n, "woo"), 350); }
+/* turned head and raised back hand, seen from his own body */
+function sorryPose(n, pose, at) { const k = ss(.25, .6, n.hs) * ss(2.7, 2.2, n.hs); if (k <= 0) return pose; const d = V.norm(V.sub(at, n.pos)), l = [V.dot(d, n.X), V.dot(d, n.Y), V.dot(d, n.Z)], up = [n.X[1], n.Y[1], n.Z[1]], b = V.norm(V.sub(pose.haR, pose.che)), t = Object.assign({}, pose, { look: V.norm(V.lerp(pose.look, l, .8)), haR: V.add(V.add(pose.che, V.mul(up, .52)), V.mul(b, .16 + .03 * Math.sin(n.t * 9))), elR: V.add(V.mul(up, -1), V.mul(b, .6)) }); return blendPose(pose, t, k); }
+function updateCrowd(dt) {
+  if (!crowd.length) { SCENE = null; return; } updateScene(dt); for (const w of waves) if (w.m > .8 && !w.ask && !w.broken && crestZ(w, P.x) > LINEUP_Z - 135) chooseTaker(w);
+  for (const n of crowd) { n.t += dt; if (n.st === "RIDE") crowdRide(n, dt); else if (n.st === "WIPE") crowdWipe(n, dt); else crowdPaddle(n, dt); }
+  for (let i = 0; i < crowd.length; i++) for (let j = 0; j < i; j++) { const a = crowd[i], b = crowd[j]; if (a.st === "RIDE" || b.st === "RIDE" || a.st === "WIPE" || b.st === "WIPE") continue; const dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz) || 1; if (d < 2.6) { const k = (2.6 - d) / d * .5 * Math.min(1, dt * 4); a.x += dx * k; a.z += dz * k; b.x -= dx * k; b.z -= dz * k; } }
+  // the ones paddling out: once outside and out of sight they start again from the beach side, so there is always somebody on the way
+  for (const n of crowd) { if (!isOut(n) || n.mad) continue; n.gz = undefined; if (!R) n.late = undefined; else if (n.late === undefined) n.late = Math.random() < .45; if (R && !R.air) { const a = ahead(n); if (a > 5 && a < 125) n.gz = crestZ(R.w, n.x) + D.c * a / Math.max(4.5, D.Vp) + 3.5; } // on your line when you come down the wave
+    if (n.st === "SIT" && n.t > 6 && n.pos) { const d = V.sub(n.pos, cam.eye), L = V.len(d); if (L > 130 || -V.dot(d, cam.Z) < L * .35) { const h = crowdSpot(n.i); n.home = h; n.x = h.x; n.z = -rnd(22, 85); n.st = "OUT"; n.sit = 0; n.psi = 0; n.v = 1; } } }
+  // you ride into somebody
+  if (G.state === "RIDE" && !R.air) for (const n of crowd) { if (n.st === "WIPE" || n.under > .45 || !n.pos || R.t < 1.2) continue; const d = V.sub(n.pos, actor.pos); if (Math.hypot(d[0], d[1] * .8, d[2]) < .95) { const same = n.w === R.w, dp = ahead(n) < 0; fallOff(n); endScene(); startScene(n); wipe("Collision", same && dp ? "He had priority" : same ? "Shout with F when somebody is in front of you" : "Steer around the others"); return; } }
+}
+function crowdPaddle(n, dt) {
+  // next danger: white water, or a steep wave about to break here
+  let T = 99; for (const w of waves) { const c = section(w, n.x), s = n.z - .9 - crestZ(w, n.x); if (w === n.w || c.H < .45) continue; const f = c.b > .4 || c.a > .5 ? s - (foamFront(w, n.x) - crestZ(w, n.x)) : c.st > .6 ? s : 99; if (f > -.6) T = Math.min(T, f / (D.c + n.v)); }
+  if (n.gl > 0) n.gl -= dt; if (n.burst > 0) n.burst -= dt; if (n.mad && T < 4.5 && n.st !== "WIPE") n.brk = 1;
+  const tk = n.w; if (n.hs >= 0) { n.hs += dt; if (n.hs > .7 && n.w) { yell(n, "sorry"); dropTk(n); n.riv = null; if (n.st === "GO") n.st = "OUT"; } if (n.hs > 2.8) n.hs = -1; }
+  if (tk && !(tk.tk === n || n.two)) { dropTk(n); if (n.st === "GO") n.st = "OUT"; }
+  if (n.w && n.st !== "GO") { const s = n.z - crestZ(n.w, n.x); if (s / D.c < 4.6) { n.st = "GO"; n.t = 0; } }
+  // a set is coming: the one who wants it moves sideways to the peak, some paddle further out of the impact zone, the others hold their spot and duck dive
+  let set = null, Ts = 99; for (const w of waves) { if (w.m < .8 || w.broken || w.ridden) continue; const t = (n.z - crestZ(w, n.x)) / D.c; if (t > -1 && t < 22 && t < Ts) { Ts = t; set = w; } } const riv = n.riv && !n.riv.broken && n.riv.tk && (n.z - crestZ(n.riv, n.x)) / D.c > 2.6 ? n.riv : null; if (n.riv && !riv) n.riv = null;
+  const mine = n.w || riv || n.mad, goal = n.mad ? { x: P.x + 3.3 * Math.sin(P.psi * 0 + n.slot + .4), z: P.z - 3.3 * Math.cos(n.slot + .4) } : mine ? { x: (mine.tk ? mine.px : P.x - D.dir * 7.5) + D.dir * (riv ? 11.5 : 7.2 + 2.7 * (n.rk || 0)), z: Math.min(n.home.z, mine.bz - 9) } : set && n.i % 2 === 0 ? { x: n.home.x, z: n.home.z - 8 } : n.home;
+  let want = 0, tx = 0, sp = 0, turn = 1.5;
+  if (n.st === "GO") { if (!n.said && n.t > 1.7) { n.said = 1; yell(n, "call"); } const w = n.w, s = n.z - crestZ(w, n.x), c = section(w, n.x); tx = Math.PI; turn = 2.6; sp = s < faceW(c) + 2.5 ? 3.8 : s / D.c < 2.6 ? 1.4 : 0; /* a few easy strokes, then hard just in front of it */ if (s < faceW(c) * .62 && s > 0) { if (c.p > 1.5 && c.p < (n.rk > 1 ? 15.5 : 12.5) && c.st > .6 && c.b < .1) { startCrowdRide(n, w); return; } dropTk(n); n.st = "OUT"; } /* already breaking: too late, he pulls back */ if (s < -1) { dropTk(n); n.st = "OUT"; } }
+  else if (n.dv < 0 && n.ld < 0) {
+    const dx = goal.x - n.x, dz = n.z - goal.z, d = Math.hypot(dx, dz); if (n.st === "SIT" && d > (n.mad ? 1.5 : mine ? 2.2 : 5)) n.st = "OUT"; if (n.st === "OUT" && d < 1.6) { n.st = "SIT"; n.t = 0; } if (n.st === "OUT") { tx = Math.atan2(dx, dz); if (dz > 3) tx = clamp(tx, -.75, .75); sp = (mine ? 2.7 : n.sp) * (R && Math.abs(n.x - R.x) < 40 ? 1.25 : 1); if (n.gz !== undefined) { tx = clamp(tx, -.35, .35); const e = n.z - n.gz; sp = e > 1.5 ? 2.9 : e < -1.5 ? .3 : 1.6; if (e < -2) n.z += 1.3 * dt; } } else tx = n.mad ? Math.atan2(P.x - n.x, n.z - P.z) : .35 * Math.sin(n.t * .13 + n.i); if (n.mad) turn = 2.4;
+    if (n.late && n.gz !== undefined && T < 2.5) sp = 3.6; /* tries to get over the top in front of you instead of diving */ else if (T < 1.75 && T > .2 && Math.cos(n.psi) > .5) { n.ld = 0; n.q = 0; }
+  }
+  if (n.ld >= 0) { n.ld += dt; n.q = clamp((n.ld - .1) / 1.05, 0, 1); if (T < .85 || n.ld > 2.2) { n.dv = 0; n.ld = -1; } sp = 1.2; } if (n.dv >= 0) { n.dv += dt; sp = 1.9; if (n.dv > diveTime(n.q)) n.dv = -1; }
+  const busy = n.ld >= 0 || n.dv >= 0; if (busy && n.st === "SIT") n.sit = 0; n.psi = wrapPi(n.psi + clamp(wrapPi(tx - n.psi) * 2, -turn, turn) * dt * (busy ? 0 : 1)); n.v = damp(n.v, sp, 1.6, dt); n.x += Math.sin(n.psi) * n.v * dt; n.z -= Math.cos(n.psi) * n.v * dt; n.z += foamPull(n.x, n.z, n.dv >= 0 ? .6 : 1) * dt;
+  n.sit = damp(n.sit, n.st === "SIT" && !busy && n.t > .5 ? 1 : 0, 2.6, dt); n.pad = damp(n.pad || 0, sp > 1.5 && !busy ? 1 : 0, 6, dt); n.ph += dt * (3.2 + 2.6 * n.pad + (sp > 3 ? 4 : 0)) * n.pad;
+  if (G.state === "PADDLE") { const dx = n.x - P.x, dz = n.z - P.z, d = Math.hypot(dx, dz) || 1; if (d < 2.4) { n.x += dx / d * (2.4 - d) * Math.min(1, dt * 5); n.z += dz / d * (2.4 - d) * Math.min(1, dt * 5); } } // keeps clear of you
+  // pose
+  const s = Math.sin(n.psi), c = Math.cos(n.psi), y = seaY(n.x, n.z), k = n.ld >= 0 ? loadKey(n.q, n.ld) : n.dv >= 0 ? diveKey(n.dv, n.q) : null; let pt = Math.atan2(seaY(n.x + s * .8, n.z - c * .8) - seaY(n.x - s * .8, n.z + c * .8), 1.6), yy = y - TRIM; n.under = 0;
+  if (k) { const cm = ss(.1, .5, k.depth); yy = lerp(y, Math.min(y, .15), cm) - Math.max(TRIM, k.depth); pt = lerp(pt, 0, cm) + k.pitch; n.under = k.depth; } else pt += .035;
+  const lean = 0, ps = .19 + .08 * Math.sin(n.t * 1.15 + n.i) + pt * .4, pp = lerp(pt, ps, n.sit), F = [s * Math.cos(pp), Math.sin(pp), -c * Math.cos(pp)], N = [-s * Math.sin(pp), Math.cos(pp), c * Math.sin(pp)], pr = k ? poseDive(k, n.ph) : poseProne(n.pad, n.ph); let pos = [n.x, yy, n.z], pose = pr;
+  if (n.sit > .01) { const q = poseSit(n.t + n.i * 9, .5 * Math.sin(n.t * .3 + n.i), lean, ps, 0), pw = [n.x - s * .24, y - .14, n.z + c * .24]; pos = V.lerp(pos, V.sub(pw, V.add(V.mul(N, q.pel[1]), V.mul(F, q.pel[2]))), n.sit); pose = blendPose(pr, q, n.sit); }
+  setCrowd(n, pos, F, N, pose); if (n.hs >= 0) n.pose = sorryPose(n, pose, actor.pos); if (n.mad && n.sit > .5 && !k) n.pose = glance(n, madPose(n, pose)); else if (n.gl > 0) n.pose = glance(n, pose, ss(0, .3, n.gl));
+  if (n.pad > .5 && Math.floor(n.ph / Math.PI) !== n.sk) { n.sk = Math.floor(n.ph / Math.PI); const sd = n.sk % 2 ? 1 : -1; for (let i = 0; i < 3; i++) emit(1, [n.x + s * .7 + c * .35 * sd, y + .05, n.z - c * .7 + s * .35 * sd], [rnd(-.8, .8), rnd(.6, 1.6), rnd(-.8, .8)], rnd(.015, .03), .4, .8); }
+}
+function setCrowd(n, pos, F, N, pose) { const Z = V.norm(F), X = V.norm(V.cross(N, Z)), Y = V.cross(Z, X); n.pos = pos; n.M = n.B = M4.basis(X, Y, Z, pos); n.X = X; n.Y = Y; n.Z = Z; n.pose = pose; }
+function startCrowdRide(n, w) { n.need = undefined; n.heard = 0; n.gl = 0; n.nz = 0; n.lead = n.hip = 0; n.cr = .8; n.st = "RIDE"; n.t = 0; n.ev = null; n.evT = 0; n.told = 0; n.by = null; n.yn = rnd(1.5, 2.2); n.row = 0; n.off = 0; n.m = clamp(1 - (n.z - crestZ(w, n.x)) / faceW(section(w, n.x)), .4, .85); n.th = -.9; n.bank = 0; n.tw = 0; n.T = rnd(9, 20); if (!n.two) w.npc = n; n.out = 0; n.hs = -1; n.yq = 1.5; n.flat = 0; if (!w.broken) { if (!n.two) w.xb = n.x - D.dir * 7.5; w.broken = true; w.on = Math.max(w.on, .12); } }
+function crowdRide(n, dt) {
+  const w = n.w, dir = D.dir; if (!w || !waves.includes(w)) { n.st = "OUT"; n.w = null; n.dv = n.ld = -1; return; } let c = section(w, n.x);
+  if (n.hs >= 0) { const h = n.hs; n.hs += dt; if (h < .7 && n.hs >= .7) { yell(n, "sorry"); } if (n.hs > 1.7) n.out = 1; }
+  if (R && R.w === w && !R.air && ahead(n) < 0 && ahead(n) > -24 && !n.out) { n.yq -= dt; if (n.yq <= 0) { n.yq = rnd(3.5, 5.5); yell(n, "angry"); } } // you are in his way
+  const M = mates(n), mine = R && R.w === w && !R.air, front = M.filter(q => dir * (q.x - n.x) > 0), rk = M.length - front.length + (mine && ahead(n) > 0 ? 1 : 0); squabble(n, M, front, rk, dt); if (n.st !== "RIDE") return;
+  if (w.sc && D.dir * (w.sc.x - n.x) > 0 && D.dir * (w.sc.x - n.x) - w.sc.hw < 20) n.out = 1; n.flat = c.st < .62 ? (n.flat || 0) + dt : 0; if (n.flat > (rk && n.t < 6 ? 3 : .8) && !n.ev) n.out = 1; /* no steep wall any more: he leaves the wave */ if (n.t > n.T || crestZ(w, n.x) > -75 || dir * n.x > CLIFF_X - 45) n.out = 1;
+  if (c.p < -1.2 || c.b > .5) { fallOff(n); return; }
+  if (n.out && n.m > .93) { n.out = 0; n.hs = -1; n.told = 0; n.by = null; n.st = "OUT"; dropTk(n); n.z = crestZ(w, n.x) - 2; n.psi = dir * .8; n.v = 2; n.sit = 0; n.home = crowdSpot(n.i); return; } // kicked out over the back
+  const Lf = Math.hypot(c.H, faceW(c)), Y = n.sty, tm = n.out ? 1.1 : dodge(n, w, c, M, n.ev === "wash" ? -.3 : n.t < 1.2 ? .25 : Y.base + Y.amp * Math.sin(n.t * Y.f)), th = clamp((tm - n.m) * (n.out ? 3 : n.av ? Math.max(Y.k, 4) : Y.k), n.ev === "wash" ? -1.35 : -1.0, n.out ? 1.2 : 1.05), om = clamp((th - n.th) * 5, -3, 3), v0 = D.Vp * clamp(1.08 - (c.p - (3.8 + 3.3 * rk)) * .075, rk ? .3 : .5, 1.4) * n.gap / Math.max(.72, Math.cos(n.th)), chase = R && R.w === w && !R.air && ahead(n) < .5 && ahead(n) > -24 && !n.out && n.t > 1.5 && c.p < 10, v = n.ev === "crash" ? D.Vp * 1.45 : chase ? clamp(R.v * Math.cos(R.th) + 1.0, v0, D.Vp * 1.7) : v0; /* you are in his way: he comes closer, he does not slow down */ n.th += om * dt; n.x += dir * v * Math.cos(n.th) * dt; n.m = clamp(n.m + v * Math.sin(n.th) / Lf * dt, -.2, .96); n.z = crestZ(w, n.x) + (1 - n.m) * faceW(c); n.under = 0;
+  const Fr = faceFrame(w, n.x, n.m), F0 = V.add(V.mul(Fr.A, dir * Math.cos(n.th)), V.mul(Fr.U, Math.sin(n.th))), I = V.add(V.mul(Fr.A, -dir * Math.sin(n.th)), V.mul(Fr.U, Math.cos(n.th))); n.bank = damp(n.bank, clamp(om / 3, -1, 1) * .8, 8, dt); const N = V.norm(V.add(V.mul(Fr.N, Math.cos(n.bank)), V.mul(I, Math.sin(n.bank)))), F = V.mad(F0, N, .05), pos = V.mad(Fr.P, Fr.N, .02 + .1 * Math.abs(n.bank)); setCrowd(n, pos, F, N, n.pose);
+  const lc = q => [V.dot(q, n.X), V.dot(q, n.Y), V.dot(q, n.Z)], u = lc(V.norm(V.add(V.add(V.mul(n.Y, .55), [0, .5, 0]), V.mul(I, n.bank * .7)))); u[1] = Math.max(u[1], .55); const lu = V.norm(u), side = Math.sign(V.dot(I, n.X)) || 1; const tl = clamp(om / 2.4, -1, 1) * D.dir, bk = Math.abs(n.bank), rise = ss(.3, .9, Math.sin(n.th)); n.lead = damp(n.lead || 0, tl, 12, dt); n.tw = damp(n.tw, n.lead, 7, dt); n.hip = damp(n.hip || 0, n.tw, 5, dt); n.cr = damp(n.cr === undefined ? .8 : n.cr, clamp(Y.c + .72 * bk * (n.m < .5 ? 1.1 : .7) - .25 * rise * (Y.long ? 0 : 1) + .05 * Math.sin(n.t * 3), .03, 1.08), 8, dt);
+  n.pose = n.t < .5 ? poseProne(0, 0) : n.t < 1.15 ? posePopup((n.t - .5) / .65, lu) : poseStand(lu, n.cr, n.tw, clamp(Y.arms + .4 * bk, 0, 1), 0, n.t, Object.assign({ lead: n.lead, hip: n.hip }, Y.o));
+  if (Y.long && n.t > 1.15) { // cross-step to the nose, hang five or ten, walk back before leaving
+    n.nz = clamp((n.nz || 0) + (n.t > 2.4 && !n.out && !(n.hs >= 0) && c.p > 1.5 ? dt / 1.9 : -dt / 1.3), 0, 1); const q = n.nz; if (q > 0) { const a = ss(0, .14, q), e = ss(.84, 1, q), step = blendPose(poseCross(q * 13, n.t), poseNose(Y.five ? 0 : 1, n.t), e), z = lerp(-.12, 1.255, ss(.05, .95, q)), tz = Math.max(0, z / 1.39), h = .003 + .095 * Math.pow(tz, 2.5) + .062 * Math.pow(1 - tz * tz * tz, .6); n.pose = blendPose(n.pose, step, a); n.M = M4.basis(n.X, n.Y, n.Z, V.add(pos, V.add(V.mul(n.Z, z * a), V.mul(n.Y, h * a)))); } } if (n.hs >= 0) n.pose = sorryPose(n, n.pose, n.by && n.by.pos ? n.by.pos : actor.pos); else if (n.gl > 0) { n.gl -= dt; n.pose = glance(n, n.pose, ss(0, .3, n.gl)); }
+  for (let i = 0; i < Math.floor(Math.abs(n.bank) * 40 * dt + Math.random()); i++) emit(i % 3 ? 1 : 0, V.mad(pos, n.Z, -.6), V.add(V.mul(I, -Math.sign(n.bank) * rnd(1, 4)), [0, rnd(.5, 2.5), 0]), rnd(.015, .035), .6, .8);
+}
+function crowdWipe(n, dt) {
+  if (n.off) { // jumped: short arc, in feet first, then under until the wave has passed
+    const t = n.t, y0 = n.p0[1] + 2.4 * t - 4.9 * t * t, s = seaY(n.x, n.z), F = n.f0; if (n.off === 1) { n.x += F[0] * 2.2 * dt; n.z += (F[2] * 2.2 + 1.2) * dt; if (t > .25 && y0 < s + .2) { n.off = 2; n.t2 = t; sfx.splash(.35); for (let i = 0; i < 16; i++) emit(i % 3 ? 1 : 0, [n.x, s, n.z], [rnd(-1.4, 1.4), rnd(1, 3.6), rnd(-1.4, 1.4)], i % 3 ? rnd(.02, .04) : rnd(.15, .3), .8, .8, .5, i % 3 ? 9.8 : 4); } } else n.z += D.c * .25 * dt * ss(.4, 1.2, t - n.t2);
+    const u = n.off === 2 ? t - n.t2 : 0, y = n.off === 1 ? y0 : s + .2 - 1.75 * ss(0, .7, u) + 1.0 * ss(1.8, 3, u); setCrowd(n, [n.x, y, n.z], F, [0, 1, 0], posePencil(t)); const bx = n.p0[0] + F[0] * 3.5 * Math.min(t, 1.6), bz = n.p0[2] + (F[2] * 3.5 + 1.5) * Math.min(t, 1.6) + D.c * .5 * Math.max(0, t - 1.6), by = seaY(bx, bz); n.B = M4.basis(V.norm(V.cross([0, 1, 0], F)), [0, 1, 0], F, [bx, by + .02, bz]); n.under = y < s - .5 ? 1 : 0;
+    if (u > 3) { n.off = 0; n.st = "OUT"; n.w = null; n.psi = 0; n.v = 0; n.sit = 0; n.dv = n.ld = -1; } return;
+  }
+  if (n.t < dt * 1.5) { sfx.splash(.5); for (let i = 0; i < 24; i++) emit(i % 3 ? 1 : 0, n.pos, [rnd(-3, 3), rnd(1, 4), rnd(-2, 3)], i % 3 ? rnd(.02, .05) : rnd(.2, .45), .9, .8, .5, i % 3 ? 9.8 : 4); } n.z += D.c * .55 * dt * (1 - ss(1.5, 3, n.t)); const y = seaY(n.x, n.z) - .9 * ss(0, .5, n.t) * ss(3.2, 2.2, n.t), r = n.t * 1.6 + 1, F = V.norm([Math.sin(r * .6), Math.cos(r), Math.sin(r)]), N0 = V.norm([Math.cos(r * .8), .4, -Math.cos(r)]); setCrowd(n, [n.x, y, n.z], F, V.norm(V.sub(N0, V.mul(F, V.dot(N0, F)))), poseTumble(n.t * .8)); n.B = M4.basis([1, 0, 0], [0, 1, 0], [0, 0, 1], [n.x - 1.5, seaY(n.x - 1.5, n.z) - .02, n.z + .8]); n.under = 1; if (n.t > 3.2) { n.st = "OUT"; n.w = null; n.psi = 0; n.v = 0; n.sit = 0; n.dv = n.ld = -1; } }
+/* only surfers in view, and the farther away the fewer new body meshes per second */
+function drawCrowd() { for (const n of crowd) { if (!n.M || !n.pose) continue; const d = V.sub(n.pos, cam.eye), L = V.len(d); if (L > 260 || L > 4 && -V.dot(d, cam.Z) < -2) continue; n.fr++; const ev = L < 9 ? 1 : L < 24 ? 2 : L < 55 ? 3 : 6; if (!n.vao.n || n.fr % ev === 0) { setGrav(n.M); buildBody(n.pose, n.look, .55); n.vao.n = Math.min(bodyN, 15000); gl.bindBuffer(gl.ARRAY_BUFFER, n.vao.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, bodyBuf.subarray(0, n.vao.n * 10)); } drawObj(n.brd, n.brd.n, n.B, 0, 1); drawObj(n.vao, n.vao.n, n.M, 0, 1); } }

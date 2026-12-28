@@ -1,0 +1,254 @@
+"use strict";
+/* surfer.js - board mesh, jointed surfer (poses -> inverse kinematics -> one smooth body mesh per frame).
+   Board space: +x = rider's left, +y = up through the deck, +z = towards the nose. Regular stance: left foot in front. */
+const BOARD_L = 1.86;
+/* colours: deck, stripe, thin stripe, rails, bottom */
+const mkBoard = (B) => {
+  const v = [], BL = B.len || BOARD_L, HW = B.w || .248, lg = !!B.len, N = 56, U = [-1, -.93, -.78, -.55, -.28, -.05, .05, .28, .55, .78, .93, 1], rings = [];
+  for (let i = 0; i <= N; i++) {
+    const t = -1 + 2 * i / N, z = t * BL / 2, w = t > 0 ? HW * Math.pow(Math.max(0, 1 - Math.pow(t, lg ? 3 : 2.05)), lg ? .5 : .72) : HW * (.27 + .73 * Math.pow(Math.max(0, 1 - Math.pow(-t, 2.0)), .66));
+    const rock = (lg ? .095 : .125) * Math.pow(Math.max(t, 0), 2.5) + .045 * Math.pow(Math.max(-t, 0), 2.2), th = .062 * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(t), 3)), .6) + .010, r = [];
+    for (const u of U) r.push([w * u, rock + th * (1 - .55 * u * u * u * u), z, u, 1]);
+    for (let k = U.length - 2; k > 0; k--) r.push([w * U[k] * .96, rock + .004 * Math.abs(U[k]), z, U[k], 0]);
+    rings.push(r);
+  }
+  const K = rings[0].length, col = (p) => {
+    const [x, , z, u, top] = p; if (B.art) return [top ? 1 : 0, u * .5 + .5, 0, 2]; /* gloss 2 = painted in the shader, see boardArt */ if (!top) return B.bot;
+    if (!lg && z < -.40 && z > -.80 && Math.abs(u) < .86) return Math.abs(((z * 26) % 1 + 1) % 1 - .5) < .12 ? [.20, .22, .25, .1] : [.13, .14, .17, .1];
+    if (lg ? z > .62 && z < .80 || z < -.86 && z > -.92 : z > .34 && z < .47) return B.s1; if (lg ? z > .83 && z < .88 : z > .49 && z < .54) return B.s2;
+    if (Math.abs(u) < .06) return [.62, .50, .36, .9]; if (Math.abs(u) > .92) return B.rail; return B.deck;
+  };
+  const P = (a, b, c) => { const n = V.norm(V.cross(V.sub(b, a), V.sub(c, a))); return n; };
+  const nr = rings.map(r => r.map(() => [0, 0, 0]));
+  const tri = (a, b, c) => { const n = P(rings[a[0]][a[1]], rings[b[0]][b[1]], rings[c[0]][c[1]]); if (!isFinite(n[0])) return; for (const q of [a, b, c]) nr[q[0]][q[1]] = V.add(nr[q[0]][q[1]], n); };
+  const each = f => { for (let i = 0; i < N; i++) for (let k = 0; k < K; k++) { const l = (k + 1) % K; f([i, k], [i + 1, k], [i + 1, l]); f([i, k], [i + 1, l], [i, l]); } };
+  /* cut: -1 keeps the tail half, 1 the nose half */ each(tri); each((a, b, c) => { if (B.cut) { const zm = rings[Math.min(a[0], b[0], c[0])][0][2] + .035 * Math.sin(a[1] * 2.7); if ((zm - .02) * B.cut < 0) return; } const i = Math.min(a[0], b[0], c[0]), k = a[1], l = (k + 1) % K, r = rings[i], q = rings[i + 1]; const cc = B.art ? null : col([0, 0, (r[k][2] + q[k][2]) / 2, (r[k][3] + r[l][3]) / 2, r[k][4] && r[l][4]]); for (const q of [a, b, c]) { const p = rings[q[0]][q[1]], n = V.norm(nr[q[0]][q[1]]); v.push(p[0], p[1], p[2], n[0], n[1], n[2], ...(cc || col([p[0], 0, p[2], p[3], p[4]]))); } });
+  if (!(B.cut > 0)) for (const [x, z, h, tilt] of lg ? [[0, -BL / 2 + .30, .22, 0]] : [[-.15, -.62, .115, -.25], [.15, -.62, .115, .25], [0, -.76, .12, 0]]) {
+    const y0 = .045 * Math.pow(-z / .93, 2.2) + .01, S = 6, pts = []; for (let i = 0; i <= S; i++) { const t = i / S; pts.push([[x + tilt * h * t * .4, y0 - h * t, z + .06 - .13 * t * t], [x + tilt * h * t * .4, y0 - h * t, z - .055 - .10 * t + .03 * t * t]]); }
+    for (let i = 0; i < S; i++) for (const p of [pts[i][0], pts[i][1], pts[i + 1][1], pts[i][0], pts[i + 1][1], pts[i + 1][0]]) v.push(...p, 1, 0, 0, .12, .16, .20, .8);
+  }
+  if (B.cut) { const r = rings[Math.round(N * .515)], m = [0, r[0][1] + .03, r[0][2]]; for (let k = 0; k < K; k++) for (const p of [m, r[k], r[(k + 1) % K]]) v.push(p[0], p[1], p[2], 0, 0, B.cut > 0 ? -1 : 1, .95, .88, .66, .1); }
+  const o = makeVAO(new Float32Array(v), [3, 3, 4]); o.n = v.length / 10; return o;
+};
+const board = mkBoard({ art: 1 });
+
+// ================= poses =================
+const HIP = .095, SHO = .185, THIGH = .44, SHIN = .45, UARM = .30, FARM = .29;
+const P_KEYS = ["pel", "hipAx", "che", "shAx", "head", "look", "haL", "haR", "ftL", "ftR", "knL", "knR", "elL", "elR", "toL", "toR", "sp"]; // kn/el = bend direction, to = toe direction
+const O3 = [0, 0, 0]; // sp = how far the middle of the spine bows away from the straight line hip-chest
+function blendPose(a, b, t) { if (t <= 0) return a; if (t >= 1) return b; const o = {}; for (const k of P_KEYS) o[k] = V.lerp(a[k] || O3, b[k] || O3, t); return o; }
+
+function armStroke(side, ph) { // hand path of one paddle stroke, side +1 = left
+  const u = ((ph / 6.2832) % 1 + 1) % 1; let y, z, x = .33;
+  if (u < .5) { const k = u / .5; z = lerp(.80, -.28, k); y = .05 - .46 * Math.sin(Math.PI * Math.min(1, k * 1.1)); x = .30 - .06 * Math.sin(Math.PI * k); }
+  else { const k = ss(.5, 1, u); z = lerp(-.28, .80, k); y = .05 + .34 * Math.sin(Math.PI * k); x = .33 + .20 * Math.sin(Math.PI * k); }
+  return [side * x, y, z];
+}
+/* Lying on the belly: hips and stomach on the deck, only the upper back arches up, legs straight with the feet slightly raised ("banana") */
+function poseProne(pad, ph) {
+  const rl = .06 * Math.sin(ph) * pad, up = .02 * pad, kk = .05 * pad;
+  return { pel: [0, .178, -.21], hipAx: [1, rl * .4, 0], che: [0, .345 + up, .20], shAx: [1, rl * 2.4, .1 * Math.cos(ph) * pad], sp: [0, -.082, .02], head: [0, .525 + up, .345], look: [0, -.02, 1],
+    haL: V.lerp([.25, .08, .34], armStroke(1, ph), pad), haR: V.lerp([-.25, .08, .34], armStroke(-1, ph + Math.PI), pad),
+    ftL: [.085, .082 + kk * Math.max(0, Math.sin(ph * 2)), -1.093], ftR: [-.085, .082 + kk * Math.max(0, -Math.sin(ph * 2)), -1.093], // legs flat on the tail, knees down, tops of the feet down
+    knL: [0, -1, 0], knR: [0, -1, 0], elL: [.7, .5, -.5], elR: [-.7, .5, -.5], toL: [0, -.10, -1], toR: [0, -.10, -1] };
+}
+/* Waiting: sitting up on the board, legs in the water left and right, water at the navel.
+   lean 0..1 = sliding back to lift the nose (pivot turn, or the start of the leap forward); pitch = angle of the board; turn = -1..1 (+ = to the right) */
+function poseSit(t, face, lean, pitch, turn) {
+  const c = Math.cos(pitch), s = Math.sin(pitch), loc = (x, up, f) => [x, up * c - f * s, up * s + f * c], pel = [0, .175, lerp(-.27, -.46, lean)], at = (x, up, f) => V.add(pel, loc(x, up, f)); // loc: world up/forward -> board space
+  const be = lerp(.03, .40, lean), br = .012 * Math.sin(t * 1.3), a = t * 1.1 + G.egg, r = .04 + .15 * lean, che = at(.01, .46 * Math.cos(be) + br, -.46 * Math.sin(be)), sd = turn >= 0 ? -1 : 1, w = Math.max(lean, .8) * Math.min(1, Math.abs(turn) * 1.5);
+  const restL = [.20, .235, .06], restR = [-.20, .235, .06], rail = x => [x * .235, .10, -.02], sweep = x => at(x * .62, .10 + .06 * Math.sin(a), .10 - .28 * Math.sin(a * .8)); // one hand on the inside rail, the other sweeps the water
+  return { pel, hipAx: [1, 0, 0], che, shAx: V.norm([1, 0, .05 * Math.sin(t * .6) - .35 * turn * lean]), sp: loc(0, 0, -.02 - .02 * lean), head: V.add(che, loc(0, .20, .02 + .05 * lean)), look: V.norm(loc(.45 * Math.sin(t * .37) * (1 - lean) + face - .7 * turn, .02, 1)),
+    haL: V.lerp(V.lerp(restL, rail(1), lean), sd > 0 ? rail(1) : sweep(1), w), haR: V.lerp(V.lerp(restR, rail(-1), lean), sd < 0 ? rail(-1) : sweep(-1), w),
+    ftL: at(.33 + r * Math.cos(a) * .7, -.66, .14 + r * Math.sin(a)), ftR: at(-.33 - r * Math.cos(a + 1.6) * .7, -.66, .14 + r * Math.sin(a + 1.6)), knL: loc(.7, .45, 1), knR: loc(-.7, .45, 1), elL: [1, -.1, -.5], elR: [-1, -.1, -.5], toL: loc(.2, -.6, .8), toR: loc(-.2, -.6, .8) };
+}
+/* frog leap from sitting to lying: hands on the deck, body shoots forward, legs whip out behind */
+const poseLeap = () => ({ pel: [0, .40, -.30], hipAx: [1, 0, 0], che: [0, .56, .15], shAx: [1, 0, 0], sp: [0, -.03, 0], head: [0, .73, .32], look: [0, 0, 1], haL: [.24, .08, .30], haR: [-.24, .08, .30], ftL: [.26, .06, -1.02], ftR: [-.26, .06, -1.02], knL: [.5, -1, .3], knR: [-.5, -1, .3], elL: [1, .1, -.5], elR: [-1, .1, -.5], toL: [.1, -.1, -1], toR: [-.1, -.1, -1] });
+/* Back foot on the tail pad, square across the board, front foot in the middle.
+   Riding stance. u = "up" for the body in board space, c = crouch 0 (nearly upright) .. 1 (deep), tw = chest turned (+ = to the left), arms 0..1 = how high the arms are held, tube 0..1.
+   o = {lead: where the front arm and the eyes already point, hip: how far the hips have followed, eF eB: arm height front/back, aF aB: arm direction, rF rB: how far the arms are stretched, lean, wide} */
+function poseStand(u, c, tw, arms, tube, t, o = {}) {
+  const f3 = V.norm(V.sub([0, 0, 1], V.mul(u, u[2]))), l3 = V.cross(u, f3), dir = (r, up, f) => V.add(V.add(V.mul(l3, -r), V.mul(u, up)), V.mul(f3, f)); // r = to the rider's right
+  const face = a => dir(Math.cos(a), 0, Math.sin(a)), left = a => dir(-Math.sin(a), 0, Math.cos(a)), lead = o.lead === undefined ? tw : o.lead, hip = o.hip === undefined ? tw * .3 : o.hip, wd = o.wide || 1;
+  const ftL = [.055, .072, -.32 + .345 * wd], ftR = [.05, .080, -.32 - .345 * wd], mid = [0, .07, -.33], hF = face(.55 + hip * .42), cF = face(.88 + tw * .95), cL = left(.88 + tw * .95);
+  const pel = V.mad(V.mad(mid, u, .83 - .43 * c), hF, -.03 - .15 * c), lean = .16 + .66 * c + .12 * tube + (o.lean || 0), spine = V.norm(V.add(V.mul(u, Math.cos(lean)), V.mul(cF, Math.sin(lean)))), che = V.mad(pel, spine, .47);
+  const head = V.add(V.mad(che, V.norm(V.add(V.mul(spine, .4), V.mul(u, .7))), .185), V.mul(f3, .045)), br = .03 * Math.sin(t * 2.1);
+  // arms: loose, elbows a little bent, hands mostly between hip and chest. ang = direction seen from above (pi/2 = to the nose, 0 = to the right), el = up/down
+  const arm = (s, ang, el, r) => V.add(V.add(V.mad(che, cL, s * .17), V.mul(spine, -.06)), V.add(V.mul(face(ang), r * Math.cos(el)), V.mul(u, r * Math.sin(el)))), tb = tube * .35;
+  const eF = (o.eF === undefined ? -.72 : o.eF) + .55 * arms - tb + br, eB = (o.eB === undefined ? -.92 : o.eB) + .62 * arms - tb - br, aF = (o.aF === undefined ? 1.38 : o.aF) + lead * .85, aB = (o.aB === undefined ? -.30 : o.aB) + (lead * .35 + tw * .55);
+  return { pel, hipAx: left(.55 + hip * .42), che, shAx: V.norm(V.add(cL, V.mul(u, -.06 + .10 * tw))), head, look: V.norm(V.add(V.mul(u, -.10), face(1.50 + lead * .75))), haL: arm(1, aF, eF, o.rF || .50), haR: arm(-1, aB, eB, o.rB || .47), ftL, ftR,
+    knL: V.add(V.mul(hF, 1), V.mul(f3, .55)), knR: V.add(V.mul(hF, .85), V.mul(f3, .62)), elL: V.add(V.mul(u, -1), V.mul(cF, -.35)), elR: V.add(V.mul(u, -1), V.mul(f3, -.5)), toL: [-.93, 0, .36], toR: [-1, 0, 0] };
+}
+/* On the nose of a longboard, origin = where the feet are. k = 0 hang five (one foot at the tip) .. 1 hang ten (both), standing tall, slightly arched, arms low and quiet */
+function poseNose(k, t) {
+  const s = .03 * Math.sin(t * 1.3), b = .025 * Math.sin(t * 1.9 + 1), bk = lerp(-.40, -.02, k); return { pel: [s, .845 - .05 * (1 - k), lerp(-.21, -.10, k)], hipAx: V.norm([1, 0, lerp(-.55, -.08, k)]), che: [s * 1.6, 1.30 - .05 * (1 - k), lerp(-.25, -.17, k)], shAx: V.norm([1, 0, lerp(-.35, -.05, k)]), sp: [0, 0, .035], head: [s * 1.8, 1.49 - .05 * (1 - k), lerp(-.20, -.12, k)], look: [0, -.12, 1],
+    haL: [.40 + b, .94 + b, -.12], haR: [-.42 + b, .92 - b, -.24], ftL: [.075, .012, .02], ftR: [-.085, .010, bk], knL: [.15, 0, 1], knR: [-.35, 0, 1], elL: [.5, -.4, -1], elR: [-.5, -.4, -1], toL: [.08, -.10, 1], toR: V.norm([lerp(-.9, -.10, k), -.05 * k, 1]) };
+}
+/* walking to the nose, one foot across the other. ph = step phase */
+function poseCross(ph, t) { const p = poseNose(.3, t), c = Math.sin(ph), l = Math.max(0, Math.cos(ph)), r = Math.max(0, -Math.cos(ph)); return Object.assign(p, { hipAx: V.norm([1, 0, -.75]), shAx: V.norm([1, 0, -.55]), ftL: [.02 + .05 * l, .012 + .07 * l, .22 * c], ftR: [-.02 - .05 * r, .012 + .07 * r, -.22 * c - .04], toL: [-.75, 0, .7], toR: [-.8, 0, .6] }); }
+/* Duck dive in two phases.
+   LOAD (Space held): arms grip the rails and push the front of the board down. The longer the hold, the more weight on the front and the higher the back leg goes.
+   GO (Space released): the board slides under, levels out, and comes up nose first. q = load 0..1 decides depth and duration. */
+const diveDepth = q => lerp(.62, 1.75, q), diveTime = q => lerp(1.35, 2.5, q);
+const loadKey = (q, t) => ({ depth: .07 + .22 * q, pitch: lerp(2, -9 - 27 * q, ss(0, .22, t)) * Math.PI / 180, push: ss(0, .22, t), kick: q, tail: 1, flat: 0 });
+function diveKey(e, q, stuck) { // e = seconds since release
+  const u = clamp(e / diveTime(q), 0, 1), a = loadKey(q, 1), dn = ss(0, .34, u), top = diveDepth(q), rise = ss(.62, 1, u);
+  const r = { depth: lerp(a.depth, top, dn) * (1 - rise), pitch: 0, push: 1 - ss(.10, .42, u), kick: q * (1 - ss(.14, .40, u)), tail: 1 - dn, flat: ss(.30, .56, u) * (1 - ss(.90, 1, u)) };
+  let p = lerp(a.pitch, a.pitch - .12, ss(0, .12, u)); p = lerp(p, .05, ss(.16, .42, u)); p = lerp(p, .20 + .28 * q, ss(.50, .72, u)); r.pitch = lerp(p, .03, ss(.82, 1, u));
+  if (stuck) { const k = ss(.62, 1, u); r.depth = stuck.depth * (1 - k); r.pitch = lerp(stuck.pitch, .03, ss(.62, .9, u)); r.kick = stuck.kick * (1 - k); r.push = lerp(stuck.push, 0, k); r.flat = 0; } // nose was in the sand: just floats up from there
+  return r;
+}
+function poseDive(k, ph) {
+  const base = poseProne(0, ph);
+  // world directions "up" and "back" seen from the pitched board
+  const c = Math.cos(k.pitch), s = Math.sin(k.pitch), toLocal = (y, z) => [0, y * c - z * s, y * s + z * c];
+  const pushP = {
+    pel: [0, .50, -.36], hipAx: [1, .10, 0], che: [0, .60, .17], shAx: [1, 0, 0], sp: [0, .02, 0], head: [0, .63, .36], look: [0, -.45, 1], haL: [.235, .075, .30], haR: [-.235, .075, .30],
+    ftL: [.05, .085, -.74], ftR: [-.09, .20, -1.12], knL: [.25, .2, 1], knR: [0, -1, .2], elL: [1, 0, -.6], elR: [-1, 0, -.6], toL: [0, -.1, 1], toR: [0, 0, -1] };
+  const kd = V.norm(toLocal(.90, -.42)), kickFt = V.add(V.add(pushP.pel, [-.10, 0, 0]), V.mul(kd, .885)); // straight leg, steeply up and back
+  const kickP = Object.assign({}, pushP, { pel: [0, .54, -.33], ftR: kickFt, knR: V.cross([-1, 0, 0], kd), toR: V.norm(V.add(kd, [0, 0, -.25])), hipAx: [1, -.28, 0] });
+  // under water: everything pulled tight to the board, chest and chin on the deck, hands further forward, the board leads
+  const flatP = Object.assign({}, base, { pel: [0, .172, -.30], che: [0, .205, .175], sp: [0, -.012, .01], head: [0, .262, .375], look: [0, .06, 1], haL: [.215, .085, .56], haR: [-.215, .085, .56], elL: [1, .25, -.5], elR: [-1, .25, -.5], ftL: [.075, .085, -1.183], ftR: [-.075, .085, -1.183] });
+  return blendPose(blendPose(base, blendPose(pushP, kickP, k.kick), Math.max(k.push, k.kick * .9)), flatP, k.flat);
+}
+function posePopup(u, up) { // u 0..1: push, swing feet through, stand
+  const a = poseProne(0, 0), push = Object.assign({}, a, { pel: [0, .22, -.26], che: [0, .55, .12], sp: [0, -.09, .04], head: [0, .76, .22], haL: [.25, .08, .22], haR: [-.25, .08, .22], elL: [1, 0, -.6], elR: [-1, 0, -.6] });
+  const st = poseStand(up, .95, 0, .3, 0, 0), tuck = Object.assign({}, st, { pel: [-.02, .50, -.22], sp: [0, .03, 0], che: [0, .58, .15], head: [0, .72, .31], haL: [.24, .08, .30], haR: [-.24, .08, .22], hipAx: V.norm([.8, 0, .6]), shAx: [1, 0, .2] });
+  return u < .3 ? blendPose(a, push, ss(0, .3, u)) : u < .62 ? blendPose(push, tuck, ss(.3, .62, u)) : blendPose(tuck, st, ss(.62, 1, u));
+}
+/* feet first, straight as a pencil: hands beside the hips, toes pointed, to get as deep as possible */
+const posePencil = () => ({ pel: [0, -.55, 0], hipAx: [1, 0, 0], che: [0, -.08, 0], shAx: [1, 0, 0], sp: [0, 0, 0], head: [0, .12, .03], look: [0, .02, 1], haL: [.205, -.62, .03], haR: [-.205, -.62, .03], ftL: [.055, -1.47, .0], ftR: [-.055, -1.47, -.02], knL: [.05, 0, 1], knR: [-.05, 0, 1], elL: [.7, 0, -1], elR: [-.7, 0, -1], toL: [.02, -.95, .3], toR: [-.02, -.95, .3] });
+function poseTumble(t) { const w = (a, b) => Math.sin(t * a + b); return Object.assign(poseProne(0, 0), { pel: [0, 0, -.2], sp: [0, .05 * w(3, 0), 0], che: [.05 * w(5, 0), .12 * w(4, 1), .27], head: [0, .10 + .1 * w(6, 2), .52], haL: [.45 + .1 * w(6, 0), .35 * w(5, 1), .5], haR: [-.45, .35 * w(5.5, 3), .45], ftL: [.24, .3 * w(4.4, 1), -.95], ftR: [-.24, .3 * w(4.9, 4), -.9], knL: [0, -1, .4], knR: [0, -1, .4] }); }
+
+/* Walking upright, origin on the ground. ph = gait phase, k = 0 standing .. 1 full stride */
+function poseWalk(ph, k) {
+  const leg = (s, a) => { const c = Math.sin(a), sw = Math.max(0, Math.cos(a)); return [s * .085, .02 + .13 * sw * k, .02 + .33 * c * k]; }, bob = .018 * Math.cos(ph * 2) * k, L = leg(1, ph), Rr = leg(-1, ph + Math.PI), sn = Math.sin(ph) * k;
+  return { pel: [0, .940 + bob, 0], hipAx: V.norm([1, 0, -.18 * sn]), che: [.01, 1.415 + bob, .045], shAx: V.norm([1, .03, .16 * sn]), sp: [0, 0, .015], head: [.01, 1.605 + bob, .08], look: [.05, -.03, 1],
+    haL: [.27, .86 + .05 * Math.abs(sn), .06 - .26 * sn], haR: [-.30, .86, .10], ftL: L, ftR: Rr, knL: [.05, 0, 1], knR: [-.05, 0, 1], elL: [.4, -.2, -1], elR: [-1, 0, -.35], toL: V.norm([.12, -.5 * Math.max(0, -Math.sin(ph)) * k, 1]), toR: V.norm([-.12, -.5 * Math.max(0, Math.sin(ph)) * k, 1]) };
+}
+/* jogging with the board under the arm: long stride, heel up behind, knee up in front, free arm pumps. hi = extra knee lift for running through water */
+function poseRun(ph, hi) {
+  const leg = (s, a) => { const c = Math.sin(a), sw = Math.max(0, Math.cos(a)), bk = Math.max(0, -c); return [s * .08, .03 + (.20 + .24 * hi) * sw + .20 * bk * bk, .03 + .47 * c]; }, sn = Math.sin(ph), bob = .045 * Math.cos(ph * 2 + .5), L = leg(1, ph), Rr = leg(-1, ph + Math.PI);
+  return { pel: [0, .915 + bob, -.02], hipAx: V.norm([1, 0, -.26 * sn]), che: [.01, 1.375 + bob, .11], shAx: V.norm([1, .03, .20 * sn]), sp: [0, 0, .02], head: [.01, 1.565 + bob, .19], look: [.02, -.02, 1], haL: [.27 - .06 * Math.abs(sn), 1.10 - .10 * sn + bob, .20 - .34 * sn], haR: [-.30, .87 + bob * .6, .13], ftL: L, ftR: Rr, knL: [.04, .15, 1], knR: [-.04, .15, 1], elL: [.35, -.3, -1], elR: [-1, 0, -.35], toL: V.norm([.08, -.95 * Math.max(0, -Math.sin(ph)), 1]), toR: V.norm([-.08, -.95 * Math.max(0, Math.sin(ph)), 1]) };
+}
+/* board under the right arm, nose forward, deck against the body (matrix columns in body space) */
+const CARRY = { X: [0, -1, 0], Y: [1, 0, 0], Z: [0, .07, 1], P: [-.265, 1.06, .06] };
+
+// ================= body mesh =================
+/* The body is built new every frame from the pose: tubes with muscle profiles for torso and limbs, plus ready-made heads, hands and feet that are only moved.
+   LK = look of the surfer being built (colours), DET = detail 1 (you) or .55 (the others) */
+const BODY_MAX = 64000, bodyBuf = new Float32Array(BODY_MAX * 10), body = makeVAO(bodyBuf, [3, 3, 4], gl.DYNAMIC_DRAW); let bodyN = 0;
+const suit = (c, a) => ({ top: [...c, .5], sh: [...c, .5], top2: [...a, .5], sh2: [...a, .5], sl: 1, long: 1 }); // full wetsuit: main colour, colour of the panels
+const LOOKS_S = [ // everybody wears a wetsuit
+  { fem: 1, skin: [.80, .56, .43, .35], hair: [.50, .34, .19, .3], ...suit([.07, .25, .29], [.92, .45, .32]), cap: [.93, .89, .80, .15], brim: [.92, .45, .32, .15] }, // you
+  { skin: [.80, .58, .46, .35], hair: [.62, .47, .27, .3], ...suit([.10, .11, .13], [.75, .22, .16]) },
+  { skin: [.45, .29, .21, .35], hair: [.09, .07, .06, .3], ...suit([.12, .16, .28], [.88, .68, .22]) },
+  { skin: [.74, .49, .36, .35], hair: [.16, .11, .08, .3], ...suit([.25, .28, .30], [.20, .58, .66]), cap: [.80, .78, .72, .15], brim: [.60, .20, .16, .15] },
+  { skin: [.66, .43, .31, .35], hair: [.12, .09, .07, .3], ...suit([.10, .18, .15], [.55, .66, .40]) },
+  { fem: 1, skin: [.72, .47, .34, .35], hair: [.14, .09, .07, .3], ...suit([.10, .10, .13], [.86, .66, .25]) },
+  { fem: 1, skin: [.84, .62, .50, .35], hair: [.70, .54, .32, .3], ...suit([.36, .12, .22], [.95, .82, .74]) },
+]; let LK = LOOKS_S[0], DET = 1, GRAV = [0, -1, 0]; // GRAV = which way is down, seen from the body (for the ponytail)
+const LP = new Float32Array(64 * 64 * 3), LN = new Float32Array(64 * 64 * 3), LC = new Float32Array(64 * 64 * 4);
+/* rings: [{p, x, y (unit), rx, ry, rb (radius on the -y side), c = colour or function(angle), m = function(angle) -> extra radius}] -> smooth closed tube */
+function loft(R, S) {
+  const N = R.length, W = S + 1; for (let i = 0; i < N; i++) { const r = R[i], fc = typeof r.c === "function" ? r.c : null, rb = r.rb === undefined ? r.ry : r.rb; for (let k = 0; k <= S; k++) { const a = (k % S) / S * 6.283185, c = Math.cos(a), s = Math.sin(a), e = r.m ? r.m(a) : 0, u = c * (r.rx + e), v = s * ((s > 0 ? r.ry : rb) + e), o = (i * W + k) * 3; for (let j = 0; j < 3; j++) LP[o + j] = r.p[j] + r.x[j] * u + r.y[j] * v; const q = fc ? fc(a) : r.c, h = (i * W + k) * 4; LC[h] = q[0]; LC[h + 1] = q[1]; LC[h + 2] = q[2]; LC[h + 3] = q[3]; } }
+  for (let i = 0; i < N; i++) for (let k = 0; k <= S; k++) { const o = (i * W + k) * 3, a = (i * W + (k + 1 > S ? 1 : k + 1)) * 3, b = (i * W + (k ? k - 1 : S - 1)) * 3, c = (Math.min(i + 1, N - 1) * W + k) * 3, d = (Math.max(i - 1, 0) * W + k) * 3, ux = LP[a] - LP[b], uy = LP[a + 1] - LP[b + 1], uz = LP[a + 2] - LP[b + 2], vx = LP[c] - LP[d], vy = LP[c + 1] - LP[d + 1], vz = LP[c + 2] - LP[d + 2]; let x = uy * vz - uz * vy, y = uz * vx - ux * vz, z = ux * vy - uy * vx; const p = R[i].p, l = Math.hypot(x, y, z) || 1, f = x * (LP[o] - p[0]) + y * (LP[o + 1] - p[1]) + z * (LP[o + 2] - p[2]) < 0 ? -1 / l : 1 / l; LN[o] = x * f; LN[o + 1] = y * f; LN[o + 2] = z * f; }
+  for (let i = 1; i < N; i++) for (let k = 0; k < S; k++) { if (bodyN + 6 > BODY_MAX) return; const a = (i - 1) * W + k, b = a + 1, d = i * W + k, c = d + 1; for (const q of [a, b, c, a, c, d]) { const o = bodyN++ * 10, t = q * 3, h = q * 4; bodyBuf[o] = LP[t]; bodyBuf[o + 1] = LP[t + 1]; bodyBuf[o + 2] = LP[t + 2]; bodyBuf[o + 3] = LN[t]; bodyBuf[o + 4] = LN[t + 1]; bodyBuf[o + 5] = LN[t + 2]; bodyBuf[o + 6] = LC[h]; bodyBuf[o + 7] = LC[h + 1]; bodyBuf[o + 8] = LC[h + 2]; bodyBuf[o + 9] = LC[h + 3]; } }
+}
+function ellipsoid(p, x, y, z, rx, ry, rz, c, S = 12, N = 8) { const R = []; for (let i = 0; i <= N; i++) { const a = Math.PI * i / N; R.push({ p: V.mad(p, z, -Math.cos(a) * rz), x, y, rx: Math.max(.0008, Math.sin(a) * rx), ry: Math.max(.0008, Math.sin(a) * ry), c }); } loft(R, S); }
+const shd = (c, k) => [c[0] * k, c[1] * k, c[2] * k, c[3]], mixc = (a, b, t) => [lerp(a[0], b[0], t), lerp(a[1], b[1], t), lerp(a[2], b[2], t), lerp(a[3], b[3], t)], gau = (x, s) => Math.exp(-x * x / (s * s));
+/* smooth interpolation in a table [t, a, b, ...] */
+function tab(T, t, k) { let j = 0; while (j < T.length - 2 && t > T[j + 1][0]) j++; return lerp(T[j][k], T[j + 1][k], ss(T[j][0], T[j + 1][0], t)); }
+const tabL = (T, t, k) => { let j = 0; while (j < T.length - 2 && t > T[j + 1][0]) j++; return lerp(T[j][k], T[j + 1][k], clamp((t - T[j][0]) / (T[j + 1][0] - T[j][0]), 0, 1)); };
+// ---- ready-made parts. Head: x = left, y = up, z = face. Hand: z = fingers, y = back of the hand. Foot: z = toes, y = instep
+const HEAD_T = [[-.112, .016, .078, .050], [-.107, .032, .088, .020], [-.096, .041, .092, -.012], [-.078, .049, .090, -.040], [-.055, .055, .088, -.060], [-.025, .064, .087, -.080], [0, .070, .086, -.090], [.025, .0725, .085, -.096], [.05, .0745, .088, -.099], [.075, .073, .083, -.097], [.095, .066, .070, -.087], [.112, .049, .045, -.064], [.122, .028, .016, -.036], [.126, .003, -.008, -.012]]; // y, half width, front, back
+const parts3 = new Map();
+function capture(f) { const n0 = bodyN; f(); const a = bodyBuf.slice(n0 * 10, bodyN * 10); bodyN = n0; return a; }
+function part(name, side) { const key = name + side + LOOKS_S.indexOf(LK) + DET; let q = parts3.get(key); if (!q) { q = capture(() => PARTS[name](side)); parts3.set(key, q); } return q; }
+function put(a, p, X, Y, Z) { const n = a.length / 10; if (bodyN + n > BODY_MAX) return; let o = bodyN * 10; for (let i = 0; i < a.length; i += 10, o += 10) { const x = a[i], y = a[i + 1], z = a[i + 2], nx = a[i + 3], ny = a[i + 4], nz = a[i + 5]; for (let j = 0; j < 3; j++) { bodyBuf[o + j] = p[j] + X[j] * x + Y[j] * y + Z[j] * z; bodyBuf[o + 3 + j] = X[j] * nx + Y[j] * ny + Z[j] * nz; } bodyBuf[o + 6] = a[i + 6]; bodyBuf[o + 7] = a[i + 7]; bodyBuf[o + 8] = a[i + 8]; bodyBuf[o + 9] = a[i + 9]; } bodyN += n; }
+const PARTS = {
+  head() {
+    const hi = DET === 1, NR = hi ? 38 : 16, S = hi ? 46 : 18, X = [1, 0, 0], Y = [0, 0, 1], sk = LK.skin, fe = LK.fem ? 1 : 0, lip = fe ? [sk[0] * .92, sk[1] * .58, sk[2] * .62, .5] : [sk[0] * .93, sk[1] * .72, sk[2] * .74, .4], brow = mixc(sk, LK.hair, fe ? .75 : .8);
+    const nose = y => y > .034 ? 0 : y > -.014 ? .021 * Math.pow((.034 - y) / .048, 1.15) : .021 * Math.max(0, 1 - Math.pow((-.014 - y) / .013, 2));
+    const relief = (x, y) => (fe ? .66 : 1) * nose(y) * gau(x, lerp(.0085, .0135, ss(.02, -.014, y))) - .0095 * gau(Math.abs(x) - .031, .0135) * gau(y - .021, .0105) + .0045 * gau(Math.abs(x) - .026, .018) * gau(y - .043, .008) + .0045 * gau(Math.abs(x) - .046, .016) * gau(y + .008, .016) + (fe ? 1.25 : 1) * gau(x, .021) * (.0055 * gau(y + .0475, .0055) + .0060 * gau(y + .0595, .006) - .0035 * gau(y + .0535, .0022) - .003 * gau(y + .072, .007)) + .005 * gau(x, .017) * gau(y + .096, .012);
+    const col = (x, y, z) => { let c = sk; const f = z > .02 ? 1 : 0; if (f) { c = mixc(c, lip, gau(x, fe ? .0175 : .022) * Math.min(1, gau(y + .0475, .005) + gau(y + .059, .0055)) * .85); c = mixc(c, shd(lip, .55), gau(x, .021) * gau(y + .0535, .0018)); c = mixc(c, brow, ss(.010, .016, Math.abs(x)) * ss(.050, .042, Math.abs(x)) * gau(y - .0435 - .003 * fe + .10 * Math.max(0, Math.abs(x) - .034), .0042 - .0014 * fe)); c = shd(c, 1 - .28 * gau(Math.abs(x) - .031, .014) * gau(y - .022, .010) - .25 * gau(Math.abs(x) - .007, .004) * gau(y + .026, .004)); c = mixc(c, [sk[0] * 1.02, sk[1] * .86, sk[2] * .84, .35], .5 * gau(Math.abs(x) - .044, .018) * gau(y + .012, .018) + .5 * gau(x, .012) * gau(y + .010, .012)); } return shd(c, y < -.10 ? .82 : 1); };
+    const R = [], wr = a => { const d = wrapPi(a - Math.PI / 2); return Math.PI / 2 + d * (.52 + .48 * Math.abs(d) / Math.PI) ; }; // more points on the face
+    for (let i = 0; i <= NR; i++) { const y = lerp(-.112, .126, i / NR), w = tab(HEAD_T, y, 1) * (1 - fe * (.10 * ss(-.02, -.075, y) + .02)), zf = tabL(HEAD_T, y, 2), zb = tabL(HEAD_T, y, 3), zc = lerp(zf, zb, .5), d = (zf - zb) / 2; R.push({ y, w, zc, d }); }
+    headGrid(R, S, wr, (r, a) => { const c = Math.cos(a), s = Math.sin(a), e = s > 0 ? .86 : 1, x = r.w * Math.sign(c) * Math.pow(Math.abs(c), e); let z = r.zc + r.d * s; if (s > 0) z += relief(x, r.y); if (fe) { const k = ss(-.03, -.10, r.y); z -= (s > 0 ? .007 : 0) * k; } return [x, fe && r.y < -.025 ? -.025 + (r.y + .025) * .82 : r.y, z]; }, fe ? (x, y, z) => col(x, y < -.025 ? -.025 + (y + .025) / .82 : y, z) : col); // softer, shorter jaw
+    // hair: a second shell that sinks into the head below the hairline
+    const hc = LK.hair, lg = LK === LOOKS_S[1] || LK === LOOKS_S[0] ? 1 : 0;
+    headGrid(R.filter(r => !fe || r.y > -.072).concat([{ y: .1265, w: .001, zc: -.012, d: .001 }]).map((r, i) => i > NR ? r : r), S, a => a, (r, a) => { const c = Math.cos(a), s = Math.sin(a), side = Math.abs(c), hl = s > 0 ? lerp(.030, .074 - .008 * Math.sin(a * 5), ss(.05, .75, s)) : lerp(.018, lg ? -.105 : -.062, ss(0, .7, -s)), k = ss(hl - .004, hl + .012, r.y) * (LK.cap ? 1 - ss(.040, .060, r.y) : 1), tx = .0032 * Math.sin(a * 17 + r.y * 60) + .0022 * Math.sin(a * 31 - r.y * 90) + .003 * Math.sin(r.y * 130 + a * 6), o = lerp(fe && r.y < -.02 && s > -.2 ? -.03 : -.012, .0105 + .004 * ss(.05, .11, r.y) + (lg && s < 0 ? .006 * ss(0, -.1, r.y) : 0) + tx, k) * Math.min(1, r.w / .034 + .12 * (r.y < .1 ? 1 : 0)); return [(r.w + o) * Math.sign(c) * Math.pow(side, .95), (fe && r.y < -.025 ? -.025 + (r.y + .025) * (s > -.3 ? .35 : .9) : r.y) + (r.y > .1 ? .007 * k : 0), r.zc + (r.d + o) * s]; }, (x, y, z) => { const a = Math.atan2(z, x), q = .5 + .5 * Math.sin(a * 23 + y * 50) * Math.sin(a * 9 - y * 30); return shd(hc, .62 + .62 * q + .25 * ss(.02, .12, y)); });
+    if (LK.cap) { // cap: dome over the skull, curved brim, button
+      const cp = LK.cap; headGrid(R.filter(r => r.y > -.01).concat([{ y: .1265, w: .001, zc: -.012, d: .001 }]), S, a => a, (r, a) => { const c = Math.cos(a), s = Math.sin(a), hl = lerp(.026, .054, ss(-.6, .5, s)), k = ss(hl - .003, hl + .003, r.y), o = lerp(-.014, .0125 + .0022 * ss(hl + .012, hl + .006, r.y), k) * Math.min(1, r.w / .034 + (r.y < .1 ? .12 : 0)); return [(r.w + o) * Math.sign(c) * Math.pow(Math.abs(c), .95), r.y + .010 * ss(.07, .12, r.y), r.zc + (r.d + o) * s]; }, (x, y, z) => { const a = Math.atan2(x, z + .01), seam = Math.min(...[-2.094, -1.047, 0, 1.047, 2.094, 3.1416, -3.1416].map(q => Math.abs(a - q))); return shd(cp, (seam < .05 ? .72 : 1) * (y < .062 && y > .02 ? .86 : 1)); });
+      const N = hi ? 16 : 8, BR = []; for (let i = 0; i <= N; i++) { const t = -1 + 2 * i / N, dp = Math.max(.001, .036 * Math.pow(1 - Math.pow(Math.abs(t), 2.6), .6)); BR.push({ p: [t * .074, .057 - .020 * t * t, .092 - .030 * t * t + dp], x: V.norm([0, 1, .16]), y: V.norm([0, -.16, 1]), rx: .0022, ry: dp, c: a => Math.cos(a) < 0 ? shd(LK.brim, .5) : LK.brim }); } loft(BR, hi ? 14 : 8); ellipsoid([0, .1365, -.012], X, Y, [0, 1, 0], .007, .007, .004, LK.brim, 8, 4); }
+    for (const s of [1, -1]) { // eyes and ears
+      ellipsoid([.0305 * s, .0205, .0725], X, [0, 1, 0], [0, 0, 1], .0100 + .0012 * fe, .0040 + .0009 * fe, .0070, [.80, .77, .73, .6], hi ? 12 : 6, 6); ellipsoid([.0302 * s, .0207, .0777], X, [0, 1, 0], [0, 0, 1], .0043, .0038 + .0008 * fe, .0022, [.20, .14, .10, .9], 8, 4);
+      if (hi) { ellipsoid([.0305 * s, .0250 + .0013 * fe, .0735], V.norm([1, .04 * s, 0]), [0, 1, 0], [0, 0, 1], .0135, .0034, .0078, fe ? mixc(sk, [.12, .08, .07, .3], .72) : shd(sk, .82), 10, 5); ellipsoid([.0305 * s, .0162, .0728], X, [0, 1, 0], [0, 0, 1], .0130, .0026, .0068, shd(sk, .93), 10, 5); }
+      const ex = V.norm([.35 * s, 0, 1]), ez = V.norm([s, 0, -.35]); ellipsoid([.0745 * s, .006, -.008], ex, [0, 1, .15], ez, .0165, .0300, .0075, shd(sk, .97), hi ? 14 : 6, 6); if (hi) ellipsoid([.0795 * s, .009, -.0065], ex, [0, 1, .15], ez, .0090, .0190, .0050, shd(sk, .66), 10, 5); }
+  },
+  hand(s) { // relaxed, fingers slightly bent
+    const X = [1, 0, 0], Y = [0, 1, 0], c = LK.skin, hi = DET === 1, r = (z, x, y, rx, ry, k = 1) => ({ p: [x, y, z], x: X, y: Y, rx, ry, c: shd(c, k) }), n = hi ? 8 : 5;
+    loft([r(-.012, 0, 0, .024, .017), r(.010, 0, 0, .027, .017), r(.040, -.001 * s, 0, .037, .016), r(.070, 0, -.001, .041, .014), r(.090, 0, -.002, .040, .011), r(.097, 0, -.003, .030, .005)], hi ? 14 : 7);
+    [[-.0300, .062, .0082], [-.0100, .070, .0086], [.0100, .066, .0084], [.0290, .050, .0074]].forEach(([x, l, w], i) => { x *= -s; const sp = x * .05; loft([0, .33, .40, .68, .74, .94, 1].map((t, j) => r(.086 + l * t * .985, x + sp * t, -.003 - .030 * t * t, j === 6 ? .001 : w * (1 - .22 * t) * (j === 1 || j === 3 ? 1.05 : 1), j === 6 ? .001 : w * .92 * (1 - .22 * t), j === 5 ? 1.08 : 1)), n); });
+    const T = V.norm([-.75 * s, -.25, .75]), tx = V.norm(V.cross(Y, T)), ty = V.cross(T, tx); loft([0, .35, .55, .75, .95, 1].map((t, j) => ({ p: V.mad([-.022 * s, -.002, .018], T, .070 * t), x: tx, y: ty, rx: j === 5 ? .001 : lerp(.0145, .0085, t), ry: j === 5 ? .001 : lerp(.0125, .0080, t), c })), n);
+  },
+  foot(s) { // origin at the ankle
+    const X = [1, 0, 0], Y = [0, 1, 0], c = LK.skin, hi = DET === 1, r = (z, h, rx, ry, rb, x = 0) => ({ p: [x * s, h, z], x: X, y: Y, rx, ry, rb, c });
+    loft([r(-.066, -.036, .004, .004, .004), r(-.060, -.034, .022, .022, .020), r(-.040, -.026, .031, .036, .029), r(-.008, -.012, .034, .046, .042), r(.030, -.020, .034, .040, .032, .002), r(.070, -.031, .039, .029, .022, .003), r(.105, -.039, .045, .019, .014, .003), r(.128, -.043, .044, .013, .010, .002), r(.138, -.045, .038, .007, .006, .001)], hi ? 16 : 8);
+    [[.0300, .046, .0125], [.0090, .043, .0085], [-.0075, .037, .0080], [-.0225, .030, .0075], [-.0360, .022, .0072]].forEach(([x, l, w]) => { x *= -s; loft([0, .5, .85, 1].map((t, j) => ({ p: [x * 1.02, -.044 - .004 * t, .122 + l * t], x: X, y: Y, rx: j === 3 ? .001 : w * (1 - .1 * t), ry: j === 3 ? .001 : w * .85 * (1 - .15 * t), c })), hi ? 7 : 4); });
+  }
+};
+function headGrid(R, S, wr, at, col) { // like loft, but with free points
+  const G2 = R.map(r => { const o = []; for (let k = 0; k <= S; k++) o.push(at(r, wr((k % S) / S * 6.283185))); return o; }), N = R.length, nr = G2.map((r, i) => r.map((p, k) => { const a = r[k + 1 > S ? 1 : k + 1], b = r[k ? k - 1 : S - 1], c = G2[Math.min(i + 1, N - 1)][k], d = G2[Math.max(i - 1, 0)][k]; let n = V.cross(V.sub(a, b), V.sub(c, d)); if (V.len(n) < 1e-10) n = [0, i ? 1 : -1, 0]; n = V.norm(n); return V.dot(n, V.sub(p, [0, clamp(p[1], -.05, .06), 0])) < 0 ? V.mul(n, -1) : n; }));
+  for (let i = 1; i < N; i++) for (let k = 0; k < S; k++) for (const [a, b] of [[i - 1, k], [i - 1, k + 1], [i, k + 1], [i - 1, k], [i, k + 1], [i, k]]) { if (bodyN >= BODY_MAX) return; const p = G2[a][b], c = col(p[0], p[1], p[2]); bodyBuf.set([...p, ...nr[a][b], c[0], c[1], c[2], c[3]], bodyN++ * 10); }
+}
+function ik(A, B, l1, l2, pole) { // elbow / knee position; also returns the axis of the hinge
+  let d = V.sub(B, A), L = V.len(d); const max = (l1 + l2) * .998; if (L > max) { B = V.mad(A, d, max / L); d = V.sub(B, A); L = max; } const n = V.mul(d, 1 / (L || 1)), a = (l1 * l1 - l2 * l2 + L * L) / (2 * L || 1), h = Math.sqrt(Math.max(0, l1 * l1 - a * a));
+  let q = V.sub(pole, V.mul(n, V.dot(pole, n))); if (V.len(q) < 1e-4) { q = [0, 1, 0]; q = V.sub(q, V.mul(n, n[1])); if (V.len(q) < 1e-3) q = [1, 0, 0]; } q = V.norm(q); return [V.add(V.mad(A, n, a), V.mul(q, h)), B, V.cross(q, n)];
+}
+/* muscle profiles: [t (0 hip/shoulder, 1 knee/elbow, 2 ankle/wrist), half width, towards the bend (knee cap, elbow), other side] */
+const LEG_P = [[0, .086, .082, .096], [.3, .086, .090, .088], [.6, .073, .079, .071], [.88, .058, .061, .050], [1, .056, .058, .048], [1.12, .052, .049, .056], [1.34, .055, .043, .071], [1.6, .043, .036, .051], [1.84, .032, .031, .035], [2, .032, .034, .036]];
+const ARM_P = [[0, .040, .040, .040], [.10, .053, .053, .055], [.20, .055, .054, .057], [.45, .046, .047, .053], [.85, .036, .037, .037], [1, .036, .038, .033], [1.2, .041, .038, .039], [1.5, .034, .030, .032], [1.84, .026, .021, .021], [2, .026, .018, .018]];
+const limbAt = (A, J, B, h, t) => { const seg = t < 1 ? V.lerp(A, J, t) : V.lerp(J, B, t - 1), k = Math.max(0, 1 - Math.abs(t - 1) / .3), mid = V.lerp(V.lerp(A, J, .7), V.lerp(J, B, .3), .5), d = V.norm(V.lerp(V.norm(V.sub(J, A)), V.norm(V.sub(B, J)), ss(.65, 1.35, t))); return { p: V.lerp(seg, mid, k * k * .40), x: h, y: V.cross(d, h) }; };
+function limb(A, J, B, h, T, colf, S, N) { const R = []; for (let i = 0; i <= N; i++) { const t = i / N * 2; R.push(Object.assign(limbAt(A, J, B, h, t), { rx: tab(T, t, 1), ry: tab(T, t, 2), rb: tab(T, t, 3), c: colf(t) })); } R.unshift(Object.assign({}, R[0], { rx: .004, ry: .004, rb: .004 })); loft(R, S); }
+const TORSO_F = [[-.17, .028, .028, .040], [-.13, .108, .066, .094], [-.06, .158, .088, .128], [.02, .172, .092, .136], [.10, .160, .088, .118], [.20, .133, .083, .088], [.31, .117, .080, .076], [.45, .124, .084, .080], [.60, .140, .094, .090], [.74, .149, .100, .096], [.85, .150, .092, .098], [.94, .138, .076, .092], [1.01, .104, .060, .078], [1.06, .070, .050, .062], [1.10, .055, .046, .054]];
+const TORSO_T = [ // t along the spine, half width, front, back
+  [-.17, .030, .030, .040], [-.13, .105, .068, .090], [-.06, .152, .092, .122], [.02, .166, .098, .130], [.10, .160, .096, .116], [.20, .143, .095, .092], [.31, .134, .093, .084], [.45, .141, .099, .090], [.60, .158, .110, .101], [.74, .171, .121, .108], [.85, .172, .114, .110], [.94, .158, .092, .104], [1.01, .122, .072, .090], [1.06, .084, .060, .074], [1.10, .066, .056, .064]];
+function buildBody(P, look = 0, det = 1) {
+  LK = LOOKS_S[look] || LOOKS_S[0]; DET = det; const hi = det === 1; bodyN = 0; const hx = V.norm(P.hipAx), sx = V.norm(P.shAx), SP = P.sp || O3, d0 = V.sub(P.che, P.pel), sp = V.norm(V.mad(d0, SP, -4)), fsx = V.norm(V.cross(sx, sp)), sk = LK.skin, fem = !!LK.fem, TT = fem ? TORSO_F : TORSO_T, LS = fem ? .92 : 1, AS = fem ? .82 : 1, SH = fem ? SHO * .86 : SHO, slim = (T, k) => fem ? T.map(r => [r[0], r[1] * k, r[2] * k, r[3] * k]) : T, LGP = slim(LEG_P, LS), AMP = slim(ARM_P, AS);
+  // legs
+  for (const [s, ft, kp, to] of [[1, P.ftL, P.knL, P.toL], [-1, P.ftR, P.knR, P.toR]]) {
+    const A = V.mad(P.pel, hx, HIP * s), T = V.norm(to), ank0 = V.add(ft, [0, .055, 0]), [K, B, h] = ik(A, ank0, THIGH, SHIN, kp), L = LK.long;
+    const fit = LK.fit || 0; limb(A, K, B, h, LGP, t => fit ? (t < fit - .035 ? LK.sh : t < fit ? LK.sh2 : t > .92 && t < 1.08 ? shd(sk, .96) : sk) : L ? (t < 1.90 ? (t > .90 && t < 1.12 ? shd(LK.sh, 1.35) : t > 1.80 ? LK.sh2 : LK.sh) : sk) : t < .76 ? LK.sh : t > .92 && t < 1.08 ? shd(sk, .96) : sk, hi ? 18 : 9, hi ? (fit ? 40 : 26) : 11);
+    if (!L && !fit) { const q = (t, e, c, ins) => { const r = limbAt(A, K, B, h, t); return Object.assign(r, { rx: tab(LEG_P, t, 1) + e, ry: tab(LEG_P, t, 2) + e, rb: tab(LEG_P, t, 3) + e, c: ins ? shd(c, .35) : a => shd(c, .93 + .07 * Math.sin(a * 5 + t * 9)), m: a => hi ? .0035 * t * Math.sin(a * 6 + t * 7) : 0 }); }; loft([q(.02, .006, LK.sh), q(.2, .010, LK.sh), q(.4, .014, LK.sh), q(.58, .018, LK.sh), q(.66, .020, LK.sh), q(.67, .021, LK.sh2), q(.76, .023, LK.sh2), q(.765, .018, LK.sh2, 1), q(.72, .004, LK.sh2, 1)], hi ? 20 : 9); }
+    const up = V.norm(V.sub(B, V.mul(T, V.dot(B, T)))), n0 = V.add(V.norm(V.sub(K, B)), V.norm(kp)), n = V.norm(V.sub(n0, V.mul(T, V.dot(n0, T)))); put(part("foot", s), B, V.mul(V.cross(n, T), LS), V.mul(n, LS), V.mul(T, LS));
+    if (s < 0) { const d = limbAt(A, K, B, h, 1.90), q = (t, e) => Object.assign(limbAt(A, K, B, h, t), { rx: .033 * LS + e, ry: .034 * LS + e, rb: .037 * LS + e, c: [.12, .13, .15, .3] }); loft([q(1.845, 0), q(1.85, .006), q(1.93, .006), q(1.935, 0)], hi ? 12 : 6); } // leash cuff
+  }
+  // torso with chest, shoulder blades and the groove of the spine
+  const bare = !LK.sl, TN = hi ? 34 : 13, TS = hi ? 30 : 13, len = V.len(d0), tr = []; for (let i = 0; i <= TN; i++) {
+    const t = lerp(-.17, 1.10, i / TN), x = V.norm(V.lerp(hx, sx, ss(.1, .85, t))), tc = clamp(t, 0, 1), tg = V.norm(V.mad(d0, SP, 4 * (1 - 2 * tc))), xo = V.norm(V.sub(x, V.mul(tg, V.dot(x, tg)))), p = V.add(V.mad(P.pel, d0, tc), V.mul(SP, 4 * tc * (1 - tc)));
+    const m = !hi ? undefined : a => { const c = Math.cos(a), s = Math.sin(a); return s > 0 ? (fem ? .030 * gau(t - .69, .088) * gau(Math.abs(c) - .44, .27) : .0085 * gau(t - .76, .10) * gau(Math.abs(c) - .45, .30)) - .006 * gau(c, .10) * ss(.35, .7, t) * (t < 1 ? 1 : 0) - .004 * gau(c, .10) * ss(.5, .3, t) * ss(.12, .22, t) + (bare ? .003 * Math.sin(t * 46) * gau(Math.abs(c) - .22, .16) * ss(.62, .5, t) * ss(.14, .24, t) : .0022 * Math.sin(t * 40 + a * 3) * ss(.55, .25, t) * ss(.08, .16, t)) : -.011 * gau(c, .16) * ss(-.02, .2, t) * ss(1, .85, t) + .007 * gau(t - .76, .12) * gau(Math.abs(c) - .55, .25) + .008 * gau(t - .02, .10) * gau(Math.abs(c) - .5, .35); };
+    const w = LK.sl && (LK.long || LK.fit && LK.sh === LK.top) ? -1 : .095, col = t < w ? LK.sh : t > 1.045 ? (bare ? sk : shd(LK.top, .8)) : a => { const c = Math.abs(Math.cos(a)), e = Math.sin(a); if (bare) return shd(sk, e > 0 ? 1 - .10 * gau(c, .08) : 1 - .12 * gau(c, .12)); const b = LK.top; return c > .93 && t < .86 ? LK.top2 : shd(b, 1 + .06 * Math.sin(t * 30 + a * 2)); };
+    tr.push({ p: V.mad(p, tg, (t - tc) * len), x: xo, y: V.cross(xo, tg), rx: tab(TT, t, 1), ry: tab(TT, t, 2), rb: tab(TT, t, 3), m, c: col }); }
+  loft(tr, TS);
+  // head sits close on the shoulders
+  let hv = V.sub(P.head, P.che); const hl = V.len(hv), HL = .158; const hd = hl > HL ? V.mad(P.che, hv, HL / hl) : P.head, L = V.norm(P.look), sd = V.norm(V.cross(V.lerp(sp, [0, 1, 0], .5), L)), hu = V.cross(L, sd);
+  { const a = V.mad(P.che, sp, -.015), b = V.add(hd, V.add(V.mul(hu, -.035), V.mul(L, -.022))), ax = V.norm(V.sub(b, a)), at = (t, rx, ry, rb, c) => { const nk = fem ? .80 : 1; rx *= nk; ry *= nk; rb *= nk; const x0 = V.lerp(sx, sd, t), x = V.norm(V.sub(x0, V.mul(ax, V.dot(x0, ax)))); return { p: V.lerp(a, b, t), x, y: V.cross(x, ax), rx, ry, rb, c }; }; loft([at(0, .088, .058, .074, sk), at(.22, .070, .055, .066, sk), at(.45, .0600, .054, .061, sk), at(.75, .0565, .055, .060, shd(sk, .92)), at(1, .055, .056, .060, shd(sk, .85))], hi ? 18 : 8); }
+  // arms
+  for (const [s, ha, ep] of [[1, P.haL, P.elL], [-1, P.haR, P.elR]]) {
+    const A = V.add(V.mad(P.che, sx, SH * .93 * s), V.mul(sp, -.062)), [E, B, h] = ik(A, ha, UARM, FARM, ep), slv = LK.sl ? 1.74 : 0;
+    const c0 = V.mad(V.mad(P.che, sx, .055 * AS * s), sp, .012), dx = V.norm(V.sub(A, c0)), ty = V.norm(V.sub(sp, V.mul(dx, V.dot(sp, dx)))), tz = V.cross(dx, ty), tq = (t, a, b) => ({ p: V.mad(V.lerp(c0, A, t), sp, .010 * Math.sin(Math.PI * t)), x: tz, y: ty, rx: a * (fem ? .84 : 1), ry: b * (fem ? .84 : 1), c: LK.top }); loft([tq(-.05, .004, .004), tq(0, .036, .016), tq(.35, .062, .040), tq(.7, .064, .050), tq(1, .060, .055), tq(1.25, .046, .042), tq(1.42, .004, .004)], hi ? 16 : 8); // trapezius and shoulder cap
+    limb(A, E, B, h, AMP, t => t < slv ? (t > 1.02 && t < 1.18 ? LK.top2 : LK.top) : sk, hi ? 15 : 8, hi ? 24 : 10); if (slv && hi) { const q = (t, e) => Object.assign(limbAt(A, E, B, h, t), { rx: tab(AMP, t, 1) + e, ry: tab(AMP, t, 2) + e, rb: tab(AMP, t, 3) + e, c: shd(LK.top, .75) }); loft([q(1.71, 0), q(1.715, .003), q(1.755, .003), q(1.76, 0)], 14); }
+    const d = V.norm(V.sub(B, E)), flat = ss(.10, .03, Math.abs(ha[1] - .08)) * ss(-.25, -.6, d[1]) * (Math.abs(ha[0]) < .3 ? 1 : 0); let hz = V.norm(V.lerp(d, V.norm([-.12 * s, -.06, 1]), flat * .92)); if (d[1] > .1 && flat < .1) hz = V.norm(V.sub(hz, [0, .18 * d[1], 0])); let by = V.lerp(V.cross(d, V.norm(V.cross(d, fsx))), [0, 1, 0], flat); if (flat < .5 && V.dot(by, V.sub(A, P.che)) * 0 + by[1] < 0) by = V.mul(by, -1); by = V.sub(by, V.mul(hz, V.dot(by, hz))); if (V.len(by) < 1e-3) by = V.cross(hz, [1, 0, 0]); by = V.norm(by); { const q = fem ? .88 : 1; put(part("hand", s), V.mad(B, hz, .012), V.mul(V.cross(by, hz), q), V.mul(by, q), V.mul(hz, q)); }
+  }
+  { const q = fem ? .95 : 1; put(part("head", 0), V.mad(hd, hu, .008), V.mul(sd, q), V.mul(hu, q), V.mul(L, q)); }
+  if (fem) { // ponytail: leaves the back of the head, then hangs down. It slides over neck and back instead of going through them
+    const p = V.add(hd, V.add(V.mul(L, -.098), V.mul(hu, .018))), R = [], N = hi ? 12 : 6, ln = .36, g = V.norm(GRAV), sw = V.mul(sx, .16 * Math.sin(G.t * 2.3 + P.che[0] * 9)); let q = p, dir = V.norm(V.add(V.mul(L, -1), V.mul(hu, .15)));
+    const out = (o, a, b, r) => { const ab = V.sub(b, a), t = clamp(V.dot(V.sub(o, a), ab) / (V.dot(ab, ab) || 1), 0, 1), c = V.mad(a, ab, t); let d = V.sub(o, c); const l = V.len(d); if (l >= r) return o; d = l > .01 ? V.mul(d, 1 / l) : V.mul(fsx, -1); return V.mad(c, d, r); }, tipR = t => (.011 + .020 * Math.sin(Math.PI * Math.min(1, t * 1.25 + .12))) * (1 - ss(.75, 1, t) * .85), hc = LK.hair;
+    for (let i = 0; i <= N; i++) { const t = i / N, y = V.norm(V.cross(dir, V.norm(V.add(sd, [.001, .002, 0])))), x = V.cross(y, dir); R.push({ p: q, x, y, rx: tipR(t) * 1.15, ry: tipR(t), c: t < .07 ? LK.top2 : a => shd(hc, .72 + .30 * Math.sin(a * 5 + t * 4) + .2 * t) }); dir = V.norm(V.add(V.mul(dir, .62), V.add(V.mul(g, .42), V.mul(sw, t * .35)))); let nx = V.mad(q, dir, ln / N); nx = out(nx, P.che, hd, .068); nx = out(nx, P.pel, P.che, .118); dir = V.norm(V.sub(nx, q)); q = nx; }
+    R.unshift(Object.assign({}, R[0], { rx: .003, ry: .003 })); R.push(Object.assign({}, R[R.length - 1], { rx: .001, ry: .001 })); loft(R, hi ? 12 : 6);
+  }
+}
+function drawObj(vao, n, M, ter, shade = 1) { gl.uniformMatrix4fv(pObj.u("uM"), false, M); gl.uniform1f(pObj.u("uTer"), ter); gl.uniform1f(pObj.u("uShade"), shade); gl.bindVertexArray(vao.vao); gl.drawArrays(gl.TRIANGLES, 0, n); }
+const setGrav = M => { const k = cam.under ? .25 : 1; GRAV = [-M[1] * k, -M[5] * k, -M[9] * k]; if (k < 1) GRAV = V.add(GRAV, [.3 * Math.sin(G.t * 1.1), .35 * Math.sin(G.t * .8 + 1), -.55]); }; // under water the hair floats
+function drawSurfer(M, pose, shade) { setGrav(M); buildBody(pose); gl.bindBuffer(gl.ARRAY_BUFFER, body.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, bodyBuf.subarray(0, bodyN * 10)); drawObj(body, bodyN, M, 0, shade); }

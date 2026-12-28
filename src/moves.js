@@ -1,0 +1,101 @@
+"use strict";
+/* moves.js - leaving a wave without a cut: over the shoulder (KICK), feet-first off the board or head-first through the face (BAIL), and sections that close out ahead of you. */
+
+/* ---------------- a section ahead closes out ----------------
+   w.sc = {x, hw, t}: centre, half width, age. First the wall stands up and feathers, then the lip throws over the whole width, then it is white and the curl jumps to its far end. */
+const SEC_STEEP = t => ss(0, 1.3, t), SEC_LIP = t => ss(2.0, 3.0, t), SEC_FOAM = t => ss(3.0, 3.9, t);
+function updateSection(w, dt) {
+  const s = w.sc; if (!s) return; s.t += dt; s.fade = 1 - ss(4.7, 5.7, s.t); if (s.t > 2.8) { const to = s.x + D.dir * (s.hw * .8 + D.Lt + .5 * (w.H * 1.3 + 2)); if (D.dir * (to - w.xb) > 0) w.xb += D.dir * Math.min(Math.abs(to - w.xb), 30 * dt); } if (s.t > 5.7) w.sc = null;
+}
+function planSection(dt) {
+  const w = R.w; if (R.t < 3 || G.auto) return; if (w.clT === undefined) w.clT = Math.random() < (G.real ? .75 : .35) ? rnd(8, 20) : 999; if (!w.sc && !w.scd && R.t > w.clT && R.p > 2 && R.p < 18 && D.dir * R.x < CLIFF_X - 80) { w.scd = 1; w.sc = { x: R.x + D.dir * (rnd(30, 35) + D.H * 1.6), hw: rnd(8, 12), t: 0, fade: 1 }; }
+  const s = w.sc, gap = s ? D.dir * (s.x - R.x) - s.hw : 99; R.dang = !!s && s.t > .35 && s.t < 4.7 && gap < 27 && gap > -2 * s.hw; if (R.dang && !R.dsaid) { R.dsaid = 1; UI.say("Closing out ahead", "", "bad"); }
+}
+
+/* ---------------- score at the end of a ride, shown while the game goes on ---------------- */
+function closeRide(title, clean) { if (R.tubeT > .4) bankTube(clean); if (Math.abs(R.rot) > .75) endTurn(); const sc = Math.round(judge(R.pts * (clean ? 1 : .82)) * 100) / 100, c = { t: 0, title, clean, score: sc, time: R.t, tube: R.bestTube, lines: R.lines.slice(-9), n: R.n }; if (!G.auto) { G.scores.push(sc); if (sc > G.best) { G.best = sc; c.pb = true; try { localStorage.setItem("surfgame.best", sc); } catch (e) { } } UI.card(c); G.cardT = 4.2; } return sc; }
+function cardTimer(dt) { if (G.mode === "heat" && G.clock <= 0 && !G.auto && !card && (G.state === "PADDLE" || G.state === "WALK")) { G.overT = (G.overT || 0) + dt; if (G.overT > 2.5) { UI.card(null); UI.end(); } } else G.overT = 0; if (G.cardT > 0) { G.cardT -= dt; if (G.cardT <= 0 && !card) { UI.card(null); if (G.mode === "heat" && G.clock <= 0 && G.state !== "RIDE") UI.end(); } } }
+
+/* ---------------- over the shoulder, standing, then down on the belly ---------------- */
+let K = null, B = null;
+function kick(title) {
+  if (R.prone) { finishProne(title); return; } if (G.auto) { finish(title, true); return; } const w = R.w, c = section(w, R.x), s = Math.sin(R.th), hop = ss(.55, 1, c.st) * clamp(R.v * Math.max(s, 0) / 8, 0, 1), vx = D.dir * R.v * Math.cos(R.th) * .62, vz = Math.min(-1.6, D.c * .55 - R.v * Math.max(s, .15) * .8); w.ridden = true; closeRide(title, true); sfx.splash(.4);
+  const lose = c.st > .93 && R.v * s > 7 && (c.p < 6 || R.dang); if (lose) sfx.splash(.5);
+  K = { lose, t: 0, tl: -1, p: actor.pos.slice(), v: [vx, lose ? 4.6 + 1.5 * hop : 1.2 + 3.2 * hop, vz], F: actor.Z.slice(), N: actor.Y.slice(), cr: R.crouch, hop }; R = null; trail = []; G.state = "KICK"; if (hop > .35) for (let i = 0; i < 30; i++) emit(i % 3 ? 1 : 0, V.add(K.p, [rnd(-.6, .6), 0, rnd(-.4, .4)]), [rnd(-1.5, 1.5) + vx * .3, rnd(1, 4), rnd(-2, 1)], i % 3 ? rnd(.015, .04) : rnd(.15, .35), .8, .8, .5, i % 3 ? 9.8 : 5);
+}
+function updateKick(dt) {
+  const k = K, DOWN = .95, LIE = .75; k.t += dt; if (k.lose) { updateLost(k, dt); return; } for (const i of [0, 2]) k.p[i] += k.v[i] * dt; const y = seaY(k.p[0], k.p[2]);
+  if (k.tl < 0) { k.v[1] -= 9.8 * dt; k.p[1] += k.v[1] * dt; if (k.p[1] <= y && k.t > .12) { k.tl = 0; k.vy = k.v[1]; if (k.vy < -2) { cam.shake = .4; sfx.splash(.5); for (let i = 0; i < 16; i++) emit(1, [k.p[0] + rnd(-.5, .5), y + .05, k.p[2] + rnd(-.5, .5)], [rnd(-1.6, 1.6), rnd(.8, 2.6), rnd(-1.6, 1.6)], rnd(.015, .035), .6, .8); } } } else { k.tl += dt; k.p[1] = damp(k.p[1], y, 14, dt); k.v[0] *= Math.exp(-dt * .75); k.v[2] *= Math.exp(-dt * .75); }
+  const lie = k.tl < 0 ? 0 : clamp((k.tl - DOWN) / LIE, 0, 1), sp = Math.hypot(k.v[0], k.v[2]) || 1, slope = k.tl < 0 ? clamp(k.v[1] * .10, -.35, .5) : .06 * Math.exp(-k.tl * 3) + .035, n = k.tl < 0 ? [0, 1, 0] : seaN(k.p[0], k.p[2]), F1 = V.norm([k.v[0] / sp, slope, k.v[2] / sp]), q = 1 - Math.exp(-dt * 9);
+  k.F = V.norm(V.lerp(k.F, F1, q)); k.N = V.norm(V.lerp(k.N, n, q)); const N = V.norm(V.sub(k.N, V.mul(k.F, V.dot(k.N, k.F)))); setBoard([k.p[0], k.p[1] + lerp(.02, -TRIM, ss(.2, 1, lie)), k.p[2]], k.F, N); const u = V.norm(toBoard([0, 1, 0]));
+  k.cr = damp(k.cr, k.tl < 0 ? .7 : k.tl < .3 ? .95 : .45, 7, dt); actor.pose = lie <= 0 ? poseStand(u, k.cr, .1, .7 - .3 * ss(0, .8, k.tl), 0, G.t) : posePopup(1 - lie, u); actor.shade = 1; actor.shA = k.tl < 0 ? .5 : 1; P.x = k.p[0]; P.z = k.p[2];
+  if (k.tl >= 0 && Math.random() < sp * dt * 5) emit(1, V.mad(k.p, k.F, -.8), [rnd(-.5, .5), rnd(.3, 1), rnd(-.5, .5)], .02, .4, .6);
+  if (lie >= 1) { const psi = Math.atan2(k.F[0], -k.F[2]), v = Math.max(1.4, sp); K = null; resetP({ x: k.p[0], z: clamp(k.p[2], -290, -14), psi, v, grace: .5 }); if (G.mode === "heat" && G.clock <= 0) setTimeout(() => UI.end(), 900); }
+}
+
+/* thrown high off a steep lip: the board flies away on its own, you drop into the water behind the wave */
+function updateLost(k, dt) {
+  const y = seaY(k.p[0], k.p[2]), off = ss(.28, .6, k.t); for (let i = 0; i < 3; i++) k.p[i] += k.v[i] * dt; k.v[1] -= 9.8 * dt;
+  if (!k.b) { k.b = k.p.slice(); k.bv = [k.v[0] * 1.25, k.v[1] * .92, k.v[2] * .55]; k.sp = Math.random() < .5 ? -1 : 1; k.F0 = k.F.slice(); k.N0 = k.N.slice(); } for (let i = 0; i < 3; i++) k.b[i] += k.bv[i] * dt; k.bv[1] -= 9.8 * dt; const yb = seaY(k.b[0], k.b[2]); if (k.t < .35) k.b[1] = Math.max(k.b[1], yb); else if (k.b[1] < yb) { k.b[1] = yb; k.bv = [k.bv[0] * .9, 0, k.bv[2] * .9]; if (!k.bs) { k.bs = 1; sfx.splash(.4); } }
+  const spin = k.bs ? k.ba0 || 0 : (k.ba0 = k.sp * Math.max(0, k.t - .25) * 3.4), side = V.norm(V.cross(k.N0, k.F0)); let F = rotAx(k.F0, side, -.5 * off - .2), N = rotAx(k.N0, side, -.5 * off - .2); F = rotAx(F, [0, 1, 0], spin * .5); N = rotAx(rotAx(N, [0, 1, 0], spin * .5), F, k.bs ? 0 : spin * .7); if (k.bs) N = [0, 1, 0]; F = V.norm(V.sub(F, V.mul(N, V.dot(F, N))));
+  const hv = [k.v[0], 0, k.v[2]], bf = V.norm(V.len(hv) > .1 ? hv : [0, 0, -1]); setBoard(k.p.slice(), k.F0, k.N0); const M0 = actor.bodyM, up = M4.basis(V.norm(V.cross([0, 1, 0], bf)), [0, 1, 0], bf, [k.p[0], k.p[1] + .95, k.p[2]]); actor.bodyM = off < 1 ? mixM(M0, up, off) : up; actor.board = bodyFrame(k.b.slice(), F, N); actor.X = [up[0], up[1], up[2]]; actor.Y = [0, 1, 0]; actor.Z = bf;
+  const w = Math.sin(k.t * 7), fall = Object.assign(posePencil(), { haL: [.52, .18 + .16 * w, .12], haR: [-.52, .18 - .16 * w, .12], ftL: [.16, -1.30, .16 + .14 * w], ftR: [-.16, -1.24, -.02 - .14 * w], elL: [1, -.4, -.3], elR: [-1, -.4, -.3], toL: [.1, -.7, .7], toR: [-.1, -.7, .7] }), st = poseStand([0, 1, 0], .5, 0, .8, 0, G.t); actor.pose = blendPose(st, blendPose(fall, posePencil(), ss(1.0, -1.5, k.p[1] - y)), off); actor.shA = 0; actor.shade = 1; P.x = k.p[0]; P.z = k.p[2]; P.bx = k.b[0]; P.bz = k.b[2]; P.ba = Math.atan2(F[0], -F[2]); if (!P.noLeash) leashLine();
+  if (k.v[1] < 0 && k.p[1] < y - .55) { sfx.splash(1); sfx.dive(); cam.shake = .5; for (let i = 0; i < 40; i++) emit(i % 4 ? 1 : 0, [k.p[0] + rnd(-.4, .4), y + .05, k.p[2] + rnd(-.4, .4)], [rnd(-1.8, 1.8), rnd(1.5, 5), rnd(-1.8, 1.8)], i % 4 ? rnd(.015, .045) : rnd(.15, .35), .9, .9, .4, i % 4 ? 9.8 : 5); const p = k.p; K = null; resetP({ x: p[0], z: clamp(p[2], -290, -14) }); P.fateT = G.t + 9; startSwim("", ""); P.swim.dep = 1.0; P.swim.hold = .35; P.swim.pen = 1; P.swim.t = 1; if (G.mode === "heat" && G.clock <= 0) setTimeout(() => UI.end(), 900); }
+}
+
+/* ---------------- bail out ----------------
+   Space: jump off, feet first, straight down. W + Space on the face: head first through the wave and out of the back. */
+function bail(thr) {
+  const c = section(R.w, R.x), w = R.w; w.ridden = true; closeRide(thr ? "Dived through the wave" : "Jumped off", true); spend(.03); P.bx = R.x + D.dir * .8; P.bz = actor.pos[2] + 1.2; P.ba = Math.atan2(actor.Z[0], -actor.Z[2]); if (P.noLeash) P.loose = 1;
+  B = { t: 0, thr, w, foam: c.b, p: V.add(V.mad(actor.pos, actor.Y, thr ? 0 : .45), [0, .75, 0]), v: thr ? [D.dir * R.v * .22, 2.4, -.8] : [D.dir * R.v * .25, 3.1, D.c + 1.6 + Math.max(0, -Math.sin(R.th)) * R.v * .35], M: actor.bodyM, pose: actor.pose, u: V.norm(toBoard([0, 1, 0])) }; R = null; trail = []; G.state = "BAIL"; sfx.splash(.3);
+}
+function updateBail(dt) {
+  const b = B, w = b.w; b.t += dt; const y = seaY(b.p[0], b.p[2]); let F, N, pose;
+  if (b.thr) { // stretch out, into the face, pushed up inside the wave, out behind the crest
+    const s = b.p[2] - crestZ(w, b.p[0]), H = Math.max(w.H, .6); if (!b.s0) { b.s0 = s; b.y0 = b.p[1]; } const T = 1.15, u = b.t / T, s1 = lerp(b.s0, -3.4 - H * .5, ss(.05, 1, u)), up = H * .72; b.p[0] += b.v[0] * dt * (1 - u * .7); b.p[2] = crestZ(w, b.p[0]) + s1; b.p[1] = u < .45 ? lerp(b.y0, Math.max(b.y0 * .8, H * .42), ss(0, .45, u)) + .28 * Math.sin(Math.PI * u / .45) : lerp(Math.max(b.y0 * .8, H * .42), up, ss(.45, .72, u)) * (1 - .25 * ss(.8, 1, u));
+    const pt = lerp(.45, -.05, ss(0, .4, u)) + .75 * ss(.45, .7, u) - 1.0 * ss(.8, 1, u); F = [0, Math.sin(pt), -Math.cos(pt)]; N = [0, Math.cos(pt), Math.sin(pt)]; pose = Object.assign(poseSwimUp(0, .1), { haL: [.07, .04, .86], haR: [-.07, .04, .86] });
+    if (!b.in && s1 < faceW(section(w, b.p[0])) * .55) { b.in = 1; sfx.dive(); cam.shake = .6; for (let i = 0; i < 26; i++) emit(i % 4 ? 1 : 0, V.add(b.p, [rnd(-.4, .4), rnd(-.2, .3), .4]), [rnd(-1.6, 1.6), rnd(.5, 3), D.c + rnd(-1, 2)], i % 4 ? rnd(.015, .04) : rnd(.15, .35), .7, .85, .4, i % 4 ? 9.8 : 5); }
+    if (!b.out && s1 < -1) { b.out = 1; sfx.surface(); for (let i = 0; i < 30; i++) emit(i % 4 ? 1 : 0, V.add(b.p, [rnd(-.4, .4), .1, -.3]), [rnd(-1.5, 1.5), rnd(1, 3.6), rnd(-2, 0)], i % 4 ? rnd(.015, .04) : rnd(.12, .3), .8, .85, .5, i % 4 ? 9.8 : 5); }
+    if (u >= 1) { const p = b.p, foam = b.foam; B = null; resetP({ x: p[0], z: p[2] }); P.hit = w; actor.pos = p; P.fateT = G.t + 9; if (foam > .3) { washed("Too late", "It was already white water", w, .8, { lost: true, deep: false }); return; } P.bx = p[0] + rnd(-.8, .8); P.bz = p[2] + 2.3; startSwim("Out the back", P.noLeash ? "No leash – the wave has taken your board" : "Your board is behind the wave – swim to it"); P.swim.drag = DF().drag * (1.2 + 1.3 * D.pow); sfx.gasp(); return; }
+  } else { // pencil jump
+    b.v[1] -= 9.8 * dt; for (let i = 0; i < 3; i++) b.p[i] += b.v[i] * dt; const top = b.p[1] - .9; if (!b.in && top < y && (b.t > .3 || top < y - 1)) { b.in = 1; b.v = [b.v[0] * .3, -4.6, b.v[2] * .25]; sfx.dive(); for (let i = 0; i < 26; i++) emit(i % 4 ? 1 : 0, [b.p[0] + rnd(-.3, .3), y + .05, b.p[2] + rnd(-.3, .3)], [rnd(-1.2, 1.2), rnd(1.5, 4.5), rnd(-1.2, 1.2)], i % 4 ? rnd(.015, .04) : rnd(.12, .3), .8, .9, .4, i % 4 ? 9.8 : 5); } if (b.in) b.v[1] += 12.4 * dt; const gr = landH(b.p[0], b.p[2]) + 1.3; b.p[1] = Math.max(b.p[1], gr);
+    F = [D.dir * .6, 0, .8]; N = [0, 1, 0]; const k = ss(.10, .42, b.t), hopP = Object.assign(posePencil(), { haL: [.40, -.02, .22], haR: [-.40, -.02, .22], ftL: [.12, -1.18, .16], ftR: [-.12, -1.22, .02] }); pose = blendPose(hopP, posePencil(), k); // a small hop, then straight like a pencil
+    if (b.in && (b.p[1] < y - 1.75 || b.t > 1.9)) { const p = b.p, d = Math.max(.6, y - p[1]); B = null; resetP({ x: p[0], z: p[2] }); P.fateT = G.t + 9; startSwim("", ""); P.swim.dep = Math.min(d, 2.3); P.swim.pen = 1; P.swim.hold = 2.4; P.swim.t = 1; P.grace = 0; return; }
+  }
+  P.x = b.p[0]; P.z = b.p[2]; if (!P.loose) { P.bx += D.dir * .8 * dt * (1 - b.t * .5); P.bz += D.c * .55 * dt; } setBoard(b.p.slice(), F, N); const M = actor.bodyM, q = ss(0, .28, b.t); actor.bodyM = q < 1 ? mixM(b.M, M, q) : M; actor.pose = blendPose(b.pose, pose, q); actor.shA = 0; actor.shade = 1; looseBoard(b.t + 3, .35); leashLine(); if (V.len(V.sub([P.bx, 0, P.bz], [b.p[0], 0, b.p[2]])) > LEASH) dragBoard(0, 0);
+}
+/* Space while riding: soon at the lip = air, otherwise get off the board */
+function rideSpace(dt) { if (R.prone || R.air || R.pop < .7) { R.bh = 0; return; } const c = section(R.w, R.x), rate = R.v * Math.sin(R.th) * .92 / (Math.hypot(c.H, faceW(c)) * 1.04), soon = rate > .25 && (.92 - R.m) / rate < .5; if (soon) { R.bh = 0; return; } if (inp.act) { R.bh = (R.bh || 0) + dt; const thr = !!inp.u && R.m > .12, away = Math.sin(R.th) < -.3 || R.m < .12; if (R.bh > (R.dang || R.run || thr || away ? .03 : .38) && inp.actT < 1.5) bail(thr); } /* at the lip = air, W + Space = through the face, going away from the wave = jump off at once, otherwise hold it a moment */ else R.bh = 0; }
+
+/* ---------------- the lip is heavy ----------------
+   Head (or board) against the thrown lip: knocked off to the inside. Returns what was hit, or "" */
+function lipContact(w) {
+  if (!actor.pose || !actor.bodyM) return ""; const c = section(w, R.x), a = c.a; if (a < .30 || c.b > .4) return ""; const T = c.H * (1.12 + .40 * a), th0 = .12 * c.H, at = p => { const t = (p[2] - crestZ(w, p[0])) / T; return [t, c.H * (1 - t * t) + .05 * c.H * a - th0 * .8, a]; };
+  const h = M4.pt(actor.bodyM, V.add(actor.pose.head, [0, .08, 0])), [th, yh] = at(h); if (th > .16 && th < a && h[1] > yh + .20 && h[1] < yh + .9) return "head"; // head in the water of the lip
+  const b = actor.pos, tb = (b[2] - crestZ(w, b[0])) / T; if (a > .90 && tb > a * .90 && tb < a * 1.10 && b[1] < c.H * .3) return "board"; return ""; // where the lip comes down
+}
+function lipHit(kind) { const w = R.w, v = R.v; wipe(kind === "head" ? "Hit by the lip" : kind === "board" ? "The lip landed on you" : "Pushed back by the lip", kind === "head" ? "Stay lower: hold W to tuck" : kind === "board" ? "" : "Too late to get out here"); W.lip = w; W.v = [D.dir * v * .35, kind === "head" ? -2.4 : -1.2, D.c + 4.8]; W.brk = kind !== "head"; sfx.thud(); cam.shake = 1.8; G.slow = .35; }
+
+/* ---------------- what happens to the board in heavy water ---------------- */
+const mkPart = lo => mkBoard({ art: 1, cut: lo ? -1 : 1 }); const boardTail = mkPart(true), boardNose = mkPart(false);
+function newBoard() { P.fateT = 0; P.brk = P.loose = P.noB = P.noLeash = 0; P.nose = null; }
+/* k = how directly the wave hit it */
+function boardFate(w, k) {
+  if (!G.real || P.brk || P.loose || !w || G.t < (P.fateT || 0)) return ""; P.fateT = G.t + 12; // one hard hit counts once
+  const H = Math.max(w.H, .1), brk = clamp((H - 3.4) * .11 * D.pow * k, 0, .22), snap = P.noLeash ? 0 : clamp((H - 2.7) * .055 * D.pow * k, 0, .13), r = Math.random(); /* boards only break in really big surf */
+  if (r < brk) { P.brk = 1; P.nose = { x: P.bx + rnd(-1, 1), z: P.bz + 1.5, a: rnd(6) }; P.fate = "brk"; sfx.crack(); } else if (r < brk + snap) { P.loose = P.noLeash = 1; P.fate = "snap"; sfx.crack(); } return P.fate || "";
+}
+const FATE = { brk: ["Board broken in two", "You only have the tail half – get to the beach for a new one"], snap: ["Leash snapped", "The waves take the board – follow the arrow"] };
+/* pieces and lost boards drift in with every wave */
+function driftBoards(dt) {
+  const push = (o, x, z) => { let v = foamPull(o[x], o[z], .8) / Math.max(DF().drag, .3); // a board weighs nothing: white water keeps it in front of itself for a very long way, a steep blue wave slides it along for a while
+    for (const w of waves) { const c = section(w, o[x]), s = o[z] - crestZ(w, o[x]); if (c.b > .4 && c.H > .3 && s > -1.5 && s < boreH(c.H, c.p) * 1.2 + 2) v = Math.max(v, D.c * lerp(.93, .995, ss(.3, 1.1, boreH(c.H, c.p)))); else if (c.b < .4 && c.H > .6 && c.st > .4 && s > 0 && s < faceW(c) * .8) v = Math.max(v, D.c * lerp(.55, .93, ss(.4, .95, c.st))); } o[z] = Math.min(o[z] + v * dt, 3.5); return v; };
+  if (P.nose) { const v = push(P.nose, "x", "z"); P.nose.a += v * dt * .5; } if (P.loose) { const v = push(P, "bx", "bz"); P.ba += v * dt * .4; }
+}
+function drawBoardBits() { if (!P.nose || G.title) return; const o = P.nose, g = landH(o.x, o.z), y = Math.max(seaY(o.x, o.z), g + .02), n = g > -.05 ? [0, 1, 0] : seaN(o.x, o.z), F = [Math.sin(o.a), 0, -Math.cos(o.a)]; drawObj(boardNose, boardNose.n, bodyFrame([o.x, y - .02, o.z], V.norm(V.sub(F, V.mul(n, V.dot(F, n)))), n), 0, 1); }
+
+/* ---------------- chicken dive ----------------
+   push the board away, roll off, two strokes down. Deeper is safer, the board takes the hit */
+function chickenDive() {
+  if (busy() || P.foamW || P.popT >= 0 || P.push > 0 || P.stam < .02 || depthAt(P.x, P.z) < 1.5) return; const M = actor.bodyM, pose = actor.pose, s = Math.sin(P.psi), c = Math.cos(P.psi), psi = P.psi; P.bx = P.x + c * .75; P.bz = P.z + s * .75 + .3; P.ba = P.psi; P.sit = 0; P.leap = -1; spend(.02); startSwim("", ""); P.psi = psi; Object.assign(P.swim, { t: 1, chick: 1, hold: .7, M0: M, pose0: pose, c: 0 }); P.grace = 0; sfx.splash(.35);
+}
