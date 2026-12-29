@@ -33,24 +33,21 @@ function endTalk(k) { k.src && k.src.stop(); for (const n of [k.a, k.b]) n.tk2 =
 function endTalks() { endChat(); for (const k of TALKS.slice()) endTalk(k); }
 let talkT = 1.5;
 /* whose voice: four men, one woman. Other women sound a little different from you */
-let hersL = null; const HERS = () => { if (!hersL) { hersL = []; for (const n in VOICES) if (/^dlg/.test(n)) for (const g of VOICES[n].g) if (g[2] && g[1] > .8) hersL.push([n, g[0], g[1]]); } return hersL; }; // all lines of the woman
-const talkLines = (n, v) => { if (!n.me && isMan(n)) { const c = "talk" + (1 + v % 4); return VOICES[c].g.map(g => [c, g[0], g[1], 1]); } const r = n.me ? 1 : [.90, .95, 1.07][n.i % 3]; return HERS().map(g => [...g, r]); };
+const DLG = { m: ["dlg1", "dlg2", "dlg3"], f: ["fem1", "fem2"] }; // recorded conversations woman + man, woman + woman
 /* ---------------- you talk to somebody (F next to him) ----------------
-   With a man you have one of the three recorded conversations, line by line, then the next one. With a woman both of you take lines of the woman. It stops as soon as you paddle away, he goes for a wave or a wave comes in. F again ends it too */
+   These are recorded conversations, line by line, one after the other: three with a man, two with a woman. It stops as soon as you paddle away, he goes for a wave or a wave comes in. F again ends it too */
 let CHAT = null; const ME = { me: 1, i: 0, tkA: 0, tkP: 0, get pos() { return actor.pos; }, get x() { return P.x; }, get z() { return P.z; }, get X() { return actor.X; }, get Y() { return actor.Y; }, get Z() { return actor.Z; }, get t() { return G.t; } };
 const canChat = () => G.state === "PADDLE" && !P.wm && !P.under && !P.swim && !P.foamW && !SCENE && !busy() && P.leap < 0 && P.popT < 0 && P.cob <= 0 && !(P.pad > .5);
 function chatMate() { if (!canChat() || CHAT) return null; let b = null, bd = 5.5; for (const n of crowd) { if (!calm(n) || n.sit < .9 || n.mad) continue; const d = Math.hypot(n.x - P.x, n.z - P.z); if (d < bd && setIn(n) > 3.5) { bd = d; b = n; } } return b; }
 let chatN = Math.floor(Math.random() * 3);
-function startChat(n) { if (n.tk2) endTalk(n.tk2); n.home = { x: n.x, z: n.z }; n.tk2 = ME.tk2 = CHAT = { a: n, b: ME, who: 1, gap: .05, left: 0, src: null, pd: 0, man: isMan(n), d: chatN++ % 3, i: 0, n: 0, h: [Math.floor(Math.random() * HERS().length), Math.floor(Math.random() * HERS().length)] }; }
+function startChat(n) { if (n.tk2) endTalk(n.tk2); n.home = { x: n.x, z: n.z }; n.tk2 = ME.tk2 = CHAT = { a: n, b: ME, who: 1, gap: .05, left: 0, src: null, pd: 0, L: DLG[isMan(n) ? "m" : "f"], d: chatN++, i: 0, n: 0 }; }
 function endChat() { const k = CHAT; if (!k) return; k.src && k.src.stop(); k.a.tk2 = ME.tk2 = CHAT = null; }
 function updateChat(dt) {
   const k = CHAT; ME.tkA = damp(ME.tkA, k && k.who && k.left > 0 ? 1 : 0, 6, dt); if (!k) return; const n = k.a, d = Math.hypot(n.x - P.x, n.z - P.z); k.pd = P.pad > .5 ? k.pd + dt : 0;
   k.nc = calm(n) || n.st === "OUT" ? 0 : (k.nc || 0) + dt; if (!crowd.includes(n) || n.w || n.riv || n.mad || n.ld >= 0 || n.dv >= 0 || k.nc > 1.2 /* he only drifts or shifts a little: go on talking */ || setIn(n) < 3 || d > 7.5 || k.pd > .45 || G.state !== "PADDLE" || P.wm || P.under || P.swim || P.foamW || SCENE || busy()) { endChat(); return; }
   const sp = k.who ? ME : n; if (k.left > 0) { k.left -= dt; if (!k.who) n.tkE = 1; if (k.src) k.src.set(k.who ? .55 : .75 / (1 + Math.pow(d / 9, 2)), k.who ? 0 : panOf(n.pos), 0); if (k.left <= 0) { k.src = null; k.gap = rnd(.25, .6); } return; }
-  k.gap -= dt; if (k.gap > 0) return; let L;
-  if (k.man) { const c = "dlg" + (1 + k.d % 3), g = VOICES[c].g; if (k.i >= g.length) { k.i = 0; k.d++; chatN = k.d + 1; k.gap = rnd(1.2, 2.4); if (++k.n >= 3) endChat(); return; } const q = g[k.i++]; k.who = q[2]; L = [c, q[0], q[1], k.who ? 1 : [1, .95, 1.04][n.i % 3]]; }
-  else { if (k.n++ > 14) { endChat(); return; } const g = talkLines(k.who ? ME : n), h = k.h[k.who] = (k.h[k.who] + 1) % g.length; if (k.n > 1) k.who = 1 - k.who; L = talkLines(k.who ? ME : n)[(h + (k.who ? 0 : 5)) % g.length]; }
-  k.src = talkClip(...L); k.left = L[2] / L[3]; (k.who ? ME : n).tkP = Math.random() < .5 ? 1 : 0;
+  k.gap -= dt; if (k.gap > 0) return; const c = k.L[k.d % k.L.length], g = VOICES[c].g; if (k.i >= g.length) { k.i = 0; k.d++; chatN = k.d + 1; k.gap = rnd(1.2, 2.4); if (++k.n >= 4) endChat(); return; }
+  const q = g[k.i++]; k.who = q[2]; k.src = talkClip(c, q[0], q[1]); k.left = q[1]; (k.who ? ME : n).tkP = Math.random() < .5 ? 1 : 0;
 }
 function chatPose() { if (CHAT && actor.pose && actor.X && G.state === "PADDLE") actor.pose = P.sit > .9 ? talkPose(ME, actor.pose) : glance(ME, actor.pose, .8, [CHAT.a.pos[0], CHAT.a.pos[1] + .5, CHAT.a.pos[2]]); }
 function updateTalks(dt) {
@@ -58,8 +55,11 @@ function updateTalks(dt) {
   if (talkT <= 0 && TALKS.length < (PACK > 7 ? 2 : 1)) { talkT = 2; const L = crowd.filter(n => free(n) && setIn(n) > 10), q = m => Math.hypot(m.x - a.x, m.z - a.z); let a = null, b = null, best = 24; for (const m of L) for (const o of L) { if (m.i >= o.i || !m.stu !== !o.stu || m.stu && Math.hypot(m.x - o.x, m.z - o.z) > 4.5) continue; const v = Math.hypot(m.x - o.x, m.z - o.z) + .15 * Math.hypot(m.x - P.x, m.z - P.z); if (v < best) { best = v; a = m; b = o; } } if (b) { const used = TALKS.length ? TALKS[0].set : -1, set = used < 0 ? Math.floor(Math.random() * 2) : 1 - used, k = { a, b, set, who: 0, gap: .4, seg: [Math.floor(Math.random() * 7), Math.floor(Math.random() * 7)], src: null, left: 0, wait: 0 }; a.tk2 = b.tk2 = k; a.home = { x: a.x, z: a.z }; if (q(b) > 3.6) { b.home = { x: a.x + (b.x > a.x ? 2.8 : -2.8), z: a.z - .3 }; b.st = "OUT"; } TALKS.push(k); } } // he paddles over for a chat
   for (const k of TALKS.slice()) {
     const { a, b } = k, d = Math.hypot(a.x - b.x, a.z - b.z); if (!calm(a) || setIn(a) < 5.5 || b.w || b.riv || b.mad || b.ld >= 0 || b.dv >= 0 || b.st !== "SIT" && (b.st !== "OUT" || (k.wait += dt) > 22) || !crowd.includes(a)) { endTalk(k); talkT = rnd(3, 6); continue; } if (d > 5 || b.st !== "SIT" || b.sit < 1) continue;
-    const sp = k.who ? b : a; if (k.left > 0) { k.left -= dt; sp.tkE = 1; if (k.src) { const e = Math.hypot(sp.x - actor.pos[0], sp.z - actor.pos[2]); k.src.set(.62 / (1 + Math.pow(e / 7.5, 2)) * (e > 45 ? 0 : 1) * (CHAT ? .3 : 1), panOf(sp.pos), clamp(e / 60, 0, 1)); } if (k.left <= 0) { k.gap = rnd(.25, .95); k.src = null; if (Math.random() < .8) k.who = 1 - k.who; } continue; }
-    k.gap -= dt; if (k.gap <= 0) { const g = talkLines(sp, k.set * 2 + k.who), i = k.seg[k.who] = (k.seg[k.who] + 1) % g.length, [c, st, len, r] = g[i]; k.src = talkClip(c, st, len, r); k.left = len / r; sp.tkP = Math.random() < .5; }
+    const sp = k.who ? b : a; if (k.left > 0) { k.left -= dt; sp.tkE = 1; if (k.src) { const e = Math.hypot(sp.x - actor.pos[0], sp.z - actor.pos[2]); k.src.set(.62 / (1 + Math.pow(e / 7.5, 2)) * (e > 45 ? 0 : 1) * (CHAT ? .3 : 1), panOf(sp.pos), clamp(e / 60, 0, 1)); } if (k.left <= 0) { k.gap = rnd(.25, .95); k.src = null; if (!k.fix && Math.random() < .8) k.who = 1 - k.who; } continue; }
+    k.gap -= dt; if (k.gap <= 0) { let q, c, sp2 = sp;
+      if (isMan(a) && isMan(b)) { c = "talk" + (1 + k.set * 2 + k.who); const g = VOICES[c].g; q = g[k.seg[k.who] = (k.seg[k.who] + 1) % g.length]; }
+      else { const L = DLG[isMan(a) || isMan(b) ? "m" : "f"]; c = L[k.seg[0] % L.length]; const g = VOICES[c].g; k.li = k.li || 0; if (k.li >= g.length) { k.li = 0; k.seg[0]++; k.gap = rnd(2, 5); continue; } q = g[k.li++]; const one = isMan(a) ? b : a; sp2 = q[2] ? one : one === a ? b : a; k.who = sp2 === b ? 1 : 0; k.fix = 1; }
+      k.src = talkClip(c, q[0], q[1]); k.left = q[1]; sp2.tkP = Math.random() < .5; }
   }
 }
 /* looks at the other one and talks with one hand */
