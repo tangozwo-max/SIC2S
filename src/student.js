@@ -27,9 +27,11 @@ function posePoo(t, e, kind = 3) {
 function poseTread(t) { const a = Math.sin(t * 4), b = Math.cos(t * 4), c = Math.sin(t * 5), d = Math.cos(t * 5); return { pel: [0, -.63, -.03], hipAx: [1, 0, 0], che: [0, -.17, .02], shAx: [1, 0, 0], sp: O3, head: [0, .035, .045], look: [.1 * Math.sin(t), .1, 1], haL: [.44 + .06 * a, -.22, .22 + .10 * b], haR: [-.44 + .06 * a, -.22, .22 - .10 * b], elL: [.3, -1, -.3], elR: [-.3, -1, -.3], ftL: [.18 + .06 * d, -1.34 + .08 * c, -.05 + .12 * d], ftR: [-.18 + .06 * c, -1.34 + .08 * d, -.05 + .12 * c], knL: [.4, .1, 1], knR: [-.4, .1, 1], toL: [.2, -.7, .6], toR: [-.2, -.7, .6] }; }
 const poseUnder = t => Object.assign(poseProne(0, 0), { che: [0, .20, .24], sp: O3, head: [0, .22, .42], look: [0, .05, 1], haL: [.07, .20, .86], haR: [-.07, .20, .86], elL: [1, 0, 0], elR: [-1, 0, 0], ftL: [.09, .10 + .10 * Math.sin(t * 9), -1.06], ftR: [-.09, .10 - .10 * Math.sin(t * 9), -1.06] });
 
+let stuPair = false; // two of them stick together
 function makeStudent(k) {
-  const sitter = k % 4 === 0, x = sitter ? peakX() + D.dir * rnd(13, 17) : peakX() + D.dir * ([2, -16, 16, -32][k % 4] + rnd(-4, 4));
-  return { i: 100 + k * 3, stu: 1, look: 7 + k % 2, sty: STYLES[0], ag: 0, brd: FOAMY, sitter, home: { x, z: sitter ? LINEUP_Z - rnd(5, 9) : rnd(-116, -80) }, x, z: sitter ? LINEUP_Z - 6 : [-62, -40, -90, -56][k % 4] - rnd(0, 10), st: sitter ? "SIT" : "OUT", psi: 0, v: .6, ph: rnd(6), sit: 0, t: rnd(4), sp: rnd(.95, 1.3), dv: -1, ld: -1, hs: -1, under: 0, fr: k, tip: rnd(5, 14), wait: rnd(4, 12), side: k % 2 ? 1 : -1, vao: Object.assign(makeVAO(new Float32Array(15000 * 10), [3, 3, 4], gl.DYNAMIC_DRAW), { n: 0 }) };
+  const bud = k === 1 && stuPair ? crowd.find(n => n.i === 100) : null, sitter = k % 4 === 0 || !!bud, x = bud ? bud.home.x + 2.7 : sitter ? peakX() + D.dir * rnd(13, 17) : peakX() + D.dir * ([2, -16, 16, -32][k % 4] + rnd(-4, 4));
+  const me = { i: 100 + k * 3, stu: 1, bud, wr: rnd(25, 60), look: 7 + k % 2, sty: STYLES[0], ag: 0, brd: FOAMY, sitter, home: { x, z: bud ? bud.home.z + .3 : sitter ? LINEUP_Z - rnd(5, 9) : rnd(-116, -80) }, x, z: sitter ? LINEUP_Z - 6 : [-62, -40, -90, -56][k % 4] - rnd(0, 10), st: sitter ? "SIT" : "OUT", psi: 0, v: .6, ph: rnd(6), sit: 0, t: rnd(4), sp: rnd(.95, 1.3), dv: -1, ld: -1, hs: -1, under: 0, fr: k, tip: rnd(50, 160), wait: rnd(4, 12), side: k % 2 ? 1 : -1, vao: Object.assign(makeVAO(new Float32Array(15000 * 10), [3, 3, 4], gl.DYNAMIC_DRAW), { n: 0 }) };
+  if (bud) bud.bud = me; return me;
 }
 const near = (n, r = 9) => { const d = Math.hypot(n.x - actor.pos[0], n.z - actor.pos[2]); return 1 / (1 + d * d / (r * r)); };
 function stuSplash(n, k, x = n.x, z = n.z) { const y = seaY(x, z); if (near(n) > .03) sfx.splash(k * near(n)); for (let i = 0; i < 34 * k; i++) emit(i % 3 ? 1 : 0, [x + rnd(-.3, .3), y, z + rnd(-.3, .3)], [rnd(-1.6, 1.6), rnd(1, 4) * Math.sqrt(k + .2), rnd(-1.4, 1.6)], i % 3 ? rnd(.015, .04) : rnd(.12, .32), rnd(.5, .9), .8, .5, i % 3 ? 9.8 : 4); }
@@ -53,6 +55,10 @@ function moveBoard(n, dt) {
   }
 }
 const rides = (w, x) => { const c = section(w, x); return c.H > .55 && (c.b > .4 || c.st > .6); }; // white water or a steep wall at his place
+/* the wave gets him: board gone, a few turns under water. duck = the board was pushed down and jumps out */
+function stuEaten(n, w, duck) { if (n.tk2 && n.tk2 !== CHAT) endTalk(n.tk2); stuSplash(n, 1.2); n.ate = (n.ate || 0) + 1; freeBoard(n); n.bd.t = 0; n.bd.vz = D.c * (duck ? 1.25 : 1.0); n.bd.hop = duck ? .9 : .35; n.sit = 0; n.pad = 0; n.v = 0; n.dep = .8; n.w0 = w; n.under = 1; n.want = null; if (Math.random() < .4) crowdLaugh(n); stuSpot(n, Math.random() < .45); stuGo(n, "WATER"); }
+/* where he (and his friend) wait: next to the others, or right where the waves break */
+function stuSpot(n, wrong) { if (!n.sitter) return; const h = { x: peakX() + D.dir * (wrong ? rnd(-20, 6) : rnd(13, 17)), z: wrong ? LINEUP_Z + rnd(9, 24) : LINEUP_Z - rnd(5, 9) }; n.home = h; n.wr = wrong ? rnd(30, 60) : rnd(25, 60); n.wrong = wrong; if (n.bud) { n.bud.home = { x: h.x + (n.bud.x > n.x ? 2.7 : -2.7), z: h.z + .3 }; n.bud.wr = n.wr + 60; n.bud.wrong = wrong; if (n.bud.st === "SIT") { n.bud.drift = 1; stuGo(n.bud, "OUT"); } } }
 function stuGo(n, st) { n.st = st; n.t = 0; }
 /* you ran into him */
 function studentHit(n) { stuSplash(n, 1); freeBoard(n); n.bd.vz = 3; n.under = 1; stuGo(n, "WATER"); n.dep = 1; setTimeout(() => { if (crowd.includes(n)) yell(n, "sorry"); }, 3800); }
@@ -60,17 +66,19 @@ function studentHit(n) { stuSplash(n, 1); freeBoard(n); n.bd.vz = 3; n.under = 1
 function onBoard(n, pos, F, N, pose) { setCrowd(n, pos, F, N, pose); n.M = M4.basis(n.X, n.Y, n.Z, V.mad(pos, n.Y, DECK)); }
 
 function updateStudent(n, dt) {
-  if (n.gl > 0) n.gl -= dt; if (n.chr > 0) n.chr -= dt; if (n.hs >= 0) { n.hs += dt; if (n.hs > 2.8) n.hs = -1; } n.w = null; n.riv = null; n.mad = 0; n.dv = n.ld = -1;
+  if (n.gl > 0) n.gl -= dt; if (n.chr > 0) n.chr -= dt; if (n.hs >= 0) { n.hs += dt; if (n.hs > 2.8) n.hs = -1; } n.tkA = damp(n.tkA || 0, n.tkE && n.tk2 ? 1 : 0, 6, dt); n.tkE = 0; n.w = null; n.riv = null; n.mad = 0; n.dv = n.ld = -1;
   const s = Math.sin(n.psi), c = Math.cos(n.psi), dep = depthAt(n.x, n.z);
-  if (n.sitter && n.st === "OUT" && n.z > n.home.z + 22 && n.pos) { const d = V.sub(n.pos, cam.eye), L = V.len(d); if (L > 75 || -V.dot(d, cam.Z) < -3) { n.x = n.home.x; n.z = n.home.z; n.v = 0; n.psi = 0; n.sit = 1; n.tip = rnd(4, 12); n.wait = rnd(8, 18); stuGo(n, "SIT"); return; } } // nobody looks: back in the line-up, it would take him half an hour
+  if (n.sitter && n.st === "OUT" && n.z > n.home.z + 22 && n.pos) { const d = V.sub(n.pos, cam.eye), L = V.len(d); if (L > 75 || -V.dot(d, cam.Z) < -3) { n.x = n.home.x; n.z = n.home.z; n.v = 0; n.psi = 0; n.sit = 1; n.tip = rnd(60, 160); n.wait = rnd(8, 18); stuGo(n, "SIT"); return; } } // nobody looks: back in the line-up, it would take him half an hour
   if (n.bd && n.st !== "MOUNT") moveBoard(n, dt);
   if (n.st === "OUT" || n.st === "SIT" || n.st === "GO") {
     const dg = stuDanger(n), go = n.st === "GO"; let tx = 0, sp = 0, turn = .9;
-    if (!go && dg.T < (n.st === "SIT" ? 1.5 : 1.25) && dep > .9 && !(n.want === dg.w)) { n.side = -n.side; n.w0 = dg.w; freeBoard(n); n.bd.t = 0; stuSplash(n, .35); n.p0 = [n.x, n.z]; stuGo(n, "DITCH"); return; }
+    const hf = foamAt(n.x, n.z); if (!go && hf && hf.f < .35 && hf.f > -1.2) { stuEaten(n, hf.w); return; }
+    if (!go && dg.T < (n.st === "SIT" ? 1.5 : 1.25) && dep > .9 && !(n.want === dg.w) && n.brv !== dg.w) { // what now? Tries to duck dive, throws the board away, or just stares at it
+      const r = Math.random(), sit = n.sit > .4; if (!sit && r < .48) { n.brv = dg.w; stuGo(n, "DUCK"); return; } if (r > (sit ? .50 : .80)) { n.brv = dg.w; n.sit = Math.min(n.sit, .99); return; } n.side = -n.side; n.w0 = dg.w; freeBoard(n); n.bd.t = 0; stuSplash(n, .35); n.p0 = [n.x, n.z]; stuGo(n, "DITCH"); return; }
     if (n.st === "OUT" && n.z < -64 && n.t > .2) for (const w of waves) { const t = (n.z - crestZ(w, n.x)) / D.c; if (t > (Math.cos(n.psi) < 0 ? 1.3 : 2.8) && t < 5.5 && n.ask !== w && rides(w, n.x)) { n.ask = w; if (Math.random() < (Math.cos(n.psi) < 0 ? .8 : .4)) { n.want = w; stuGo(n, "GO"); return; } } } // tired of paddling out: takes the next one from here
-    if (n.st === "OUT") { const dx = n.home.x - n.x, dz = n.z - n.home.z; tx = clamp(Math.atan2(dx, Math.max(dz, 4)), -.6, .6) + .30 * Math.sin(n.t * .55 + n.i); sp = n.sp * (.8 + .3 * Math.sin(n.t * .7)); if (dz < 1.5) { stuGo(n, "SIT"); n.tip = rnd(5, 14); n.wait = rnd(5, 14); } }
+    if (n.st === "OUT") { const dx = n.home.x - n.x, dz = n.z - n.home.z; tx = clamp(Math.atan2(dx, Math.max(dz, 4)), -.6, .6) + .30 * Math.sin(n.t * .55 + n.i); sp = n.sp * (.8 + .3 * Math.sin(n.t * .7)); if (n.drift && Math.hypot(dx, dz) < 25 + 10) tx = Math.atan2(dx, dz); /* over to another spot, also towards the beach */ if (n.drift ? Math.hypot(dx, dz) < 1.8 || n.t > 45 : dz < 1.5) { n.drift = 0; stuGo(n, "SIT"); n.tip = rnd(60, 160); n.wait = rnd(5, 14); } }
     else if (n.st === "SIT") { // waits for a wave and has trouble just sitting there
-      tx = .5 * Math.sin(n.t * .2 + n.i); n.tip -= dt * (n.sit > .95 ? 1 : 0); n.wait -= dt; if (n.tip <= 0) { n.side = Math.random() < .5 ? 1 : -1; stuGo(n, "TIP"); return; }
+      tx = .5 * Math.sin(n.t * .2 + n.i); n.tip -= dt * (n.sit > .95 ? 1 : 0); n.wait -= dt; n.wr -= dt; if (n.sitter && n.wr <= 0 && !n.tk2) { stuSpot(n, !n.wrong); n.drift = 1; stuGo(n, "OUT"); return; } if (n.tk2) { n.tip = Math.max(n.tip, 3); n.wait = Math.max(n.wait, 2); } if (n.tip <= 0) { n.side = Math.random() < .5 ? 1 : -1; stuGo(n, "TIP"); return; }
       if (n.wait <= 0 && n.sit > .9) for (const w of waves) { const e = foamAt(n.x, n.z), t = (n.z - crestZ(w, n.x)) / D.c; if (t > 2.6 && t < 6.5 && rides(w, n.x) && (!e || e.w !== w)) { n.want = w; stuGo(n, "GO"); return; } }
     } else { // turns round much too late and paddles like mad
       tx = Math.PI; turn = 2.1; const w = n.want; if (!w || !waves.includes(w)) { n.want = null; stuGo(n, "OUT"); return; } const q = section(w, n.x), d = n.z - crestZ(w, n.x), f = foamAt(n.x, n.z); sp = d / D.c < 3 ? 1.7 : .4;
@@ -79,7 +87,11 @@ function updateStudent(n, dt) {
     }
     n.psi = wrapPi(n.psi + clamp(wrapPi(tx - n.psi) * 1.6, -turn, turn) * dt); n.v = damp(n.v, sp, 1.4, dt); n.x += Math.sin(n.psi) * n.v * dt; n.z -= Math.cos(n.psi) * n.v * dt; n.sit = clamp(n.sit + (n.st === "SIT" && n.t > .4 ? 1 / 2.4 : -1.1) * dt, 0, 1); n.pad = damp(n.pad || 0, sp > .3 && n.sit < .1 ? 1 : 0, 5, dt); n.ph += dt * (go ? 7.5 : 3.4) * n.pad;
     if (G.state === "PADDLE") { const dx = n.x - P.x, dz = n.z - P.z, d = Math.hypot(dx, dz) || 1; if (d < 1.7) { n.x += dx / d * (1.7 - d) * Math.min(1, dt * 4); n.z += dz / d * (1.7 - d) * Math.min(1, dt * 4); } }
-    stuFloat(n, .06 * (1 - n.sit), .09 * Math.sin(n.t * 2.1) * (1 + n.sit * 1.2), dt); return;
+    stuFloat(n, .06 * (1 - n.sit), .09 * Math.sin(n.t * 2.1) * (1 - .55 * n.sit), dt); return;
+  }
+  if (n.st === "DUCK") { // tries to duck dive: arms straight, foot on the tail, but there is far too much foam in this board. Only the nose goes under, the tail sticks out of the water
+    const u = ss(0, .45, n.t), f = foamAt(n.x, n.z); if (f && f.f < .45) { n.duckN = (n.duckN || 0) + 1; stuEaten(n, f.w, 1); return; } if (n.t > 2.4) { stuGo(n, "OUT"); return; }
+    const bob = .05 * Math.sin(n.t * 9), pt = -(.40 + bob) * u, y = seaY(n.x, n.z), F = [s * Math.cos(pt), Math.sin(pt), -c * Math.cos(pt)], up = [-s * Math.sin(pt), Math.cos(pt), c * Math.sin(pt)], rl = .10 * Math.sin(n.t * 6 + n.i) * u, N = V.norm(V.add(V.mul(up, Math.cos(rl)), V.mul(V.cross(up, F), Math.sin(rl)))), q = poseCobra(1, n.t), p = Object.assign({}, q, { ftR: V.add(q.ftR, [0, .24 * u, .04]), look: [0, -.5, .85] }); n.v = damp(n.v, .3, 2, dt); n.z -= c * n.v * dt; n.sit = 0; n.under = 0; onBoard(n, [n.x, y + .02 + .10 * u + .4 * bob * u, n.z], F, N, blendPose(poseFlat(0, 0), p, u)); if (u < 1 && Math.random() < dt * 30) emit(0, [n.x + s, y, n.z - c], [rnd(-.8, .8), rnd(.4, 1.4), rnd(-.8, .8)], rnd(.08, .2), .5, .6, .5, 5); return;
   }
   if (n.st === "TIP") { // arms fly up, the board rolls, and in he goes
     const u = n.t / 1.05; n.sit = 1; stuFloat(n, 0, n.side * (1.25 * u * u + .10 * Math.sin(n.t * 14) * (1 - u)), dt, u); if (u >= 1) { freeBoard(n); n.bd.t = 0; n.bd.vx = -n.side * c * .7; n.bd.vz = -n.side * s * .7; n.x += n.side * c * .55; n.z += n.side * s * .55; stuSplash(n, .8); n.dep = .5; n.sit = 0; stuGo(n, "WATER"); } return;
@@ -121,8 +133,8 @@ function crowdLaugh(n) { for (const m of crowd) if (m !== n && !m.stu && m.pos &
 /* lying or sitting on the water. nose = nose up (he lies too far back), roll = wobble, tip = 0..1 falling off */
 function stuFloat(n, nose, roll, dt, tip = 0) {
   const s = Math.sin(n.psi), c = Math.cos(n.psi), y = seaY(n.x, n.z), pt = Math.atan2(seaY(n.x + s, n.z - c) - seaY(n.x - s, n.z + c), 2), ps = .10 + .05 * Math.sin(n.t * 1.7 + n.i) + pt * .5, sf = sitF(n.sit), pp = lerp(pt + nose, ps, sf) + sitPitch(n.sit), F = [s * Math.cos(pp), Math.sin(pp), -c * Math.cos(pp)], up = [-s * Math.sin(pp), Math.cos(pp), c * Math.sin(pp)], X0 = V.cross(up, F), N = V.norm(V.add(V.mul(up, Math.cos(roll)), V.mul(X0, Math.sin(roll)))), pr = poseFlat(n.pad || 0, n.ph); n.under = 0; let pose = pr, yy = y - .035 - .03 * sf;
-  if (n.sit > .01) { const q = poseSit(n.t + n.i, .7 * Math.sin(n.t * .5), 0, ps, 0), w = Math.sin(n.t * 3.1 + n.i) * .5 + Math.sin(n.t * 5.3) * .3, k = clamp(.35 + tip, 0, 1), C = V.add(q.che, [-roll * .25, 0, 0]); Object.assign(q, { che: C, head: V.add(q.head, [-roll * .32, 0, 0]), haL: V.lerp(q.haL, V.add(C, [.46, .10 + .22 * w + .25 * tip, .12]), k), haR: V.lerp(q.haR, V.add(C, [-.46, .10 - .22 * w + .25 * tip, .12]), k), elL: [.2, -1, 0], elR: [-.2, -1, 0] }); pose = poseSitUp(pr, q, n.sit); }
-  onBoard(n, [n.x, yy, n.z], F, N, pose); if (n.hs >= 0) n.pose = sorryPose(n, pose, actor.pos); else if (n.gl > 0) n.pose = glance(n, pose, ss(0, .3, n.gl));
+  if (n.sit > .01) { const q = poseSit(n.t + n.i, .7 * Math.sin(n.t * .5), 0, ps, 0), w = Math.sin(n.t * 3.1 + n.i) * .5 + Math.sin(n.t * 5.3) * .3, k = clamp(.10 + tip, 0, 1), C = V.add(q.che, [-roll * .25, 0, 0]); Object.assign(q, { che: C, head: V.add(q.head, [-roll * .32, 0, 0]), haL: V.lerp(q.haL, V.add(C, [.46, .10 + .22 * w + .25 * tip, .12]), k), haR: V.lerp(q.haR, V.add(C, [-.46, .10 - .22 * w + .25 * tip, .12]), k), elL: [.2, -1, 0], elR: [-.2, -1, 0] }); pose = poseSitUp(pr, q, n.sit); }
+  onBoard(n, [n.x, yy, n.z], F, N, pose); if (n.hs >= 0) n.pose = sorryPose(n, pose, actor.pos); else if (n.tk2 && n.sit > .9) n.pose = talkPose(n, pose); else if (n.gl > 0) n.pose = glance(n, pose, ss(0, .3, n.gl));
   if ((n.pad || 0) > .5 && Math.floor(n.ph / Math.PI) !== n.sk) { n.sk = Math.floor(n.ph / Math.PI); const sd = n.sk % 2 ? 1 : -1; for (let i = 0; i < 5; i++) emit(1, [n.x + s * .7 + c * .4 * sd, y + .05, n.z - c * .7 + s * .4 * sd], [rnd(-1.2, 1.2), rnd(.8, 2.4), rnd(-1.2, 1.2)], rnd(.015, .035), .5, .8); } // splashes more than it moves him
 }
 /* leash of somebody who lost the board */

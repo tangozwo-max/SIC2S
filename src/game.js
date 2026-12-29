@@ -65,6 +65,7 @@ function onAct() {
 /* the wave has the surfer: he slides down the face on his belly until he stands up */
 /* call out. Somebody in front of you on your wave looks round, says sorry and leaves it. Whoever is deeper than you has priority and shouts back */
 function shout() {
+  if (CHAT) { endChat(); P.yT = G.t; return; } const cm = chatMate(); if (cm) { startChat(cm); P.yT = G.t; return; }
   if (G.t - (P.yT || -9) < 1.1 || P.wm || P.under || !(G.state === "RIDE" || G.state === "PADDLE" || G.state === "WALK")) return; P.yT = G.t; if (SCENE && G.state === "PADDLE") { const q = pickSay("sorry"); UI.speak(VOICES[q].t); if (!clip(q, 1)) sfx.yell(4, 1); SCENE.t += 14; return; } const s = pickSay("me"); UI.speak(VOICES[s].t); if (!clip(s, 1.1)) sfx.yell(3, 1.05); crowdHears();
 }
 function takeWave(w, m) { P.popT = -1; P.drag = 0;
@@ -388,7 +389,7 @@ function step(dt) {
   G.t += dt; inp.actT += dt; tapStep(); if (G.auto) autopilot(); updateWaves(dt); updateCrowd(dt); updateBirds(dt); for (const q of trail) { q.age += dt; q.m += D.c / Math.max(2.4, D.H * 2) * .55 * dt; } trail = trail.filter(q => q.age < 3.1);
   if (G.state === "PADDLE") updatePaddle(dt); else if (G.state === "WALK") updateWalk(dt); else if (G.state === "RIDE") updateRide(dt); else if (G.state === "WIPE") updateWipe(dt); else if (G.state === "CARD") updateCard(dt); else if (G.state === "KICK") updateKick(dt); else if (G.state === "BAIL") updateBail(dt); cardTimer(dt); driftBoards(dt);
   if (G.mode === "heat" && !G.auto && isPlay() && G.clock > 0) { G.clock -= dt; if (G.clock <= 0) { G.clock = 0; UI.say("Heat over", G.state === "RIDE" ? "This wave still counts" : ""); if (G.state === "PADDLE" || G.state === "WALK") setTimeout(() => UI.end(), 1200); } }
-  waveSpray(dt); updateParts(dt); updateCamera(dt); if (G.auto && !G.title) G.auto = false;
+  if (CHAT) chatPose(); waveSpray(dt); updateParts(dt); updateCamera(dt); if (G.auto && !G.title) G.auto = false;
 }
 function frame(now) {
   requestAnimationFrame(frame); let raw = Math.min(.1, (now - last) / 1000); last = now; pollPad(); musicTick(raw); if (G.paused || UI.studyOpen() || document.hidden) return;
