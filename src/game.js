@@ -9,8 +9,8 @@ try { G.best = +localStorage.getItem("surfgame.best") || 0; const s = JSON.parse
 
 // ---- input
 const inp = { l: 0, r: 0, u: 0, d: 0, q: 0, e: 0, act: 0, actT: 9 }, held = {};
-const KEYMAP = { arrowleft: "l", a: "l", arrowright: "r", d: "r", arrowup: "u", w: "u", arrowdown: "d", s: "d", q: "q", shift: "q", e: "e" };
-/* W / arrow up: held = normal, tapped fast (or tapped and then held) = sprint */
+const KEYMAP = { arrowleft: "l", a: "l", arrowright: "r", d: "r", arrowup: "u", w: "u", arrowdown: "d", s: "d", shift: "q", e: "e" };
+/* keyboard: W = paddle, jog. Shift = sprint, run, and on the wave it gets you off the board (bailKey). Only the stick on a phone still knows the fast tap: held = normal, tapped fast (or tapped and then held) = sprint */
 const tapU = { on: 0, hold: 0, fast: 0, last: -9, sp: 0 };
 function upKey(dn) { const t = performance.now() / 1000; if (dn) { if (t - tapU.last < .42) { tapU.fast = 1; tapU.sp = 1; } tapU.last = t; tapU.on = 1; inp.u = 1; } else { tapU.on = 0; tapU.off = t; if (!tapU.fast) inp.u = 0; } }
 function tapStep() { if (!tapU.fast) return; const t = performance.now() / 1000; if (!tapU.on && t - tapU.last > .50) { tapU.fast = 0; inp.u = inp.q = 0; return; } inp.u = inp.q = 1; }
@@ -20,15 +20,15 @@ addEventListener("keydown", e => {
   const k = e.key.toLowerCase(); audioInit(); if (MENU.key(e)) return; if (G.title && k !== "m" && k !== "n" && k !== "escape" && k !== "g" && k !== "b") return;
   if (k === "f") shout();
   if (k === "e" && !e.repeat && !G.paused && G.state === "PADDLE" && !P.held && !P.under && !P.swim) chickenDive();
-  if (e.code === "Space") { e.preventDefault(); if (!e.repeat) { if (UI.studyOpen()) return; if (G.title) return; if (G.state === "END") UI.start(G.mode); else press(); } return; }
-  if (k.startsWith("arrow")) e.preventDefault(); if (KEYMAP[k] === "u" && isPlay()) { if (!e.repeat) upKey(1); } else if (KEYMAP[k] && isPlay()) inp[KEYMAP[k]] = 1; if (e.repeat) return;
+  if (e.code === "Space") { e.preventDefault(); if (!e.repeat) { if (UI.studyOpen()) return; if (G.title) return; if (G.state === "END") UI.again(); else press(); } return; }
+  if (k.startsWith("arrow")) e.preventDefault(); if (k === "shift" && !e.repeat && G.state === "RIDE" && !G.paused) { bailKey(); return; } if (KEYMAP[k] && isPlay()) inp[KEYMAP[k]] = 1; if (e.repeat) return;
   if (k === "escape" || k === "p") { if (UI.studyOpen()) UI.study(false); else if (isPlay()) UI.pause(!G.paused); }
   if (k === "c") { G.camMode = (G.camMode + 1) % 3; UI.toast(["Chase camera", "Beach camera", "Front camera"][G.camMode]); }
   if (k === "m") { UI.sound(); if (G.title || G.paused) MENU.optShow(); else UI.toast(soundOn ? "Sound on" : "Sound off"); } if (k === "n") { musicNext(); if (isPlay()) UI.toast(MU.n < 0 ? "Music off" : "Music " + (MU.n + 1) + "/" + TRACKS.length); } if (k === "h") UI.toggleKeys(); if (k === "l" && (G.state === "PADDLE" || G.state === "WALK" || G.state === "CARD")) { UI.card(null); card = null; toLineup(); } if (k === "t" && isPlay()) UI.pause(!G.paused); if (k === "g" || k === "b") UI.study(!UI.studyOpen());
 });
-addEventListener("keyup", e => { const k = e.key.toLowerCase(); if (e.code === "Space") release(); if (KEYMAP[k] === "u") upKey(0); else if (KEYMAP[k]) inp[KEYMAP[k]] = 0; });
-addEventListener("blur", () => { inp.l = inp.r = inp.u = inp.d = inp.q = inp.e = inp.act = tapU.on = tapU.fast = 0; if (isPlay() && !G.auto) UI.pause(true); });
-let padBtn = 0; function pollPad() { const p = navigator.getGamepads && [...navigator.getGamepads()].find(q => q); if (!p) return; const x = p.axes[0] || 0, y = p.axes[1] || 0, b = i => p.buttons[i] && p.buttons[i].pressed; if (Math.abs(x) > .25 || Math.abs(y) > .35 || b(2) || pollPad.on) { inp.l = x < -.25 ? -x : 0; inp.r = x > .25 ? x : 0; inp.u = y < -.35 || b(7) ? 1 : 0; inp.q = b(5) ? 1 : 0; inp.e = b(2) ? 1 : 0; inp.d = y > .35 || b(6) ? 1 : 0; pollPad.on = Math.abs(x) > .25 || Math.abs(y) > .35 || b(2) || b(6) || b(7); } if (G.title || MENU.optOn) { MENU.pad((b(15) ? 1 : b(14) ? -1 : x), (b(13) ? 1 : b(12) ? -1 : y), b(0) || b(9), b(1)); padBtn = b(0); return; } if (b(0) && !padBtn) { if (isPlay()) press(); else UI.start(G.mode); } if (!b(0) && padBtn) release(); padBtn = b(0); if (b(3) && !pollPad.y && isPlay()) shout(); pollPad.y = b(3); }
+addEventListener("keyup", e => { const k = e.key.toLowerCase(); if (e.code === "Space") release(); if (KEYMAP[k]) inp[KEYMAP[k]] = 0; });
+addEventListener("blur", () => { inp.l = inp.r = inp.u = inp.d = inp.q = inp.e = inp.act = tapU.on = tapU.fast = 0; if (isPlay() && !G.auto && !MP.on) UI.pause(true); });
+let padBtn = 0; function pollPad() { const p = navigator.getGamepads && [...navigator.getGamepads()].find(q => q); if (!p) return; const x = p.axes[0] || 0, y = p.axes[1] || 0, b = i => p.buttons[i] && p.buttons[i].pressed; if (Math.abs(x) > .25 || Math.abs(y) > .35 || b(2) || pollPad.on) { inp.l = x < -.25 ? -x : 0; inp.r = x > .25 ? x : 0; inp.u = y < -.35 || b(7) ? 1 : 0; inp.q = b(5) ? 1 : 0; inp.e = b(2) ? 1 : 0; inp.d = y > .35 || b(6) ? 1 : 0; pollPad.on = Math.abs(x) > .25 || Math.abs(y) > .35 || b(2) || b(6) || b(7); } if (G.title || MENU.optOn) { MENU.pad((b(15) ? 1 : b(14) ? -1 : x), (b(13) ? 1 : b(12) ? -1 : y), b(0) || b(9), b(1)); padBtn = b(0); return; } if (b(0) && !padBtn) { if (isPlay()) press(); else UI.again(); } if (!b(0) && padBtn) release(); padBtn = b(0); if (b(3) && !pollPad.y && isPlay()) shout(); pollPad.y = b(3); }
 
 // ---- what gets drawn as the surfer
 const actor = { pos: [0, 0, INSIDE_Z], sh: [0, 0, 0], shA: 0, board: null, bodyM: null, pose: null, leash: 0 };
@@ -47,8 +47,8 @@ const TRIM = .070, trimY = () => BT.float || TRIM; // how deep the board lies in
 function resetP(o) { Object.assign(P, { psi: 0, v: 0, chg: -1, dive: -1, stuck: null, held: 0, push: 0, grace: 1, catchW: null, diveQ: "", jump: -1, sit: 0, idle: 0, wm: null, under: null, swim: null, drag: 0, popT: -1, foamW: null, fst: -1, cob: 0, cobQ: 0, lean: 0, leap: -1, pv: null, tr: null, tug: null, puff: false, hit: null, missW: null, foam: null, next: null }, o); R = W = null; K = B = null; trail = []; actor.leash = null; G.state = "PADDLE"; }
 /* carry on from where the surfer is */
 function resume(x, z) { resetP({ x, z: clamp(z, -330, -14), sit: G.state === "CARD" && W && W.clean ? 0 : 0 }); }
-function toLineup() { newBoard(); const eta = nextWaveIn(P.x, LINEUP_IDEAL); resetP({ x: SPOTS[D.si].x, z: LINEUP_IDEAL, sit: 1, idle: 9 }); P.stam = Math.max(P.stam, .7); actor.pos = [P.x, 0, P.z]; seedSea(clamp(eta, 7, 14)); seedCrowd(); cam.cut = true; UI.say("Line-up", "Turn to the beach and sprint when the wave comes"); }
-function toBeach() { newBoard(); const S = SPOTS[D.si]; resetP(S.run ? { x: 866, z: coast(866) + 7, psi: .75 } : { x: S.point ? -392 : S.x, z: 5, psi: S.point ? -.22 : 0 }); /* Rocks is a cliff: start on the sand next to it. The Point: walk out along the rocks towards the cliff and jump in there */ actor.pos = [P.x, 0, P.z]; G.state = "WALK"; P.wk = 9; P.gait = P.stride = 0; seedSea(24); seedCrowd(); cam.cut = true; }
+function toLineup() { newBoard(); const eta = nextWaveIn(P.x, LINEUP_IDEAL); resetP({ x: SPOTS[D.si].x + MP.beside(), z: LINEUP_IDEAL, sit: 1, idle: 9 }); P.stam = Math.max(P.stam, .7); actor.pos = [P.x, 0, P.z]; seedSea(clamp(eta, 7, 14)); seedCrowd(); cam.cut = true; UI.say("Line-up", "Turn to the beach and sprint when the wave comes"); }
+function toBeach() { newBoard(); const S = SPOTS[D.si]; resetP(S.run ? { x: 866, z: coast(866) + 7 + MP.beside(), psi: .75 } : { x: (S.point ? -392 : S.x) + MP.beside(), z: 5, psi: S.point ? -.22 : 0 }); /* Rocks is a cliff: start on the sand next to it. The Point: walk out along the rocks towards the cliff and jump in there */ actor.pos = [P.x, 0, P.z]; G.state = "WALK"; P.wk = 9; P.gait = P.stride = 0; seedSea(24); seedCrowd(); cam.cut = true; }
 const foamFront = (w, x) => { const c = section(w, x), l = crestZ(w, x), f = l + boreH(c.H, c.q) * 1.15 + .5; return c.b < .4 ? l + c.H * 1.35 * c.a : f; };
 const foamH = w => { const c = section(w, P.x); return boreH(c.H, c.q) * Math.max(c.b, c.a * .9); };
 const needDepth = w => clamp(.30 + .42 * foamH(w), .32, 1.25); // small foam: a shallow dive is enough
@@ -60,14 +60,14 @@ function onAct() {
     if (!busy() && !BT.duck && Math.cos(P.psi) > .2) { turtleRoll(); return; }
     if (!busy() && Math.cos(P.psi) > .2) { P.chg = 0; P.chT = 0; P.diveQ = ""; P.stuck = null; sfx.splash(.25); }
   } else if (G.state === "WALK") { // run, then throw yourself onto the board
-    if (P.jump >= 0 || P.wk < .95 || P.noB) return; const bo = pathTop(P.x, P.z) > .2; if (P.v < 1.0 && !bo) { UI.say("Take a run-up", TOUCH ? "Run first, then jump" : "Run with W, then Space"); return; } P.jump = 0; P.x0 = P.x; P.z0 = P.z; P.jv = P.v; if (bo) { let q = 1; while (q < 6 && groundH(P.x + Math.sin(P.psi) * q, P.z - Math.cos(P.psi) * q) > -.35) q += .25; P.jv = clamp((q + .5) / .85 - .5, 2.6, 6.8); } /* from a boulder without a run-up, far enough to clear its edge */ sfx.stroke();
+    if (P.jump >= 0 || P.wk < .95 || P.noB) return; const bo = pathTop(P.x, P.z) > .2; if (P.v < 1.0 && !bo) { UI.say("Take a run-up", TOUCH ? "Run first, then jump" : "Run with Shift, then Space"); return; } P.jump = 0; P.x0 = P.x; P.z0 = P.z; P.jv = P.v; if (bo) { let q = 1; while (q < 6 && groundH(P.x + Math.sin(P.psi) * q, P.z - Math.cos(P.psi) * q) > -.35) q += .25; P.jv = clamp((q + .5) / .85 - .5, 2.6, 6.8); } /* from a boulder without a run-up, far enough to clear its edge */ sfx.stroke();
   } else if (G.state === "RIDE" && R.prone) { R.load = Math.max(R.load, .01); R.held = 1; } else if (G.state === "CARD" && card.t > .8) endCard();
 }
 /* the wave has the surfer: he slides down the face on his belly until he stands up */
 /* call out. Somebody in front of you on your wave looks round, says sorry and leaves it. Whoever is deeper than you has priority and shouts back */
 function shout() {
   if (CHAT) { byeChat(); P.yT = G.t; return; } const cm = chatMate(); if (cm) { startChat(cm); P.yT = G.t; return; }
-  if (G.t - (P.yT || -9) < 1.1 || P.wm || P.under || !(G.state === "RIDE" || G.state === "PADDLE" || G.state === "WALK")) return; P.yT = G.t; if (SCENE && G.state === "PADDLE") { const q = pickSay("sorry"); UI.speak(VOICES[q].t); if (!clip(q, 1)) sfx.yell(4, 1); SCENE.t += 14; return; } const s = pickSay("me"); UI.speak(VOICES[s].t); if (!clip(s, 1.1)) sfx.yell(3, 1.05); crowdHears();
+  if (G.t - (P.yT || -9) < 1.1 || P.wm || P.under || !(G.state === "RIDE" || G.state === "PADDLE" || G.state === "WALK")) return; P.yT = G.t; if (SCENE && G.state === "PADDLE") { const q = pickSay("sorry"); UI.speak(VOICES[q].t); if (!clip(q, 1)) sfx.yell(4, 1); SCENE.t += 14; return; } const s = pickSay("me"); MP.ev({ k: "say", n: s }); UI.speak(VOICES[s].t); if (!clip(s, 1.1)) sfx.yell(3, 1.05); crowdHears();
 }
 /* you belong to the break you are at. On an A-frame the side of the peak you sit on decides which way you go */
 function followSpot() {
@@ -77,9 +77,9 @@ function followSpot() {
 function takeWave(w, m) {
   if (SPOTS[D.si].dirs.length > 1 && !G.auto) { const k = inp.l - inp.r; if (k && k !== D.dir && Math.abs(P.x - (w.xb_L + w.xb_R) / 2) < 10) setDir(k); } // left or right held while the wave takes you: that way
   P.popT = -1; P.drag = 0;
-  const o = w.npc || w.tk, deep = o && D.dir * (o.x - P.x) < 0; if (deep) { UI.say("Dropped in", "He has priority – get out of his way", "bad"); yell(o, "angry"); } w.ridden = true; w.amp = 1; if (!w.broken) w.on = Math.max(w.on, .12); if (!deep) { const p = D.dir * (P.x - w.xb); w.sh = D.dir * (p - clamp(p, G.real && section(w, P.x).a > .15 ? 2.5 : 5.5 + Math.max(0, w.H - 3) * .75, 14)); } /* the curl stays where the peak is, only pushed a little so that the take-off works */ trail = []; P.catchW = null; P.sit = 0;
+  const o = w.npc || w.tk, deep = o && D.dir * (o.x - P.x) < 0; if (deep) { UI.say("Dropped in", (o.mp ? o.name : "He") + " has priority – get out of " + (o.mp ? "the" : "his") + " way", "bad"); if (!o.mp) yell(o, "angry"); } w.ridden = true; w.amp = 1; if (!w.broken) w.on = Math.max(w.on, .12); if (!deep && !(o && o.mp)) { const p = D.dir * (P.x - w.xb); w.sh = D.dir * (p - clamp(p, G.real && section(w, P.x).a > .15 ? 2.5 : 5.5 + Math.max(0, w.H - 3) * .75, 14)); } /* the curl stays where the peak is, only pushed a little so that the take-off works */ trail = []; P.catchW = null; P.sit = 0;
   const O0 = actor.Y && actor.Z ? { Y: actor.Y.slice(), Z: actor.Z.slice(), pose: actor.pose } : null; // she goes on exactly from where and how she lies
-  R = { w, dir: D.dir, x: P.x, m, O0, vz: Math.min(P.v, D.c), th: clamp(Math.atan2(Math.cos(P.psi), D.dir * Math.sin(P.psi)), -1.57, -.7), om: 0, v: Math.max(P.v, D.c * .8), t: 0, pop: 9, prone: true, p: 7.5, pts: 0, lines: [], n: {}, rot: 0, m0: 1, m1: 0, thx: 0, tube: 0, tubeT: 0, bestTube: 0, air: null, comp: 0, bt: -9, crouch: .9, bank: 0, tw: 0, far: 0, stall: 0, redir: 0, tPop: 0 };
+  R = { t0: G.t, w, dir: D.dir, x: P.x, m, O0, vz: Math.min(P.v, D.c), th: clamp(Math.atan2(Math.cos(P.psi), D.dir * Math.sin(P.psi)), -1.57, -.7), om: 0, v: Math.max(P.v, D.c * .8), t: 0, pop: 9, prone: true, p: 7.5, pts: 0, lines: [], n: {}, rot: 0, m0: 1, m1: 0, thx: 0, tube: 0, tubeT: 0, bestTube: 0, air: null, comp: 0, bt: -9, crouch: .9, bank: 0, tw: 0, far: 0, stall: 0, redir: 0, tPop: 0 };
   R.load = P.cob; R.held = P.cob > 0 && inp.act; const now = P.cobQ > 0; if (now) R.load = P.cobQL; P.cob = P.cobQ = 0; G.state = "RIDE"; G.waveNo++; cam.blend = 0; sfx.rumble(); if (now) popUp();
 }
 /* Hold Space = push the chest up (cobra), let go = jump up. The better it was loaded, the faster and the more speed. Too long on the belly costs speed */
@@ -229,7 +229,7 @@ const mixM = (a, b, t) => { const g = (m, i) => [m[i], m[i + 1], m[i + 2]], Z = 
 function updateWalk(dt) {
   P.wk += dt; rest(.075, dt); actor.leash = null; const dep = -groundH(P.x, P.z), jumping = P.jump >= 0, up = ss(0, .95, P.wk); G.walk = 1;
   if (!jumping) {
-    P.psi = wrapPi(P.psi + (inp.r - inp.l) * 2.4 * dt); const vt = P.wk < .8 ? 0 : inp.q ? lerp(5.4, 1.15, ss(.08, .80, dep)) : inp.u ? pathTop(P.x, P.z) > .2 ? 1.7 : lerp(3.1, 1.05, ss(.05, .70, dep)) : inp.d ? -1.1 : 0; /* nobody walks to the waves: an easy jog, tapped fast she runs */ P.v = damp(P.v, vt, P.wk < 0 ? 3.2 : inp.q ? 3.2 : 7, dt); P.run = damp(P.run || 0, P.wk > .8 ? (inp.q ? 1 : inp.u ? .52 : 0) * ss(.9, 2.6, P.v) : 0, 6, dt); const nx = P.x + Math.sin(P.psi) * P.v * dt, nz = P.z - Math.cos(P.psi) * P.v * dt;
+    P.psi = wrapPi(P.psi + (inp.r - inp.l) * 2.4 * dt); const vt = P.wk < .8 ? 0 : inp.q ? lerp(5.4, 1.15, ss(.08, .80, dep)) : inp.u ? pathTop(P.x, P.z) > .2 ? 1.7 : lerp(3.1, 1.05, ss(.05, .70, dep)) : inp.d ? -1.1 : 0; /* nobody walks to the waves: an easy jog, with Shift she runs */ P.v = damp(P.v, vt, P.wk < 0 ? 3.2 : inp.q ? 3.2 : 7, dt); P.run = damp(P.run || 0, P.wk > .8 ? (inp.q ? 1 : inp.u ? .52 : 0) * ss(.9, 2.6, P.v) : 0, 6, dt); const nx = P.x + Math.sin(P.psi) * P.v * dt, nz = P.z - Math.cos(P.psi) * P.v * dt;
     if (groundH(nx, nz) < 7 && nz < 42 && Math.hypot(nx - 26, nz - 20) > 4.5) { P.x = clamp(nx, BAY_L, groundH(nx, nz) > landH(nx, nz) + .02 ? 935 : 912); P.z = nz; } P.stride = damp(P.stride, clamp(Math.abs(P.v) / 1.9, 0, 1), 8, dt); const g0 = P.gait; P.gait += P.v * dt * lerp(3.1, 2.25 + 1.6 * ss(.1, .6, dep), P.run);
     if (Math.floor(g0 / Math.PI) !== Math.floor(P.gait / Math.PI)) { if (dep > .03) { const rn = P.run, y = seaY(P.x, P.z), fx = Math.sin(P.psi), fz = -Math.cos(P.psi), sd = Math.floor(P.gait / Math.PI) % 2 ? .1 : -.1, x = P.x - fz * sd + fx * .3 * rn, z = P.z + fx * sd + fz * .3 * rn; if (rn > .4) sfx.splash(.22 + .15 * rn); else sfx.stroke(); // every foot that hits the water throws it up
       for (let i = 0; i < 9 + 30 * rn; i++) { const a = rnd(6.28), q = rnd(.4, 1) * (.9 + 1.5 * rn); emit(1, [x + rnd(-.1, .1), y + .03, z + rnd(-.1, .1)], [Math.cos(a) * q + fx * P.v * .35, rnd(.6, 1.9) * (1 + .75 * rn), Math.sin(a) * q + fz * P.v * .35], rnd(.014, .036), .6, .88); } if (rn > .4) for (let i = 0; i < 5; i++) emit(0, [x + rnd(-.2, .2), y + .1, z + rnd(-.2, .2)], [rnd(-.8, .8) + fx, rnd(.6, 1.6), rnd(-.8, .8) + fz], rnd(.08, .18), .5, .5, .4, 4); }
@@ -264,7 +264,7 @@ function finishProne(msg) { const x = R.x, z = actor.pos[2]; resetP({ x, z, psi:
 function finish(title, clean) {
   if (R.prone) { finishProne(title); return 0; }
   if (R.tubeT > .4) bankTube(clean); const sc = Math.round(judge(R.pts * (clean ? 1 : .82)) * 100) / 100; if (clean && sc >= 4) setTimeout(() => happy(), 600); card = { t: 0, title, clean, score: sc, time: R.t, tube: R.bestTube, lines: R.lines.slice(-9), n: R.n };
-  if (!G.auto) { G.scores.push(sc); if (sc > G.best) { G.best = sc; card.pb = true; try { localStorage.setItem("surfgame.best", sc); } catch (e) { } } }
+  if (!G.auto) { G.scores.push(sc); if (!clean) MP.ev({ k: "score", s: sc }); if (sc > G.best) { G.best = sc; card.pb = true; try { localStorage.setItem("surfgame.best", sc); } catch (e) { } } }
   if (clean && !G.auto) { G.scores.pop(); card = null; kick(title); return sc; } P.x = R.x; P.z = crestZ(R.w, R.x) + 2; if (clean) { W = { t: 0, clean: true, x: R.x, z: crestZ(R.w, R.x) - 2.5 }; G.state = "CARD"; UI.card(card); } return sc;
 }
 function wipe(title, sub, flip) { if (R) { finish(title, false); if (card) card.sub = sub; } else card = null; const p = actor.pos.slice(), v = R ? [D.dir * R.v * .5, 3.2, 2.5] : [0, 3, 4]; W = { t: 0, p, v, title, sub, x: p[0], z: p[2], flip }; if (flip) { W.v = [D.dir * .6, 2.6, D.c + 2.4]; W.p[1] = Math.max(W.p[1], seaY(p[0], p[2])) + .3; P.sit = 0; } if (!R) UI.say(title, sub, "bad"); G.state = "WIPE"; cam.shake = 1.4; G.slow = .45; sfx.wipe(); for (let i = 0; i < 60; i++) emit(i % 3 ? 1 : 0, p, [rnd(-4, 4), rnd(1, 6), rnd(-3, 4)], i % 3 ? rnd(.02, .06) : rnd(.25, .6), rnd(.7, 1.3), .9, i % 3 ? 0 : .7, i % 3 ? 9.8 : 3); }
@@ -499,13 +499,13 @@ function current(dt) {
 const bad3 = a => !isFinite(a[0] + a[1] + a[2]);
 function heal() { if (bad3(actor.pos) || !isFinite(P.x + P.z)) { console.warn("invalid position in " + G.state + ", back to the line-up"); R = null; trail = []; actor.pos = [SPOTS[D.si].x, 0, INSIDE_Z]; toLineup(); } if (bad3(cam.eye) || bad3(cam.at)) { cam.at = actor.pos.slice(); cam.eye = V.add(actor.pos, [0, 2.5, 5]); } if (!isFinite(cam.roll)) cam.roll = 0; if (!isFinite(cam.fov)) cam.fov = .9; }
 function step(dt) {
-  G.t += dt; inp.actT += dt; tapStep(); if (G.auto) autopilot(); followSpot(); rocks(dt); current(dt); updateWaves(dt); updateCrowd(dt); updateBirds(dt); updateDolphins(dt); paddleWake(dt); for (const q of trail) { q.age += dt; q.m += D.c / Math.max(2.4, D.H * 2) * .55 * dt; } trail = trail.filter(q => q.age < 3.1);
+  G.t += dt; inp.actT += dt; tapStep(); if (G.auto) autopilot(); followSpot(); rocks(dt); current(dt); if (MP.on) { if (G.paused) for (const k in inp) if (k !== "actT") inp[k] = 0; } updateWaves(dt); if (MP.on) MP.step(dt); updateCrowd(dt); updateBirds(dt); updateDolphins(dt); paddleWake(dt); for (const q of trail) { q.age += dt; q.m += D.c / Math.max(2.4, D.H * 2) * .55 * dt; } trail = trail.filter(q => q.age < 3.1);
   if (G.state === "PADDLE") updatePaddle(dt); else if (G.state === "WALK") updateWalk(dt); else if (G.state === "RIDE") updateRide(dt); else if (G.state === "WIPE") updateWipe(dt); else if (G.state === "CARD") updateCard(dt); else if (G.state === "KICK") updateKick(dt); else if (G.state === "BAIL") updateBail(dt); cardTimer(dt); driftBoards(dt);
   if (G.mode === "heat" && !G.auto && isPlay() && G.clock > 0) { G.clock -= dt; if (G.clock <= 0) { G.clock = 0; UI.say("Heat over", G.state === "RIDE" ? "This wave still counts" : ""); if (G.state === "PADDLE" || G.state === "WALK") setTimeout(() => UI.end(), 1200); } }
   if (CHAT) chatPose(); waveSpray(dt); updateParts(dt); if (G.menu) MENU.view(dt); else updateCamera(dt); if (G.auto && !G.title) G.auto = false;
 }
 function frame(now) {
-  requestAnimationFrame(frame); let raw = Math.min(.1, (now - last) / 1000); last = now; pollPad(); musicTick(raw); if (!UI.studyOpen() && !document.hidden) MENU.tick(raw); if (G.paused || UI.studyOpen() || document.hidden) return;
-  acc += raw * G.slow; let n = 0; while (acc >= STEP && n < 12) { step(STEP); acc -= STEP; n++; } if (n === 12) acc = 0; heal(); render(); audioTick(); hudT += raw; if (hudT > .05) { UI.tick(hudT); hudT = 0; }
+  requestAnimationFrame(frame); let raw = Math.min(.1, (now - last) / 1000); last = now; pollPad(); musicTick(raw); if (!UI.studyOpen() && !document.hidden) MENU.tick(raw); if (G.paused && !MP.on || UI.studyOpen() && !MP.on || document.hidden) return; MP.tick(raw);
+  acc += raw * (MP.live() ? MP.rate() : G.slow); let n = 0; while (acc >= STEP && n < 12) { step(STEP); acc -= STEP; n++; } if (n === 12) acc = 0; heal(); render(); audioTick(); hudT += raw; if (hudT > .05) { UI.tick(hudT); hudT = 0; }
   fpsT += raw; fpsN++; if (fpsT > 1.2) { const f = fpsN / fpsT; G.fps = f; fpsT = fpsN = 0; const o = resScale; if (f < 42) resScale = Math.max(.45, resScale * .85); else if (f > 57 && resScale < 1) resScale = Math.min(1, resScale * 1.08); if (Math.abs(o - resScale) > .01) resize(); }
 }

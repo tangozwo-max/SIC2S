@@ -2,3 +2,4 @@ archive_v*/
 inputs/
 .DS_Store
 Thumbs.db
+node_modules/

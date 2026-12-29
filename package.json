@@ -1,0 +1,7 @@
+{
+  "name": "sic2s",
+  "private": true,
+  "description": "Sorry I came 2 surf! Only api/room.mjs needs a package, the game itself has no dependencies and no build.",
+  "engines": { "node": "22.x" },
+  "dependencies": { "@vercel/functions": "^3.4.0" }
+}
