@@ -4,7 +4,7 @@
 const TRACKS = ["music/track1.mp3", "music/track2.mp3", "music/track3.mp3"], MUSIC_VOL = .20, MUSIC_GAP = 12;
 const MU = { n: 0, el: null, vol: 0, gap: 0, woke: false };
 try { const s = localStorage.getItem("surfgame.music"); if (s !== null && isFinite(s)) MU.n = clamp(Math.round(+s), -1, TRACKS.length - 1); } catch (e) { }
-function musicLabel() { const b = $("mus"); b.textContent = MU.n < 0 ? "Music off" : "Music " + (MU.n + 1) + "/" + TRACKS.length; b.setAttribute("aria-label", MU.n < 0 ? "Music off, click for track 1" : "Track " + (MU.n + 1) + ", click for the next one"); }
+function musicLabel() { const b = $("mus"); b.textContent = TOUCH ? (MU.n < 0 ? "♪ off" : "♪ " + (MU.n + 1) + "/" + TRACKS.length) : MU.n < 0 ? "Music off" : "Music " + (MU.n + 1) + "/" + TRACKS.length; b.setAttribute("aria-label", MU.n < 0 ? "Music off, click for track 1" : "Track " + (MU.n + 1) + ", click for the next one"); }
 function musicPlay() {
   if (!MU.el) { MU.el = new Audio(); MU.el.addEventListener("ended", () => { if (MU.n >= 0) MU.gap = MUSIC_GAP; }); }
   MU.gap = 0; if (MU.n < 0) { MU.el.pause(); return; } MU.el.src = TRACKS[MU.n]; MU.el.volume = MU.vol = 0; const p = MU.el.play(); if (p) p.catch(() => { });

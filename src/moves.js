@@ -74,7 +74,7 @@ function lipContact(w) {
   const h = M4.pt(actor.bodyM, V.add(actor.pose.head, [0, .08, 0])), [th, yh] = at(h); if (th > .16 && th < a && h[1] > yh + .20 && h[1] < yh + .9) return "head"; // head in the water of the lip
   const b = actor.pos, tb = (b[2] - crestZ(w, b[0])) / T; if (a > .90 && tb > a * .90 && tb < a * 1.10 && b[1] < c.H * .3) return "board"; return ""; // where the lip comes down
 }
-function lipHit(kind) { const w = R.w, v = R.v; wipe(kind === "head" ? "Hit by the lip" : kind === "board" ? "The lip landed on you" : "Pushed back by the lip", kind === "head" ? "Stay lower: hold W to tuck" : kind === "board" ? "" : "Too late to get out here"); W.lip = w; W.v = [D.dir * v * .35, kind === "head" ? -2.4 : -1.2, D.c + 4.8]; W.brk = kind !== "head"; sfx.thud(); cam.shake = 1.8; G.slow = .35; }
+function lipHit(kind) { const w = R.w, v = R.v; wipe(kind === "head" ? "Hit by the lip" : kind === "board" ? "The lip landed on you" : "Pushed back by the lip", kind === "head" ? TOUCH ? "Stay lower: hold ▲ to tuck" : "Stay lower: hold W to tuck" : kind === "board" ? "" : "Too late to get out here"); W.lip = w; W.v = [D.dir * v * .35, kind === "head" ? -2.4 : -1.2, D.c + 4.8]; W.brk = kind !== "head"; sfx.thud(); cam.shake = 1.8; G.slow = .35; }
 
 /* ---------------- what happens to the board in heavy water ---------------- */
 const mkPart = lo => mkBoard({ art: 1, cut: lo ? -1 : 1 }); const boardTail = mkPart(true), boardNose = mkPart(false);

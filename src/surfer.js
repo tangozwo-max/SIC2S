@@ -62,6 +62,16 @@ function poseSit(t, face, lean, pitch, turn) {
     haL: V.lerp(V.lerp(restL, rail(1), lean), sd > 0 ? rail(1) : sweep(1), w), haR: V.lerp(V.lerp(restR, rail(-1), lean), sd < 0 ? rail(-1) : sweep(-1), w),
     ftL: at(.33 + r * Math.cos(a) * .7, -.66, .14 + r * Math.sin(a)), ftR: at(-.33 - r * Math.cos(a + 1.6) * .7, -.66, .14 + r * Math.sin(a + 1.6)), knL: loc(.7, .45, 1), knR: loc(-.7, .45, 1), elL: [1, -.1, -.5], elR: [-1, -.1, -.5], toL: loc(.2, -.6, .8), toR: loc(-.2, -.6, .8) };
 }
+/* From lying to sitting, u = 0..1: hands to the rails next to the ribs, arms push the chest up, legs swing out over both rails, hips settle on the middle of the board, hands let go. Backwards it is lying down again */
+const SIT_T = 1.6, SIT_K = (() => {
+  const k = (pel, che, head, ha, el, ft, kn, to, sp) => ({ pel, hipAx: [1, 0, 0], che, shAx: [1, 0, 0], sp, head, look: [0, .02, 1], haL: ha, haR: [-ha[0], ha[1], ha[2]], elL: el, elR: [-el[0], el[1], el[2]], ftL: ft, ftR: [-ft[0], ft[1], ft[2]], knL: kn, knR: [-kn[0], kn[1], kn[2]], toL: to, toR: [-to[0], to[1], to[2]] });
+  return [[.15, k([0, .178, -.21], [0, .36, .19], [0, .54, .33], [.245, .085, .15], [.6, .6, -.7], [.085, .082, -1.09], [0, -1, 0], [0, -.1, -1], [0, -.08, .02])],
+    [.38, k([0, .182, -.22], [0, .53, .10], [0, .725, .18], [.24, .085, .15], [.9, .1, -.7], [.11, .085, -1.08], [.25, -1, 0], [.05, -.1, -1], [0, -.05, .06])],
+    [.60, k([0, .27, -.26], [0, .635, .02], [0, .835, .09], [.21, .085, .15], [.9, 0, -.6], [.47, .04, -.80], [1, -.15, .4], [.3, -.2, -1], [0, .01, -.05])],
+    [.83, k([0, .185, -.29], [0, .64, -.21], [0, .84, -.15], [.17, .12, .03], [1, 0, -.5], [.44, -.36, -.28], [1, .4, .7], [.3, -.6, .3], [0, 0, -.04])]];
+})();
+function poseSitUp(pr, st, u) { if (u >= 1) return st; let a = pr, t0 = 0; for (const [t, k] of SIT_K) { if (u < t) return blendPose(a, k, ss(0, 1, (u - t0) / (t - t0))); a = k; t0 = t; } return blendPose(a, st, ss(0, 1, (u - t0) / (1 - t0))); }
+const sitF = u => ss(.30, .88, u), sitPitch = u => -.025 * ss(.12, .36, u) * ss(.62, .42, u) + .07 * ss(.55, .80, u) * ss(1, .84, u); // how far the weight has moved back; the nose first dips, then comes up
 /* frog leap from sitting to lying: hands on the deck, body shoots forward, legs whip out behind */
 const poseLeap = () => ({ pel: [0, .40, -.30], hipAx: [1, 0, 0], che: [0, .56, .15], shAx: [1, 0, 0], sp: [0, -.03, 0], head: [0, .73, .32], look: [0, 0, 1], haL: [.24, .08, .30], haR: [-.24, .08, .30], ftL: [.26, .06, -1.02], ftR: [-.26, .06, -1.02], knL: [.5, -1, .3], knR: [-.5, -1, .3], elL: [1, .1, -.5], elR: [-1, .1, -.5], toL: [.1, -.1, -1], toR: [-.1, -.1, -1] });
 /* Back foot on the tail pad, square across the board, front foot in the middle.
