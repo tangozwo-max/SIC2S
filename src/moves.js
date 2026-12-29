@@ -32,12 +32,12 @@ function cardTimer(dt) { if (G.mode === "heat" && G.clock <= 0 && !G.auto && !ca
 let K = null, B = null;
 function kick(title) {
   if (R.prone) { finishProne(title); return; } if (G.auto) { finish(title, true); return; } const w = R.w, c = section(w, R.x), s = Math.sin(R.th), hop = ss(.55, 1, c.st) * clamp(R.v * Math.max(s, 0) / 8, 0, 1), vx = D.dir * R.v * Math.cos(R.th) * .62, vz = Math.min(-1.6, D.c * .55 - R.v * Math.max(s, .15) * .8); w.ridden = true; closeRide(title, true); sfx.splash(.4);
-  const lose = !XP() && c.st > .93 && R.v * s > 7 && (c.p < 6 || R.dang); if (lose) sfx.splash(.5);
+  const lose = !FREE() && c.st > .93 && R.v * s > 7 && (c.p < 6 || R.dang); if (lose) sfx.splash(.5);
   K = { lose, t: 0, tl: -1, p: actor.pos.slice(), v: [vx, lose ? 4.6 + 1.5 * hop : 1.2 + 3.2 * hop, vz], F: actor.Z.slice(), N: actor.Y.slice(), cr: R.crouch, hop }; R = null; trail = []; G.state = "KICK"; if (hop > .35) for (let i = 0; i < 30; i++) emit(i % 3 ? 1 : 0, V.add(K.p, [rnd(-.6, .6), 0, rnd(-.4, .4)]), [rnd(-1.5, 1.5) + vx * .3, rnd(1, 4), rnd(-2, 1)], i % 3 ? rnd(.015, .04) : rnd(.15, .35), .8, .8, .5, i % 3 ? 9.8 : 5);
 }
-/* expert: straight down and out in front of the wave onto the flat water. She glides on until the speed is gone and lies down. The wave is still behind her */
+/* advanced and expert: straight down and out in front of the wave onto the flat water. She glides on until the speed is gone and lies down. The wave is still behind her */
 function driveOut() {
-  const w = R.w, vx = D.dir * R.v * Math.cos(R.th) * .85, vz = D.c * .85 + R.v * Math.max(0, -Math.sin(R.th)) * .45; closeRide("", true); w.ridden = false; w.on = Math.max(w.on, .8);
+  const w = R.w, vx = D.dir * R.v * Math.cos(R.th) * .85, vz = D.c * .85 + R.v * Math.max(0, -Math.sin(R.th)) * .45; closeRide("Rode out in front", true); w.ridden = false; w.on = Math.max(w.on, .8);
   K = { lose: false, t: 0, tl: 0, vy: 0, p: actor.pos.slice(), v: [vx, 0, vz], F: actor.Z.slice(), N: actor.Y.slice(), cr: R.crouch, hop: 0 }; R = null; trail = []; G.state = "KICK";
 }
 function updateKick(dt) {
@@ -94,8 +94,8 @@ function lipContact(w) {
 function lipHit(kind) { const w = R.w, v = R.v; wipe(kind === "head" ? "Hit by the lip" : kind === "board" ? "The lip landed on you" : "Pushed back by the lip", kind === "head" ? TOUCH ? "Stay lower: hold ▲ to tuck" : "Stay lower: hold W to tuck" : kind === "board" ? "" : "Too late to get out here"); W.lip = w; W.v = [D.dir * v * .35, kind === "head" ? -2.4 : -1.2, D.c + 4.8]; W.brk = kind !== "head"; sfx.thud(); cam.shake = 1.8; G.slow = .35; }
 
 /* ---------------- what happens to the board in heavy water ---------------- */
-const mkPart = lo => mkBoard({ art: 1, cut: lo ? -1 : 1 }); const boardTail = mkPart(true), boardNose = mkPart(false);
-function newBoard() { P.fateT = 0; P.brk = P.loose = P.noB = P.noLeash = 0; P.nose = null; }
+const mkPart = lo => BT[lo ? "mT" : "mN"] || (BT[lo ? "mT" : "mN"] = mkBoard(Object.assign({}, BT, { cut: lo ? -1 : 1 })));
+function newBoard() { pickBoard(!G.real ? "easy" : G.xp ? "expert" : "real"); P.fateT = 0; P.brk = P.loose = P.noB = P.noLeash = 0; P.nose = null; }
 /* k = how directly the wave hit it */
 function boardFate(w, k) {
   if (!G.real || P.brk || P.loose || !w || G.t < (P.fateT || 0)) return ""; P.fateT = G.t + 12; // one hard hit counts once
@@ -109,7 +109,29 @@ function driftBoards(dt) {
     for (const w of waves) { const c = section(w, o[x]), s = o[z] - crestZ(w, o[x]); if (c.b > .4 && c.H > .3 && s > -1.5 && s < boreH(c.H, c.p) * 1.2 + 2) v = Math.max(v, D.c * lerp(.93, .995, ss(.3, 1.1, boreH(c.H, c.p)))); else if (c.b < .4 && c.H > .6 && c.st > .4 && s > 0 && s < faceW(c) * .8) v = Math.max(v, D.c * lerp(.55, .93, ss(.4, .95, c.st))); } o[z] = Math.min(o[z] + v * dt, 3.5); return v; };
   if (P.nose) { const v = push(P.nose, "x", "z"); P.nose.a += v * dt * .5; } if (P.loose) { const v = push(P, "bx", "bz"); P.ba += v * dt * .4; }
 }
-function drawBoardBits() { if (!P.nose || G.title) return; const o = P.nose, g = landH(o.x, o.z), y = Math.max(seaY(o.x, o.z), g + .02), n = g > -.05 ? [0, 1, 0] : seaN(o.x, o.z), F = [Math.sin(o.a), 0, -Math.cos(o.a)]; drawObj(boardNose, boardNose.n, bodyFrame([o.x, y - .02, o.z], V.norm(V.sub(F, V.mul(n, V.dot(F, n)))), n), 0, 1); }
+function drawBoardBits() { if (!P.nose || G.title) return; const o = P.nose, g = landH(o.x, o.z), y = Math.max(seaY(o.x, o.z), g + .02), n = g > -.05 ? [0, 1, 0] : seaN(o.x, o.z), F = [Math.sin(o.a), 0, -Math.cos(o.a)]; drawObj(mkPart(false), mkPart(false).n, bodyFrame([o.x, y - .02, o.z], V.norm(V.sub(F, V.mul(n, V.dot(F, n)))), n), 0, 1); }
+
+/* ---------------- turtle roll ----------------
+   The funboard is too big to push under. Just before the wave: grip the rails, roll over to the left with the board, hang below it until the wave has passed, then roll on and up again.
+   Costs a little ground, much less than doing nothing. r = 0 on top .. 1 hanging underneath, up = seconds since the way up began */
+function turtleRoll() {
+  if (P.tr || P.sit > .6 || P.stam < .02) { if (P.sit > .6) P.sit = 0; if (P.tr || P.stam < .02) return; } if (depthAt(P.x, P.z) < 1.1) { UI.say("Too shallow to roll", "Hold on and let the foam push you", "bad"); return; }
+  P.tr = { t: 0, r: 0, a: 0, up: -1, k: 0, sd: 1 }; P.sit = P.lean = 0; P.leap = -1; P.idle = 0; spend(.015); sfx.splash(.3);
+}
+function updateTurtle(dt) {
+  const T = P.tr; if (!T) return; T.t += dt; T.k = Math.max(0, T.k - dt * .9); const f = P.foam, near = f && f.d > -3 && f.T < 1.5 && f.T > -.6 || P.thr && P.thr.T < 1.2 || foamPull(P.x, P.z, 1) > D.c * .24 * DF().drag;
+  if (T.up < 0) { T.a = Math.PI * ss(0, .60, T.t); T.r = ss(.10, .55, T.t); if (T.t > 1.15 && !inp.act && (!near || T.t > 3.6) || P.stam <= 0 && T.t > .8) { T.up = 0; sfx.splash(.3); } } else { T.up += dt; T.a = Math.PI * (1 + ss(0, .85, T.up)); T.r = 1 - ss(.35, .75, T.up); if (T.up > .60 && !T.br) { T.br = 1; sfx.surface(); P.brT = .5; } if (T.up > .95) { P.tr = null; P.v = Math.max(P.v, .8); P.grace = Math.max(P.grace, .2); return; } }
+  if (T.r > .6) breath(BREATH.calm, dt); if (Math.random() < dt * (12 + 50 * (T.r > .1 && T.r < .9 ? 1 : 0))) emit(1, [P.x + rnd(-.5, .5), seaY(P.x, P.z) + .04, P.z + rnd(-1, 1)], [rnd(-1, 1), rnd(.6, 1.8), rnd(-1, 1)], rnd(.012, .035), .5, .85); if (cam.under && T.r > .5) foamCloud(dt * (8 + 60 * T.k), .5);
+}
+/* the foam goes over the bottom of the board. true = it was too much, the board is torn away */
+function turtleHit(w, fh, kick, impact) {
+  const T = P.tr; T.k = 1; cam.shake = .35 + .35 * kick; sfx.rumble(); spend(.012 * fh); if (Math.random() < ss(1.0, 1.9, kick) * (impact ? 1 : .8)) { washed("Torn out of your hands", "Too big for a turtle roll", w, .8, { lost: true, deep: false, k: .5 }); return true; }
+  P.drag = (.7 + 1.9 * kick) * Math.max(.6, DF().drag); UI.say("Turtle roll", "Under the wave, board in your hands", "good"); return false;
+}
+function turtlePose() {
+  const T = P.tr, s = Math.sin(P.psi), c = Math.cos(P.psi), y = seaY(P.x, P.z), pt = -.07 * T.r + .10 * T.k * Math.sin(T.t * 11), F = [s * Math.cos(pt), Math.sin(pt), -c * Math.cos(pt)], N0 = V.norm([-s * Math.sin(pt), Math.cos(pt), c * Math.sin(pt)]), wob = T.r * (.05 * Math.sin(T.t * 2.1) + .16 * T.k * Math.sin(T.t * 13)), side = Math.sin(T.a);
+  setBoard([P.x, y + lerp(-TRIM, .015, T.r) - .10 * side * side, P.z], F, rotAx(N0, F, T.a + wob)); actor.pose = blendPose(poseProne(0, P.ph), poseTurtle(T.t, T.k), ss(.02, .9, T.r)); actor.shA = 0; actor.shade = 1;
+}
 
 /* ---------------- chicken dive ----------------
    push the board away, roll off, two strokes down. Deeper is safer, the board takes the hit */

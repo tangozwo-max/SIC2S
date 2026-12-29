@@ -4,16 +4,16 @@
 const BOARD_L = 1.86;
 /* colours: deck, stripe, thin stripe, rails, bottom */
 const mkBoard = (B) => {
-  const v = [], BL = B.len || BOARD_L, HW = B.w || .248, lg = !!B.len, N = 56, U = [-1, -.93, -.78, -.55, -.28, -.05, .05, .28, .55, .78, .93, 1], rings = [];
+  const v = [], BL = B.len || BOARD_L, HW = B.w || .248, lg = !!B.len && !B.art, sh = B.sh || {}, oz = B.oz || 0, N = 56, U = [-1, -.93, -.78, -.55, -.28, -.05, .05, .28, .55, .78, .93, 1], rings = [];
   for (let i = 0; i <= N; i++) {
-    const t = -1 + 2 * i / N, z = t * BL / 2, w = t > 0 ? HW * Math.pow(Math.max(0, 1 - Math.pow(t, lg ? 3 : 2.05)), lg ? .5 : .72) : HW * (.27 + .73 * Math.pow(Math.max(0, 1 - Math.pow(-t, 2.0)), .66));
-    const rock = (lg ? .095 : .125) * Math.pow(Math.max(t, 0), 2.5) + .045 * Math.pow(Math.max(-t, 0), 2.2), th = (B.th || .062) * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(t), 3)), .6) + .010, r = [];
+    const t = -1 + 2 * i / N, z = t * BL / 2, w = t > 0 ? HW * Math.pow(Math.max(0, 1 - Math.pow(t, sh.n1 || (lg ? 3 : 2.05))), sh.n2 || (lg ? .5 : .72)) : HW * ((sh.t || .27) + (1 - (sh.t || .27)) * Math.pow(Math.max(0, 1 - Math.pow(-t, 2.0)), .66));
+    const rock = (sh.r1 || (lg ? .095 : .125)) * Math.pow(Math.max(t, 0), 2.5) + (sh.r2 || .045) * Math.pow(Math.max(-t, 0), 2.2), th = (B.th || .062) * Math.pow(Math.max(0, 1 - Math.pow(Math.abs(t), 3)), .6) + .010, r = [];
     for (const u of U) r.push([w * u, rock + th * (1 - .55 * u * u * u * u), z, u, 1]);
     for (let k = U.length - 2; k > 0; k--) r.push([w * U[k] * .96, rock + .004 * Math.abs(U[k]), z, U[k], 0]);
     rings.push(r);
   }
   const K = rings[0].length, col = (p) => {
-    const [x, , z, u, top] = p; if (B.art) return [top ? 1 : 0, u * .5 + .5, 0, 2]; /* gloss 2 = painted in the shader, see boardArt */ if (!top) return B.bot;
+    const [x, , z, u, top] = p; if (B.art) return [top ? 1 : 0, u * .5 + .5, z * BOARD_L / BL, 1 + B.art]; /* gloss 2, 3, 4 = painted in the shader, see boardArt */ if (!top) return B.bot;
     if (!lg && z < -.40 && z > -.80 && Math.abs(u) < .86) return Math.abs(((z * 26) % 1 + 1) % 1 - .5) < .12 ? [.20, .22, .25, .1] : [.13, .14, .17, .1];
     if (lg ? z > .62 && z < .80 || z < -.86 && z > -.92 : z > .34 && z < .47) return B.s1; if (lg ? z > .83 && z < .88 : z > .49 && z < .54) return B.s2;
     if (Math.abs(u) < .06 && !B.foam) return [.62, .50, .36, .9]; if (Math.abs(u) > .92) return B.rail; return B.deck;
@@ -22,15 +22,31 @@ const mkBoard = (B) => {
   const nr = rings.map(r => r.map(() => [0, 0, 0]));
   const tri = (a, b, c) => { const n = P(rings[a[0]][a[1]], rings[b[0]][b[1]], rings[c[0]][c[1]]); if (!isFinite(n[0])) return; for (const q of [a, b, c]) nr[q[0]][q[1]] = V.add(nr[q[0]][q[1]], n); };
   const each = f => { for (let i = 0; i < N; i++) for (let k = 0; k < K; k++) { const l = (k + 1) % K; f([i, k], [i + 1, k], [i + 1, l]); f([i, k], [i + 1, l], [i, l]); } };
-  /* cut: -1 keeps the tail half, 1 the nose half */ each(tri); each((a, b, c) => { if (B.cut) { const zm = rings[Math.min(a[0], b[0], c[0])][0][2] + .035 * Math.sin(a[1] * 2.7); if ((zm - .02) * B.cut < 0) return; } const i = Math.min(a[0], b[0], c[0]), k = a[1], l = (k + 1) % K, r = rings[i], q = rings[i + 1]; const cc = B.art ? null : col([0, 0, (r[k][2] + q[k][2]) / 2, (r[k][3] + r[l][3]) / 2, r[k][4] && r[l][4]]); for (const q of [a, b, c]) { const p = rings[q[0]][q[1]], n = V.norm(nr[q[0]][q[1]]); v.push(p[0], p[1], p[2], n[0], n[1], n[2], ...(cc || col([p[0], 0, p[2], p[3], p[4]]))); } });
-  if (!(B.cut > 0)) for (const [x, z, h, tilt] of lg ? [[0, -BL / 2 + .30, .22, 0]] : [[-.15, -.62, .115, -.25], [.15, -.62, .115, .25], [0, -.76, .12, 0]]) {
-    const y0 = .045 * Math.pow(-z / .93, 2.2) + .01, S = 6, pts = []; for (let i = 0; i <= S; i++) { const t = i / S; pts.push([[x + tilt * h * t * .4, y0 - h * t, z + .06 - .13 * t * t], [x + tilt * h * t * .4, y0 - h * t, z - .055 - .10 * t + .03 * t * t]]); }
-    for (let i = 0; i < S; i++) for (const p of [pts[i][0], pts[i][1], pts[i + 1][1], pts[i][0], pts[i + 1][1], pts[i + 1][0]]) v.push(...p, 1, 0, 0, .12, .16, .20, .8);
+  /* cut: -1 keeps the tail half, 1 the nose half */ each(tri); each((a, b, c) => { if (B.cut) { const zm = rings[Math.min(a[0], b[0], c[0])][0][2] + .035 * Math.sin(a[1] * 2.7); if ((zm - .02) * B.cut < 0) return; } const i = Math.min(a[0], b[0], c[0]), k = a[1], l = (k + 1) % K, r = rings[i], q = rings[i + 1]; const cc = B.art ? null : col([0, 0, (r[k][2] + q[k][2]) / 2, (r[k][3] + r[l][3]) / 2, r[k][4] && r[l][4]]); for (const q of [a, b, c]) { const p = rings[q[0]][q[1]], n = V.norm(nr[q[0]][q[1]]); v.push(p[0], p[1], p[2] + oz, n[0], n[1], n[2], ...(cc || col([p[0], 0, p[2], p[3], p[4]]))); } });
+  if (!(B.cut > 0)) for (const [x, z, h, tilt] of lg ? [[0, -BL / 2 + .30, .22, 0]] : [[-.15, .31 - BL / 2, .115, -.25], [.15, .31 - BL / 2, .115, .25], [0, .17 - BL / 2, sh.fin || .12, 0]]) {
+    const y0 = (sh.r2 || .045) * Math.pow(-z / (BL / 2), 2.2) + .01, S = 6, pts = []; for (let i = 0; i <= S; i++) { const t = i / S; pts.push([[x + tilt * h * t * .4, y0 - h * t, z + .06 - .13 * t * t], [x + tilt * h * t * .4, y0 - h * t, z - .055 - .10 * t + .03 * t * t]]); }
+    for (let i = 0; i < S; i++) for (const p of [pts[i][0], pts[i][1], pts[i + 1][1], pts[i][0], pts[i + 1][1], pts[i + 1][0]]) v.push(p[0], p[1], p[2] + oz, 1, 0, 0, .12, .16, .20, .8);
   }
-  if (B.cut) { const r = rings[Math.round(N * .515)], m = [0, r[0][1] + .03, r[0][2]]; for (let k = 0; k < K; k++) for (const p of [m, r[k], r[(k + 1) % K]]) v.push(p[0], p[1], p[2], 0, 0, B.cut > 0 ? -1 : 1, .95, .88, .66, .1); }
+  if (B.cut) { const r = rings[Math.round(N * .515)], m = [0, r[0][1] + .03, r[0][2]]; for (let k = 0; k < K; k++) for (const p of [m, r[k], r[(k + 1) % K]]) v.push(p[0], p[1], p[2] + oz, 0, 0, B.cut > 0 ? -1 : 1, .95, .88, .66, .1); }
   const o = makeVAO(new Float32Array(v), [3, 3, 4]); o.n = v.length / 10; return o;
 };
-const board = mkBoard({ art: 1 });
+/* Your three boards, one for each mode. Dimensions in metres, w = half the width, oz = how far the board sits forward under the body, sh = outline (n1 n2 nose, t tail) and rocker (r1 nose, r2 tail).
+   turn = how fast it comes round, resp = how quickly it answers, snap 0 = only carves, drag = speed lost in a turn, trim = speed down the line, pad = paddling, duck = how well it goes under, load = seconds until the dive is loaded */
+const MYBOARDS = {
+  easy: { name: "7'6 funboard", len: 2.29, w: .272, th: .068, oz: .07, art: 2, sh: { n1: 2.5, n2: .55, t: .33, r1: .085, r2: .030, fin: .19 }, turn: .48, resp: .45, snap: 0, drag: .22, trim: 1.05, pad: 1, duck: 0, load: 1 },
+  real: { name: "6'4 hybrid", len: 1.93, w: .257, th: .064, oz: .02, art: 1, sh: { n1: 2.15, n2: .66, t: .30, r1: .115, r2: .042 }, turn: 1, resp: 1, snap: 1, drag: .30, trim: 1, pad: 1, duck: 1, load: 1.05 },
+  expert: { name: "5'7 shortboard", len: 1.70, w: .234, th: .055, oz: 0, art: 3, sh: { n1: 1.75, n2: .86, t: .24, r1: .180, r2: .075 }, turn: 1.65, resp: 1.8, snap: 1.22, drag: .17, trim: 1, pad: .94, duck: 1.15, load: .78 },
+};
+for (const k in MYBOARDS) { const b = MYBOARDS[k]; b.tail = b.oz - b.len / 2; b.mesh = mkBoard(b); }
+let BT = MYBOARDS.real, board = BT.mesh; const pickBoard = k => { BT = MYBOARDS[k]; board = BT.mesh; };
+/* the whole surfer moved along the board (steps back over the fins to turn a long board, forward again to trim) */
+const shiftPose = (p, dz) => { const q = Object.assign({}, p); for (const k of ["pel", "che", "head", "haL", "haR", "ftL", "ftR"]) q[k] = [p[k][0], p[k][1], p[k][2] + dz]; return q; };
+/* Turtle roll, hanging under the board: hands on the rails next to the chest, arms nearly straight so that there is room between body and board, one foot pushes against the tail and keeps it steady */
+function poseTurtle(t, k) {
+  const a = .05 * Math.sin(t * 2.3) + .05 * k * Math.sin(t * 9), kick = Math.max(0, Math.sin(t * 3.4)), w = BT.w - .01, tz = Math.max(BT.tail + .10, -1.06);
+  return Object.assign(poseProne(0, 0), { pel: [.03 * Math.sin(t * 1.7), .50 + a, -.26], hipAx: [1, .08 * Math.sin(t * 3.4), 0], che: [0, .56 + a * .5, .20], sp: [0, .03, 0], head: [0, .60, .42], look: [0, -.35, 1], haL: [w, .06, .24], haR: [-w, .06, .24], elL: [1, .4, -.3], elR: [-1, .4, -.3],
+    ftL: [.10, .52 + a - .06 * kick, -1.06], ftR: [-.05, .12 + .16 * kick, tz], knL: [.3, .9, .2], knR: [-.3, 1, .1], toL: [0, .1, -1], toR: [0, -.5, -.8] });
+}
 
 // ================= poses =================
 const HIP = .095, SHO = .185, THIGH = .44, SHIN = .45, UARM = .30, FARM = .29;

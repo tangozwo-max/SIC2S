@@ -133,12 +133,13 @@ void main(){vec4 w=uM*vec4(aP,1.);vW=w.xyz;vN=mat3(uM)*aN;vC=aC;vL=aP;gl_Positio
 
 /* paint of your board: cream deck, retro bands sweeping into a deep green nose, dark pin line, sun, tail pad. p = board space, u = -1..1 across */
 float ed(float e,float x){float w=fwidth(x)+.0008;return smoothstep(e-w,e+w,x);}
-vec3 boardArt(vec3 p,float u,float top){const vec3 cream=vec3(.965,.925,.82),green=vec3(.05,.27,.27),must=vec3(.93,.66,.20),coral=vec3(.86,.33,.20),wine=vec3(.42,.11,.16);
+vec3 boardArt(vec3 p,float u,float top,float kind){vec3 cream=vec3(.965,.925,.82),green=vec3(.05,.27,.27),must=vec3(.93,.66,.20),coral=vec3(.86,.33,.20),wine=vec3(.42,.11,.16);
+ if(kind>3.5){cream=vec3(.97,.97,.95);green=vec3(.07,.08,.10);must=vec3(.97,.97,.95);coral=vec3(.95,.38,.10);wine=vec3(.07,.08,.10);}else if(kind>2.5){cream=vec3(.60,.85,.84);green=vec3(.96,.93,.84);must=vec3(.96,.80,.45);coral=vec3(.93,.52,.40);wine=vec3(.96,.93,.84);} /* 4 expert: white, black and orange. 3 beginner: turquoise and cream */
  float s=p.z+1.15*p.x+3.6*p.x*p.x;vec3 c;if(top<.5){c=mix(vec3(.93,.89,.79),must,ed(.50,s));return mix(c,green,ed(.60,s));}
  c=mix(cream,vec3(.60,.46,.30),(1.-ed(.004,abs(p.x)))*(1.-ed(.25,s)));c=mix(c,wine,ed(.26,s));c=mix(c,coral,ed(.35,s));c=mix(c,must,ed(.44,s));c=mix(c,cream,ed(.53,s));c=mix(c,green,ed(.60,s));
  float d=length(p.xz+vec2(.09,.13));c=mix(c,coral,1.-ed(.050,d));c=mix(c,must,ed(.062,d)*(1.-ed(.074,d)));c=mix(c,vec3(.06,.22,.23),ed(.945,abs(u)));
- float pad=ed(-.80,p.z)*(1.-ed(-.42,p.z))*(1.-ed(.84,abs(u)));float g=max(1.-ed(.10,abs(fract(p.z*20.)-.5)),1.-ed(.05,abs(abs(u)-.30)));return mix(c,mix(vec3(.12,.13,.15),vec3(.20,.21,.24),g),pad);}
-void main(){vec3 n=normalize(vN),V=normalize(uCam-vW);if(uTer<.5&&dot(n,V)<0.)n=-n;vec3 cl=vC.rgb;float gloss=vC.a;if(gloss>1.5){cl=boardArt(vL,vC.g*2.-1.,vC.r);gloss=vL.z>-.80&&vL.z<-.42&&vC.r>.5?.15:1.;}vec3 alb=cl*cl;
+ float pad=ed(-.80,p.z)*(1.-ed(-.42,p.z))*(1.-ed(.84,abs(u)))*step(kind,3.4)+(kind>3.5?ed(-.86,p.z)*(1.-ed(-.50,p.z))*(1.-ed(.84,abs(u))):0.);if(kind>2.5&&kind<3.5)pad=0.;float g=max(1.-ed(.10,abs(fract(p.z*20.)-.5)),1.-ed(.05,abs(abs(u)-.30)));return mix(c,mix(vec3(.12,.13,.15),vec3(.20,.21,.24),g),pad);}
+void main(){vec3 n=normalize(vN),V=normalize(uCam-vW);if(uTer<.5&&dot(n,V)<0.)n=-n;vec3 cl=vC.rgb;float gloss=vC.a;if(gloss>1.5){cl=boardArt(vec3(vL.xy,vC.b),vC.g*2.-1.,vC.r,gloss);gloss=vC.b>-.80&&vC.b<-.42&&vC.r>.5&&abs(gloss-3.)>.4?.15:1.;}vec3 alb=cl*cl;
  if(uTer>.5){if(uUnder<.5&&vW.y<-1.3)discard;float k=texture(uA,vW.xz*.035).b,f=texture(uA,vW.xz*.21).a;float sl=1.-n.y;
   vec3 sand=mix(vec3(.60,.47,.31),vec3(.74,.61,.42),k)*(.88+.24*f),grass=mix(vec3(.030,.065,.018),vec3(.085,.13,.036),k)*(.7+.6*f),rock=mix(vec3(.075,.060,.050),vec3(.20,.155,.12),f);
   alb=mix(sand,grass,smoothstep(3.6,5.4,vW.y+k*2.-1.));alb=mix(alb,rock,smoothstep(.30,.48,sl)*smoothstep(1.,5.,vW.y));
