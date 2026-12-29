@@ -9,7 +9,7 @@ function updateSection(w, dt) {
 }
 const TOLD = (() => { try { return JSON.parse(localStorage.getItem("surfgame.told")) || {}; } catch (e) { return {}; } })(), told = k => { TOLD[k] = 1; try { localStorage.setItem("surfgame.told", JSON.stringify(TOLD)); } catch (e) { } };
 function planSection(dt) {
-  const w = R.w; R.nx = R.nx === undefined ? (G.real ? rnd(4, 10) : rnd(9, 18)) : R.nx; if (R.t < 3 || G.auto) return; const sec = SPOTS[D.si].sec, room = sec && D.dir * R.x < D.end - 62;
+  const w = R.w; R.nx = R.nx === undefined ? (G.real ? rnd(4, 10) : rnd(9, 18)) / Math.sqrt(Math.max(.2, SPOTS[D.si].sec)) : R.nx; if (R.t < 3 || G.auto) return; const sec = SPOTS[D.si].sec, room = sec && D.dir * R.x < D.end - 62;
   if (!w.sc && R.t > R.nx && R.p > 1.5 && R.p < 18 && room) { const big = !w.scd && R.t > 7 && Math.random() < (G.real ? .28 : .10) * sec; if (big) w.scd = 1; w.sc = big ? { x: R.x + D.dir * (rnd(30, 35) + D.H * 1.6), hw: rnd(8, 12), t: 0, fade: 1 } : { x: R.x + D.dir * (R.v * 2.9 + rnd(2, 6)), hw: rnd(2.8, 4.6), t: 0, fade: 1, small: 1 }; R.nx = R.t + (G.real ? rnd(6, 13) : rnd(12, 22)) / Math.sqrt(sec); }
   const s = w.sc, gap = s ? D.dir * (s.x - R.x) - s.hw : 99; R.dang = !!s && !s.small && s.t > .35 && s.t < 4.7 && gap < 27 && gap > -2 * s.hw; const k = s && s.small ? "small" : "big";
   if (s && s.t > .8 && gap < 27 && gap > 0 && !TOLD[k] && !R.tell) { R.tell = k; UI.say(s.small ? "A section closes" : "Closing out ahead", s.small ? "Go round it low, or over it with a floater" : "", "bad"); } if (R.tell && !s) { told(R.tell); R.tell = null; } // only explained the first time, after that you have to read the wave

@@ -11,19 +11,20 @@ const STYLES = [
   { c: .86, base: .42, amp: .14, f: 1.5, k: 3, arms: 0, o: { eF: -.55, eB: -.35, aB: -.9, wide: 1.12 } }, // very low, back arm behind
   { c: .30, base: .48, amp: .26, f: 1.7, k: 3.2, arms: .6, o: { eF: -.50, eB: -.62, aB: -.6, rF: .54, rB: .53 } }, // tall, arms wide
   { long: 1, five: 1, c: .15, base: .56, amp: .03, f: .6, k: 2, arms: .1, o: { eF: -.9, eB: -1.0 } }];
-let crowd = []; const crowdN = () => G.real ? G.cnR : G.cnE; /* n.ag = temper, 0 polite ... 1 never gives way */
+let crowd = []; const BEG = { ft: 3, per: 12, wind: 0, n: 4 }, crowdN = () => G.real ? G.cnR : BEG.n; /* beginners: always the same friendly sea, only four other beginners and the coach */ /* n.ag = temper, 0 polite ... 1 never gives way */
 const crowdSpot = i => i < PACK ? { x: peakX() + D.dir * (PACK_X[i % 11] + rnd(-.3, .3)), z: LINEUP_Z - (i === 0 || i === 2 ? rnd(7, 7.6) : i === 4 || i === 5 ? rnd(10.5, 11) : i < 6 ? rnd(4, 14) : rnd(12, 21)) } : i < PACK + LANES ? { x: peakX() + D.dir * (26 + (i - PACK) * Math.min(108, D.end - D.dir * peakX() - 44) / Math.max(LANES, 4) + rnd(-6, 6)), z: LINEUP_Z - rnd(4, 12) } : { x: peakX() + D.dir * Math.min(162, D.end - peakX() * D.dir - 12) + D.dir * (i - PACK - LANES) * 2.5, z: LINEUP_Z - rnd(4, 12) };
 const allCrowd = () => { SPOTS[D.si].crowd = crowd; return SPOTS.flatMap(s => s.crowd); };
 /* most of them surf where you are, the others are spread over the bay (nobody at the closeouts) */
 function seedCrowd() {
   allCrowd().forEach(n => { gl.deleteBuffer(n.vao.buf); gl.deleteVertexArray(n.vao.vao); }); endTalks(); talkT = 14; SCENE = CRASH = null; crowd = []; for (const s of SPOTS) { s.crowd = []; s.PACK = s.LANES = 0; } if (G.title && !G.menu) return;
+  if (!G.real) { seedSpot(BEG.n, true); return; }
   const all = crowdN(), me = D.si, L = SPOTS.filter(s => s.i !== me && s.v < 2).sort((a, b) => Math.abs(a.x - SPOTS[me].x) - Math.abs(b.x - SPOTS[me].x)), here = all < 5 ? all : Math.round(all * .62), n = L.map(() => 0); for (let k = 0; k < all - here; k++) n[k % L.length]++;
   seedSpot(here, true); L.forEach((s, k) => { if (n[k]) inSpot(s.i, 0, () => seedSpot(n[k], false)); });
 }
 function seedSpot(all, home) {
-  const S = SPOTS[D.si], d0 = D.dir, stu = home ? studentN(all) : 0, N = all - stu; crowd = []; PACK = Math.ceil(N * (home ? .43 : .6)); LANES = Math.min(N - PACK, Math.round(N * .43));
+  const S = SPOTS[D.si], d0 = D.dir, stu = !G.real ? all : home ? studentN(all) : 0, N = all - stu; crowd = []; PACK = Math.ceil(N * (home ? .43 : .6)); LANES = Math.min(N - PACK, Math.round(N * .43));
   for (let i = 0; i < N; i++) { setDir(S.dirs[i % S.dirs.length]); const s = crowdSpot(i), out = i === 1 && N > 5 || i >= PACK && i < PACK + LANES; crowd.push({ i, dir: D.dir, look: [1, 5, 2, 6, 3, 4][i % 6], sty: STYLES[i % 6], ag: Math.random(), brd: STYLES[i % 6].long ? LONGS[(i / 6 | 0) + (i % 6 === 5 ? 1 : 0) & 1] : BOARDS[i % 3], home: s, x: s.x, z: i === 1 && out ? -120 : out ? -30 - 22 * ((i * 5) % 6) - rnd(0, 15) : s.z, st: out ? "OUT" : "SIT", psi: 0, v: 0, ph: rnd(6), sit: out ? 0 : 1, t: rnd(4), sp: rnd(1.9, 2.5), dv: -1, ld: -1, hs: -1, under: 0, fr: i, vao: Object.assign(makeVAO(new Float32Array(15000 * 10), [3, 3, 4], gl.DYNAMIC_DRAW), { n: 0 }) }); }
-  stuPair = Math.random() < .6; setDir(d0); if (stu > 1 && Math.random() < .6) { crowd.push(makeCoach()); stuPair = true; } for (let k = 0; k < stu; k++) crowd.push(makeStudent(k)); /* see student.js */
+  stuPair = Math.random() < .6; setDir(d0); if (!G.real || stu > 1 && Math.random() < .6) { crowd.push(makeCoach()); stuPair = true; } for (let k = 0; k < stu; k++) crowd.push(makeStudent(k)); /* see student.js */
 }
 /* call out, with a speech bubble over his head. Returns how long it takes */
 const isMan = n => !LOOKS_S[n.look].fem, tongue = n => ["en", "es", "de"][((n.i / 6 | 0) * 4 + [0, 0, 1, 0, 2, 3][n.i % 6]) % 3], next = (n, L, k) => { const i = n[k] = ((n[k] === undefined ? Math.floor(n.ag * L.length) - 1 : n[k]) + 1) % L.length; return L[i]; };
