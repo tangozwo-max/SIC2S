@@ -9,7 +9,7 @@ let look = LOOKS.morning;
 const hash2 = (a, b) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
 const vnoise = (x, y) => { const i = Math.floor(x), j = Math.floor(y), u = x - i, v = y - j, a = u * u * (3 - 2 * u), b = v * v * (3 - 2 * v); return lerp(lerp(hash2(i, j), hash2(i + 1, j), a), lerp(hash2(i, j + 1), hash2(i + 1, j + 1), a), b); };
 const fbm2 = (x, y) => .5 * vnoise(x, y) + .27 * vnoise(x * 2.1 + 5, y * 2.1) + .15 * vnoise(x * 4.3, y * 4.3 + 9) + .08 * vnoise(x * 9, y * 9);
-const ROCKS = Array.from({ length: 46 }, (_, i) => { const x = -592 + 158 * hash2(i, 21); return [x, -56 - 16 * ss(-450, -560, x) - 50 * hash2(i, 22) * hash2(i, 25), 3.2 + 3.6 * hash2(i, 23), .35 + 1.5 * hash2(i, 24)]; });
+const ROCKS = Array.from({ length: 92 }, (_, i) => { const x = -592 + 158 * hash2(i, 21); return [x, -56 - 16 * ss(-450, -560, x) - 50 * hash2(i, 22) * hash2(i, 25), 3.2 + 3.6 * hash2(i, 23), .35 + 1.5 * hash2(i, 24)]; });
 /* how deep you are in the rocks: metres of water over the bottom there, 99 = nowhere near */
 const rockDepth = (x, z) => x > 850 ? -Math.max(sharpTop(x, z), pathTop(x, z)) : x < -340 && z < -24 && z > -300 ? Math.min(x < -425 && z > -190 ? -landH(x, z) : 99, -bouldTop(x, z)) : 99;
 /* boulders at Rocks, [x, z, radius, height of the top above the calm sea]: a few in the line-up, some just under the surface where the wave runs, many on the way out from the beach */
@@ -17,6 +17,7 @@ const BOULD = (() => {
   const o = [[-586, -214, 3.4, .9], [-592, -246, 3.0, .5], [-571, -262, 2.6, -.25], [-528, -258, 2.8, .35], [-541, -207, 2.4, -.30], [-512, -246, 2.2, -.45]], line = x => -236 + (x + 553) * .52;
   for (const [x, dz, r, t] of [[-519, 5, 2.3, -.34], [-493, -4, 2.6, -.28], [-470, 8, 2.1, -.42], [-447, -2, 2.7, -.30], [-421, 6, 2.2, -.38], [-396, -5, 2.4, -.33], [-372, 4, 2.0, -.45]]) o.push([x, line(x) + dz, r, t]);
   for (let i = 0; i < 90 && o.length < 43; i++) { const k = .12 + .80 * hash2(i, 61), x = lerp(-392, -548, k) + 62 * (hash2(i, 62) - .5), z = lerp(5, -232, k) + 44 * (hash2(i, 63) - .5), r = 1.3 + 2.1 * hash2(i, 64); if (z > -34 || z < -205 || o.some(q => Math.hypot(q[0] - x, q[1] - z) < q[2] + r + 3.5)) continue; o.push([x, z, r, hash2(i, 65) < .55 ? -.12 - .5 * hash2(i, 66) : .25 + .8 * hash2(i, 66)]); }
+  for (let i = 0; i < 900 && o.length < 84; i++) { const x = lerp(-600, -372, hash2(i, 101)), z = lerp(-40, -192, hash2(i, 102)), r = .8 + 2.6 * hash2(i, 103) * hash2(i, 104); if (z < line(x) + 34 || Math.abs(z - lerp(-20, -225, (x + 392) / -156)) < 7 + r || o.some(q => Math.hypot(q[0] - x, q[1] - z) < q[2] + r + 1.2)) continue; o.push([x, z, r, hash2(i, 105) < .3 ? -.1 - .4 * hash2(i, 106) : .2 + r * .4 * hash2(i, 106)]); } // more of them inside, the way out from the beach stays open
   return o;
 })();
 function bouldTop(x, z) { let y = -99; if (x > -330 || x < -606 || z > -20 || z < -280) return y; for (const b of BOULD) { const r = Math.hypot(x - b[0], z - b[1]) / b[2]; if (r < 1) y = Math.max(y, b[3] - .75 * b[2] * (1 - Math.sqrt(1 - r * r))); } return y; }
@@ -65,9 +66,9 @@ const sea = (() => {
 const skyQ = makeVAO(new Float32Array([-1, -1, 1, -1, -1, 1, 1, 1]), [2]);
 
 // ---- particles: kind 0 foam puff, 1 droplet, 2 bubble
-const PMAX = 4200, parts = [], pData = new Float32Array(PMAX * 8);
+const PMAX = 7500, parts = [], pData = new Float32Array(PMAX * 8);
 const puffs = (() => { const vao = gl.createVertexArray(); gl.bindVertexArray(vao); gl.bindBuffer(gl.ARRAY_BUFFER, skyQ.buf); gl.enableVertexAttribArray(0); gl.vertexAttribPointer(0, 2, gl.FLOAT, false, 8, 0); const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, pData, gl.DYNAMIC_DRAW); for (const [i, o] of [[1, 0], [2, 16]]) { gl.enableVertexAttribArray(i); gl.vertexAttribPointer(i, 4, gl.FLOAT, false, 32, o); gl.vertexAttribDivisor(i, 1); } gl.bindVertexArray(null); return { vao, buf }; })();
-function emit(kind, p, v, size, life, alpha, grow = 0, g = 9.8, drag = .6) { if (parts.length >= (G.gfx ? PMAX : 1400) || !G.gfx && kind < 2 && Math.random() < .5) return; parts.push({ k: kind, p: [p[0], p[1], p[2]], v: [v[0], v[1], v[2]], s: size, l: 0, m: life, a: alpha, gr: grow, g, d: drag, r: Math.random(), w: rnd(-1.5, 1.5) }); }
+function emit(kind, p, v, size, life, alpha, grow = 0, g = 9.8, drag = .6) { if (parts.length >= (G.gfx > 1 ? PMAX : G.gfx ? 4600 : 1400) || !G.gfx && kind < 2 && Math.random() < .5) return; parts.push({ k: kind, p: [p[0], p[1], p[2]], v: [v[0], v[1], v[2]], s: size, l: 0, m: life, a: alpha, gr: grow, g, d: drag, r: Math.random(), w: rnd(-1.5, 1.5) }); }
 function updateParts(dt) { let j = 0; for (const q of parts) { q.l += dt; if (q.uw && !cam.under || q.l >= q.m || q.p[1] < -7) continue; const f = Math.exp(-q.d * dt); q.v[0] *= f; q.v[2] *= f; q.v[1] = q.v[1] * f - q.g * dt; if (q.k < 2 && !q.uw && q.p[1] > .5) { const h = ss(.5, 2.2, q.p[1]) * (q.s < .06 ? 1.1 : 1.7) * dt; q.v[2] += (SW.wind * 8 - q.v[2]) * Math.min(1, h * Math.abs(SW.wind)); } /* the wind takes everything that flies */ for (let i = 0; i < 3; i++) q.p[i] += q.v[i] * dt; q.s += q.gr * dt; parts[j++] = q; } parts.length = j; }
 
 // ---- foam track of the board, stored on the wave face so the wave carries it up and over

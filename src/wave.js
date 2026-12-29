@@ -134,6 +134,7 @@ function foamAdd(x, z, v) { const i = Math.floor((x - FM.x0) / FM.c), j = Math.f
 function foamMap(dt) { // called for all spots together
   if (!FM.a) FM.a = new Uint8Array(FM.nx * FM.nz); FM.t += dt; if (FM.t < .2) return; const T = FM.t; FM.t = 0; FM.ver++;
   FM.acc = (FM.acc || 0) + 255 * T / FM.LIFE; const k = Math.floor(FM.acc); FM.acc -= k; if (k) { const a = FM.a; for (let i = 0; i < a.length; i++) a[i] = a[i] > k ? a[i] - k : 0; } // even fade: gone after 60 s
+  if (typeof SHARPS !== "undefined" && actor.pos[0] > 520) for (const L of [SHARPS, BLOBS, PATHB]) for (const [x, z, r, t] of L) if (t > 0 && Math.random() < .5) for (let q = 0; q < 4; q++) { const a = rnd(6.28), k = r * .7 + rnd(-.2, .9); foamAdd(x + Math.cos(a) * k, z + Math.sin(a) * k, 130); }
   if (typeof BOULD !== "undefined") for (const [x, z, r, t] of BOULD) if (t > -.5) for (let q = 0; q < 6; q++) { const a = rnd(6.28), k = t > 0 ? r + rnd(-.4, 1.2) : rnd(0, r); foamAdd(x + Math.cos(a) * k, z + Math.sin(a) * k, t > 0 ? 150 : 60); } // the water is always moving around the boulders
   for (const S of SPOTS) for (const w of S.i === D.si ? waves : S.waves) { if (!w.broken || w.on < .4) continue; const i0 = Math.max(0, Math.floor((S.a - FM.x0) / FM.c)), i1 = Math.min(FM.nx - 1, Math.floor((S.b - FM.x0) / FM.c)); for (let i = i0; i <= i1; i++) { const x = FM.x0 + (i + .5) * FM.c, c = section(w, x), h = c.H * c.b; if (h < .22) continue; const z = crestZ(w, x), v = 255 * clamp(.45 + .45 * h, 0, 1); for (let q = -2.5; q <= 1; q += 2.5) foamAdd(x, z + q, v); } }
 }
