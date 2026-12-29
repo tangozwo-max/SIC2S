@@ -146,6 +146,11 @@ function poseDive(k, ph) {
   const flatP = Object.assign({}, base, { pel: [0, .172, -.30], che: [0, .205, .175], sp: [0, -.012, .01], head: [0, .262, .375], look: [0, .06, 1], haL: [.215, .085, .56], haR: [-.215, .085, .56], elL: [1, .25, -.5], elR: [-1, .25, -.5], ftL: [.075, .085, -1.183], ftR: [-.075, .085, -1.183] });
   return blendPose(blendPose(base, blendPose(pushP, kickP, k.kick), Math.max(k.push, k.kick * .9)), flatP, k.flat);
 }
+/* cobra: hands flat on the deck next to the ribs, arms pushed out, chest up, hips and legs still on the board. k = 0 flat .. 1 arms straight, ready to jump up */
+function poseCobra(k, t) {
+  const a = poseProne(0, 0), br = .008 * Math.sin(t * 9) * k; // the arms tremble a little under the load
+  return blendPose(a, Object.assign({}, a, { pel: [0, .180, -.24], che: [0, .560 + br, .075], sp: [0, -.10, .035], shAx: [1, 0, 0], head: [0, .765 + br, .14], look: [0, .02, 1], haL: [.225, .082, .13], haR: [-.225, .082, .13], elL: [.8, 0, -.8], elR: [-.8, 0, -.8] }), ss(0, 1, k));
+}
 function posePopup(u, up) { // u 0..1: push, swing feet through, stand
   const a = poseProne(0, 0), push = Object.assign({}, a, { pel: [0, .22, -.26], che: [0, .55, .12], sp: [0, -.09, .04], head: [0, .76, .22], haL: [.25, .08, .22], haR: [-.25, .08, .22], elL: [1, 0, -.6], elR: [-1, 0, -.6] });
   const st = poseStand(up, .95, 0, .3, 0, 0), tuck = Object.assign({}, st, { pel: [-.02, .50, -.22], sp: [0, .03, 0], che: [0, .58, .15], head: [0, .72, .31], haL: [.24, .08, .30], haR: [-.24, .08, .22], hipAx: V.norm([.8, 0, .6]), shAx: [1, 0, .2] });
