@@ -138,14 +138,15 @@ function updateWaves(dt) {
 function spotWaves(dt, S, mine) {
   const x = mine ? actor.pos[0] : S.x, xs = S.x, sea = mine && (G.state === "PADDLE" || G.state === "RIDE" || G.state === "CARD" || G.state === "KICK" || G.state === "BAIL");
   for (const w of waves) {
-    const rid = w.ridden_L || w.ridden_R; w.age += dt; w.z += D.c * dt; eachDir(() => updateSection(w, dt)); w.amp = Math.max(w.amp, ss(0, 105, w.z - w.z0)); const zc = crestZ(w, xs), zl = w.z;
-    if (rid) w.grow = Math.min(1, w.grow + dt * .8); else w.grow = Math.max(w.grow, ss(w.bz - lerp(35 + SW.per * 3, 17, D.shr), w.bz - lerp(5, 3, D.shr), zc));
+    const hold = R && R.w === w && R.early && R.eT < .8, rid = (w.ridden_L || w.ridden_R) && !hold; w.age += dt; w.z += D.c * dt; eachDir(() => updateSection(w, dt)); w.amp = Math.max(w.amp, ss(0, 105, w.z - w.z0)); const zc = crestZ(w, xs), zl = w.z;
+    if (hold) w.grow = Math.min(1, w.grow + dt * .25); if (rid) w.grow = Math.min(1, w.grow + dt * .8); else w.grow = Math.max(w.grow, ss(w.bz - lerp(35 + SW.per * 3, 17, D.shr), w.bz - lerp(5, 3, D.shr), zc));
     w.bm = Math.max(w.bm, ss(w.bz - lerp(115, 26, D.shr), w.bz - lerp(62, 10, D.shr), zc)); // the bump shows long before the wave gets steep
     // where the peak forms: always over the same reef or bank, but never exactly the same place. Somebody waiting close by gets it right next to him
     if (!w.broken && w.px === undefined && zc > w.bz - 60) { const near = sea && Math.abs(actor.pos[2] - w.bz) < 28 && Math.abs(x - S.x) < S.wob + 16; w.px = near ? clamp(x + D.dir * (-7.5 + (G.real ? rnd(-6, 6) : rnd(-4, 4))), S.x - S.wob - 8, S.x + S.wob + 8) : S.x + rnd(-S.wob, S.wob); }
     if (!w.broken && !rid && w.px !== undefined) { w.xb_L = damp(w.xb_L, w.px, 1.5, dt); w.xb_R = damp(w.xb_R, w.px, 1.5, dt); }
     if (zc > w.bz + 1.5 || rid) { w.on = Math.min(1, w.on + dt / 1.4); w.broken = true; w.brT = (w.brT || 0) + dt; eachDir(() => { if (w.sh) { const d = clamp(w.sh, -14 * dt, 14 * dt); w.sh -= d; w.xb += d; } }); }
     if (w.broken) eachDir(dir => { const my = R && R.w === w && D.dir === R.dir; w.xb += dir * D.Vp * (S.point ? G.real ? pointV(w.xb - S.x) : lerp(.9, pointV(w.xb - S.x), .5) : 1) * dt * (my ? 1 - (.5 * ss(.8, 1.35, Math.abs(R.th)) * ss(9, 3, R.p) + .45 * ss(6, 2, R.p) * (R.t - (R.snT || -9) < 1.6 ? 1 : 0) * (Math.abs(R.th) > 1.35 ? 0 : 1)) * (S.v > 1.1 ? .6 : 1) : 1) * (0.4 + 0.6 * w.on) * w.v1 * (1 + w.a1 * Math.sin(w.age * w.f1 + w.sd) + 0.10 * Math.sin(w.age * 1.7 + w.sd * 2)); }); // sections race and back off
+    if (mine && R && R.w === w && R.eK && R.t < 4.5) { const p = D.dir * (R.x - w.xb); if (p > 6) w.xb += D.dir * Math.min((p - 6) * 1.6, 9) * ss(.2, 1, R.t) * dt; } // early take-off: she waits on the soft wall and it stands up right next to her
     if (zl > -60) w.dec *= Math.exp(-dt / Math.sqrt(D.pow) * lerp(.05, .28, ss(-60, -25, zl))); w.H = w.base * w.amp * w.dec;
   }
   waves = waves.filter(w => w.z < 4 + 34 && (w.H > 0.14 || w.amp < 1)); while (waves.length > 26) waves.splice(waves[0].ridden_L || waves[0].ridden_R ? 1 : 0, 1);
