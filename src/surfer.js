@@ -31,11 +31,11 @@ const mkBoard = (B) => {
   const o = makeVAO(new Float32Array(v), [3, 3, 4]); o.n = v.length / 10; return o;
 };
 /* Your three boards, one for each mode. Dimensions in metres, w = half the width, oz = how far the board sits forward under the body, sh = outline (n1 n2 nose, t tail) and rocker (r1 nose, r2 tail).
-   turn = how fast it comes round, resp = how quickly it answers, snap 0 = only carves, drag = speed lost in a turn, trim = speed down the line, pad = paddling, duck = how well it goes under, load = seconds until the dive is loaded */
+   turn = how fast it comes round, resp = how quickly it answers, snap 0 = only carves, drag = speed lost in a turn, trim = speed down the line, pad = paddling speed, padT = how quickly it comes round while paddling or sitting, sail = how hard white water drags it (and you) along: a big board is a sail in the wind, duck = how well it goes under, load = seconds until the dive is loaded */
 const MYBOARDS = {
-  easy: { name: "7'6 funboard", len: 2.29, w: .272, th: .068, oz: .07, art: 2, sh: { n1: 2.5, n2: .55, t: .33, r1: .085, r2: .030, fin: .19 }, turn: .48, resp: .45, snap: 0, drag: .22, trim: 1.05, pad: 1, duck: 0, load: 1 },
-  real: { name: "6'4 hybrid", len: 1.93, w: .257, th: .064, oz: .02, art: 1, sh: { n1: 2.15, n2: .66, t: .30, r1: .115, r2: .042 }, turn: 1, resp: 1, snap: 1, drag: .30, trim: 1, pad: 1, duck: 1, load: 1.05 },
-  expert: { name: "5'7 shortboard", len: 1.70, w: .234, th: .055, oz: 0, art: 3, sh: { n1: 1.75, n2: .86, t: .24, r1: .180, r2: .075 }, turn: 1.65, resp: 1.8, snap: 1.22, drag: .17, trim: 1, pad: .94, duck: 1.15, load: .78 },
+  easy: { name: "7'6 funboard", len: 2.29, w: .272, th: .068, oz: .07, art: 2, sh: { n1: 2.5, n2: .55, t: .33, r1: .085, r2: .030, fin: .19 }, turn: .48, resp: .45, snap: 0, drag: .22, trim: 1.05, pad: 1.1, padT: .62, sail: 1.7, duck: 0, load: 1 },
+  real: { name: "6'4 hybrid", len: 1.93, w: .257, th: .064, oz: .02, art: 1, sh: { n1: 2.15, n2: .66, t: .30, r1: .115, r2: .042 }, turn: 1, resp: 1, snap: 1, drag: .30, trim: 1, pad: 1, padT: 1, sail: 1, duck: 1, load: 1.05 },
+  expert: { name: "5'7 shortboard", len: 1.70, w: .234, th: .055, oz: 0, art: 3, sh: { n1: 1.75, n2: .86, t: .24, r1: .180, r2: .075 }, turn: 1.65, resp: 1.8, snap: 1.22, drag: .17, trim: 1, pad: .90, padT: 1.3, sail: .72, duck: 1.15, load: .78 },
 };
 for (const k in MYBOARDS) { const b = MYBOARDS[k]; b.tail = b.oz - b.len / 2; b.mesh = mkBoard(b); }
 let BT = MYBOARDS.real, board = BT.mesh; const pickBoard = k => { BT = MYBOARDS[k]; board = BT.mesh; };

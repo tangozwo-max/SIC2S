@@ -39,7 +39,7 @@ const MENU = {
     const L = [...document.querySelectorAll(this.page === "set" ? "#mSet [data-row]" : this.page === "main" ? "#mMain button" : "#mKeys button")]; this.sel = clamp(this.sel, 0, Math.max(L.length - 1, 0)); L.forEach((e, i) => e.classList.toggle("sel", i === this.sel));
     for (const e of document.querySelectorAll("#mSet [data-row]")) { const k = e.dataset.row; if (k === "go") continue; e.querySelector("b").textContent = this.val(k); e.querySelector("i").style.width = this.part(k) * 100 + "%"; }
     if (this.page === "set") { const k = this.ROWS[this.sel]; $("mInfo").textContent = k === "crowd" ? $("cDesc").textContent : k === "ft" || k === "per" || k === "ang" ? $("sDesc").textContent : k === "look" ? "Where the sun stands" : $("mDesc").textContent; const s = L[this.sel]; if (s && s.scrollIntoView) s.scrollIntoView({ block: "nearest" }); }
-    const b = MYBOARDS[this.LEVELS[this.level()]]; $("bName").textContent = b.name; $("bLev").textContent = this.val("level"); [["stT", b.turn / 1.65], ["stS", [.62, .78, .95][this.level()]], ["stP", [1, .72, .5][this.level()]], ["stD", b.duck / 1.15]].forEach(([i, v]) => $(i).style.width = Math.max(v, .06) * 100 + "%");
+    const b = MYBOARDS[this.LEVELS[this.level()]]; $("bName").textContent = b.name; $("bLev").textContent = this.val("level"); [["stT", b.turn / 1.65], ["stS", [.62, .78, .95][this.level()]], ["stP", [1, .72, .5][this.level()]], ["stD", b.duck / 1.15], ["stG", b.sail / 1.7]].forEach(([i, v]) => $(i).style.width = Math.max(v, .06) * 100 + "%");
   },
   // ---- input. Returns true when the key was used here
   nav(c) {

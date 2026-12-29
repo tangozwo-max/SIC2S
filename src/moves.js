@@ -126,7 +126,7 @@ function updateTurtle(dt) {
 /* the foam goes over the bottom of the board. true = it was too much, the board is torn away */
 function turtleHit(w, fh, kick, impact) {
   const T = P.tr; T.k = 1; cam.shake = .35 + .35 * kick; sfx.rumble(); spend(.012 * fh); if (Math.random() < ss(1.0, 1.9, kick) * (impact ? 1 : .8)) { washed("Torn out of your hands", "Too big for a turtle roll", w, .8, { lost: true, deep: false, k: .5 }); return true; }
-  P.drag = (.7 + 1.9 * kick) * Math.max(.6, DF().drag); UI.say("Turtle roll", "Under the wave, board in your hands", "good"); return false;
+  P.drag = (.7 + 1.9 * kick) * Math.max(.6, DF().drag) * lerp(1, sail(), .6); UI.say("Turtle roll", "Under the wave, board in your hands", "good"); return false;
 }
 function turtlePose() {
   const T = P.tr, s = Math.sin(P.psi), c = Math.cos(P.psi), y = seaY(P.x, P.z), pt = -.07 * T.r + .10 * T.k * Math.sin(T.t * 11), F = [s * Math.cos(pt), Math.sin(pt), -c * Math.cos(pt)], N0 = V.norm([-s * Math.sin(pt), Math.cos(pt), c * Math.sin(pt)]), wob = T.r * (.05 * Math.sin(T.t * 2.1) + .16 * T.k * Math.sin(T.t * 13)), side = Math.sin(T.a);
