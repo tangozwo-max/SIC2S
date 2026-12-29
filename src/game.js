@@ -1,9 +1,10 @@
 "use strict";
 /* game.js - input, game states, physics, scoring, cameras.
    States: TITLE, PADDLE (paddle-out, line-up, duck dive, hold-down, take-off), RIDE (incl. air), WIPE, CARD (wave score), END. */
-const G = { real: true, cnR: 14, cnE: 0, egg: 0, t: 0, state: "TITLE", mode: "free", clock: 300, scores: [], best: 0, paused: false, camMode: 0, slow: 1, waveNo: 0, auto: false };
-try { G.best = +localStorage.getItem("surfgame.best") || 0; const s = JSON.parse(localStorage.getItem("surfgame.swell") || "null"); if (s) Object.assign(SW, { ft: clamp(+s.ft || 6, 3, 15), per: clamp(+s.per || 11, 6, 18), ang: clamp(+s.ang || 30, -45, 45) }); if (s && s.real === false) G.real = false; if (s) for (const k of ["cnR", "cnE"]) if (isFinite(s[k])) G[k] = clamp(Math.round(s[k]), 0, 24); } catch (e) { }
-{ const q = new URLSearchParams(location.search), n = (k, a, b, f) => { const v = parseFloat(q.get(k)); if (isFinite(v)) f(clamp(v, a, b)); }; n("ft", 3, 15, v => SW.ft = v); n("per", 6, 18, v => SW.per = v); n("ang", -45, 45, v => SW.ang = v); if (q.get("mode")) G.real = q.get("mode") !== "easy"; n("crowd", 0, 24, v => G[G.real ? "cnR" : "cnE"] = Math.round(v)); }
+/* three modes: beginner (real false), advanced (real), expert (real + xp: same sea, no text, no help, nothing holds the board in the wave) */
+const G = { real: true, xp: false, cnR: 14, cnE: 0, egg: 0, t: 0, state: "TITLE", mode: "free", clock: 300, scores: [], best: 0, paused: false, camMode: 0, slow: 1, waveNo: 0, auto: false };
+try { G.best = +localStorage.getItem("surfgame.best") || 0; const s = JSON.parse(localStorage.getItem("surfgame.swell") || "null"); if (s) Object.assign(SW, { ft: clamp(+s.ft || 6, 3, 15), per: clamp(+s.per || 11, 6, 18), ang: clamp(+s.ang || 30, -45, 45) }); if (s && s.real === false) G.real = false; else if (s && s.xp) G.xp = true; if (s) for (const k of ["cnR", "cnE"]) if (isFinite(s[k])) G[k] = clamp(Math.round(s[k]), 0, 24); } catch (e) { }
+{ const q = new URLSearchParams(location.search), n = (k, a, b, f) => { const v = parseFloat(q.get(k)); if (isFinite(v)) f(clamp(v, a, b)); }; n("ft", 3, 15, v => SW.ft = v); n("per", 6, 18, v => SW.per = v); n("ang", -45, 45, v => SW.ang = v); { const m = q.get("mode"); if (m) { G.real = !/^(easy|beginner)$/.test(m); G.xp = m === "expert"; } } n("crowd", 0, 24, v => G[G.real ? "cnR" : "cnE"] = Math.round(v)); }
 
 
 // ---- input
@@ -226,6 +227,7 @@ const repeat = n => Math.pow(.72, n);
 function award(id, name, pts, quiet) { if (!R) return; const n = R.n[id] = (R.n[id] || 0) + 1, near = 1 + .45 * Math.exp(-Math.max(0, R.p) / 6), v = Math.round(pts * near * repeat(n - 1) * lerp(.72, 1.25, clamp((R.w.base - 1.2) / 4, 0, 1))); R.pts += v; R.lines.push(name); if (!quiet) UI.trick(name, v, near > 1.2 && id !== "take"); if (v > 70 && id !== "take" && id !== "bt" && id !== "tube" && !G.auto && Math.random() < .5) crowdCheers(); if (id !== "take" && id !== "bt") sfx.score(clamp(v / 150, .2, 1)); }
 /* she is happy about a good ride, a tube or a landed air */
 function happy(p = 1) { if (G.auto || G.t < (G.hpT || 0) || Math.random() > p || !(G.state === "RIDE" || G.state === "KICK" || G.state === "PADDLE") || P.wm || P.under) return; G.hpT = G.t + 14; const s = pickSay("happy"); UI.speak(VOICES[s].t); if (!clip(s, .5)) sfx.yell(1, .7); }
+const XP = () => G.xp && !G.auto;
 const judge = pts => 10 * (1 - Math.exp(-pts / 1350));
 /* a wave that was only ridden lying down gives no score */
 function finishProne(msg) { const x = R.x, z = actor.pos[2]; resetP({ x, z, psi: Math.PI, v: 3, grace: 1 }); if (msg) UI.say(msg, ""); }
@@ -255,7 +257,8 @@ function updateRide(dt) {
   // steering. Speed or E lets the board go vertical; E also takes the brake out of the cutback
   const low = ss(.45, -.05, R.m), wmax = 1.45 + 1.60 * clamp(R.v / 9, .25, 1.2); let om;
   if (R.redir > 0) { R.redir -= dt; om = -5.2; }
-  else if (Math.abs(st) > .05) { const out = st * R.th > 0 ? Math.abs(R.th) : 0, upw = st > 0, lim = upw ? lerp(.80, 1.34, Math.max(rad, ss(7.5, 11, R.v))) : .75, res = upw ? .96 * ss(lim, lim + .22, out) : rad ? 0 : .82 * ss(.75, 1.15, out) * (1 - ss(1.62, 1.85, out)); om = st * wmax * (1 + .55 * rad) * (1 - res); } // resists past a normal turn; keep holding for a cutback
+  else if (Math.abs(st) > .05) { const out = st * R.th > 0 ? Math.abs(R.th) : 0, upw = st > 0, lim = upw ? lerp(.80, 1.34, Math.max(rad, ss(7.5, 11, R.v))) : .75, res = upw ? .96 * ss(lim, lim + .22, out) : rad ? 0 : .82 * ss(.75, 1.15, out) * (1 - ss(1.62, 1.85, out)); om = st * wmax * (1 + .55 * rad) * (1 - (XP() ? 0 : res)); } // resists past a normal turn; keep holding for a cutback
+  else if (XP() && !pr) om = 0; // expert: the board goes where it points, nobody brings it back to the middle of the face
   else { const tgt = clamp((lerp(pr ? .34 : .44, .52, R.tube) - R.m) * 1.25, -.42, pr ? .25 : .50), e = wrapPi(tgt - R.th); om = clamp(e * 2.3, -1.9, 1.9); }
   // snap: heading up the face, then steering down again near the top throws the board round
   if (!pr && !(R.sn > 0) && st < -.05 && R.m > .56 && R.v > 5 && R.th > (rad ? .5 : .85)) { R.sn = .7; R.snR = rad; R.snq = { v: Math.max(R.th, R.thUp || 0), rad }; R.snT = R.t; sfx.carve(1); cam.shake = Math.max(cam.shake, .35 + .3 * rad); }
@@ -270,12 +273,12 @@ function updateRide(dt) {
   const load = low * clamp(Math.abs(R.om) / 2.6, 0, 1); R.comp = clamp(R.comp + (load > .25 ? load * 1.6 : 0) * dt, 0, 1); if (R.th > .35 && R.m > .12 && R.comp > 0) { const g = Math.min(R.comp, dt * 2.2); R.comp -= g; R.v += g * 4.2; }
   // speed
   if (R.sn > 0 || R.arm > 0) R.noSt = 1; else if (!inp.d) R.noSt = 0; R.stall = damp(R.stall, inp.d && !R.noSt ? 1 : 0, 6, dt); /* still holding the key after the snap does not brake */ const inTube = R.tube > .5, vt = D.Vp * (.68 + .70 * c.st) * (inp.u || inp.q ? 1.14 : 1) * (pr ? .93 : 1) * (1 + .24 * ss(3.5, 0, R.p) * ss(.9, .4, Math.abs(R.th)) * (R.tube > .5 ? .5 : 1)) * lerp(1, .42, R.stall) * (inTube ? .86 : 1) * lerp(.62, 1, Math.abs(Math.cos(R.th)));
-  R.v += (-9.8 * slope * Math.sin(R.th) * .62 + (vt - R.v) * (R.stall > .3 ? 1.5 : .62) - Math.abs(R.om) * .30 + (inp.u || inp.q ? 6.5 * slope * Math.max(0, -Math.sin(R.th) - .25) : 0) - ss(-.25, -1.15, R.m) * R.v * .62) * dt; R.v = clamp(R.v, 1.2, 17.5);
-  R.x += dir * R.v * Math.cos(R.th) * dt; if ((pr || popping) && R.t < .8 && R.m < .74) R.m += (.82 - R.m) * 5.5 * dt; /* the wave lifts you first */ R.m += R.v * Math.sin(R.th) / Lf * dt * .92 * (R.sn > 0 ? .55 : R.post > 0 ? lerp(1, .22, ss(0, .35, R.post)) : pr ? lerp(.12, 1, ss(.7, 1.8, R.t)) : 1) - (1 - clamp(R.v / 4.5, 0, 1)) * .5 * dt + ss(-.15, -.8, R.m) * D.c * .95 / Lf * dt; if (R.m < -1.7) R.m = -1.7;
+  R.v += (-9.8 * slope * Math.sin(R.th) * .62 + (vt - R.v) * (R.stall > .3 ? 1.5 : .62) - Math.abs(R.om) * .30 + (inp.u || inp.q ? 6.5 * slope * Math.max(0, -Math.sin(R.th) - .25) : 0) - ss(-.25, -1.15, R.m) * R.v * (XP() ? .22 : .62)) * dt; R.v = clamp(R.v, 1.2, 17.5);
+  R.x += dir * R.v * Math.cos(R.th) * dt; if ((pr || popping) && R.t < .8 && R.m < .74) R.m += (.82 - R.m) * 5.5 * dt; /* the wave lifts you first */ R.m += R.v * Math.sin(R.th) / Lf * dt * .92 * (R.sn > 0 ? .55 : R.post > 0 ? lerp(1, .22, ss(0, .35, R.post)) : pr ? lerp(.12, 1, ss(.7, 1.8, R.t)) : 1) - (1 - clamp(R.v / 4.5, 0, 1)) * .5 * dt + ss(-.15, -.8, R.m) * D.c * (XP() && !pr ? .16 : .95) / Lf * dt; if (XP() && !pr && R.m < -1.15) { driveOut(); return; } if (R.m < -1.7) R.m = -1.7;
   c = section(w, R.x); R.p = c.p;
   if (pr) { if (R.m > .90) { P.v = 1.5; finishProne("Slid off the back"); return; } if (R.m > .62 && c.a > .5 && R.t > .8) { wipe("Over the falls", "Too high under the lip", true); return; } if (c.b > .35) { const w2 = R.w; finishProne(""); w2.ridden = false; P.foamW = w2; P.hit = w2; UI.say("White water ride", "Space stand up · S let it go"); return; } }
   // at the lip
-  if (R.m > .90 && Math.sin(R.th) > .1 && !(R.sn > 0)) { const up = R.v * Math.sin(R.th); if (inp.actT < .45 && up > 3 && R.t > 1) { launch(up); return; } if (st > .05 && R.t > 1.2 && c.a >= .55) { R.lipT = (R.lipT || 0) + dt; if (R.lipT > .12 && !G.auto) { lipHit("lip"); return; } } else if (st > .05 && R.t > 2.6) { R.lipT = (R.lipT || 0) + dt; if (R.lipT > .17) { kick(R.dang ? "Out over the back" : "Kicked out"); return; } } else if (R.redir <= 0 && R.t > .9) { R.lipT = 0; R.redir = .30; const pw = clamp(up / 8, .3, 1.3); cam.shake = Math.max(cam.shake, .45 * pw); sfx.carve(1); for (let i = 0; i < 40 * pw; i++) spray(1.5, Fr, 1); } }
+  if (R.m > .90 && Math.sin(R.th) > .1 && !(R.sn > 0)) { const up = R.v * Math.sin(R.th); if (inp.actT < .45 && up > 3 && R.t > 1) { launch(up); return; } if (XP()) { if (c.a >= .72 && R.t > 1) { lipHit("lip"); return; } if (R.t > .8) { kick(""); return; } } else if (st > .05 && R.t > 1.2 && c.a >= .55) { R.lipT = (R.lipT || 0) + dt; if (R.lipT > .12 && !G.auto) { lipHit("lip"); return; } } else if (st > .05 && R.t > 2.6) { R.lipT = (R.lipT || 0) + dt; if (R.lipT > .17) { kick(R.dang ? "Out over the back" : "Kicked out"); return; } } else if (R.redir <= 0 && R.t > .9) { R.lipT = 0; R.redir = .30; const pw = clamp(up / 8, .3, 1.3); cam.shake = Math.max(cam.shake, .45 * pw); sfx.carve(1); for (let i = 0; i < 40 * pw; i++) spray(1.5, Fr, 1); } }
   else R.lipT = 0;
   R.m = Math.min(R.m, .975);
   // tube
@@ -288,7 +291,7 @@ function updateRide(dt) {
   else if (wet && R.m < .15 && Math.sin(R.th) < -.45) { const x = R.x, z = crestZ(w, x) + qf; closeRide("Outran the section", true); w.ridden = false; w.on = 1; R = null; resetP({ x, z, psi: Math.PI, v: D.c }); P.foamW = w; P.hit = w; P.fst = .8; return; }
   else if (wet) { wipe(D.dir * w.xb > CLIFF_X - 20 ? "Closed out" : "Caught by the foam", D.dir * w.xb > CLIFF_X - 20 ? "Ride over the back before the cliff" : c.b > .35 && R.p > 0 ? "A section closed out in front of you" : D.lip > .72 ? "Tuck (↑) to race out of the tube" : "Stay ahead of the curl"); return; }
   if (R.m > .84 && c.a > .5 && !R.fgr && R.redir <= 0 && !(R.sn > 0)) { R.hi = (R.hi || 0) + dt; if (R.hi > .5) { lipHit("lip"); return; } } else R.hi = 0;
-  if (G.state !== "RIDE" || !R) return; R.far = R.p > 27 ? R.far + dt : 0; if (R.far > 1.6) { finish("Off the shoulder", true); return; } if (dir * R.x > CLIFF_X + 45) { wipe("Closed out", "Ride over the back before the cliff"); return; } if (crestZ(w, R.x) > -46) { finish("Rode it to the inside", true); return; }
+  if (G.state !== "RIDE" || !R) return; R.far = R.p > (XP() ? 38 : 27) ? R.far + dt : 0; if (R.far > 1.6) { finish("Off the shoulder", true); return; } if (dir * R.x > CLIFF_X + 45) { wipe("Closed out", "Ride over the back before the cliff"); return; } if (crestZ(w, R.x) > -46) { finish("Rode it to the inside", true); return; }
   poseRide(dt, w, c);
 }
 /* the tail throws a fan of water up over the lip */

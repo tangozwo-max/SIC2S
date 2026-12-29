@@ -12,7 +12,7 @@ Open `index.html` in a browser (needs WebGL 2). No build step, no libraries, no 
 | `src/surfer.js` | Board, poses, inverse kinematics, body mesh. Duck dive: `loadKey` (Space held) and `diveKey` (after release); lying: `poseProne`; waiting: `poseSit`; riding: `poseStand`. Colours and body type of every surfer: `LOOKS_S` (`fem`) |
 | `src/world.js` | Terrain, light presets (`LOOKS`), particles, render pass |
 | `src/game.js` | Input, paddling, dive rules, ride physics, scoring, cameras, autopilot |
-| `src/swim.js` | Easy/Real values (`DIFF`), energy (`spend`, `rest`), washing machine, swimming up under water, swimming to the board on the leash, diving without the board |
+| `src/swim.js` | Beginner/Advanced values (`DIFF`), energy (`spend`, `rest`), washing machine, swimming up under water, swimming to the board on the leash, diving without the board |
 | `src/moves.js` | Sections that close out ahead (`planSection`), riding out over the back (`kick`), bailing (`bail`), lip hits (`lipContact`), broken board and snapped leash (`boardFate`), chicken dive |
 | `src/crowd.js` | The other surfers: line-up, two or three on one wave (`squabble`), getting out of the way (`dodge`, `jumpOff`), trouble after a collision, conversations in the line-up (`updateTalks`), cheering (`crowdCheers`). How each one surfs: `STYLES` |
 | `src/voices.js` | Recorded shouts, conversations, cheers, breathing and coughing (mp3 as text). Which clip is used when: `SAY`, `TEMPER` (angry, by language) and `CHEER` in `src/audio.js`. Open `sounds.html` to listen to every clip |
@@ -21,8 +21,8 @@ Open `index.html` in a browser (needs WebGL 2). No build step, no libraries, no 
 | `src/birds.js` | Brown pelicans: 2 to 5 of them glide in front of a wave until it breaks, then turn away to the next one |
 | `src/audio.js`, `src/ui.js` | Sound, menus and HUD |
 
-Easy or Real is chosen on the title screen. Most balance numbers are in `DIFF` at the top of `src/swim.js`.
+Beginner, Advanced or Expert is chosen on the title screen (`G.real`, `G.xp`). Expert is the sea of Advanced without text or help; `XP()` in `src/game.js` marks the places where the board is no longer kept in the wave. Most balance numbers are in `DIFF` at the top of `src/swim.js`.
 
 Controls: W paddle or walk, tap W fast (or tap, then hold) = sprint or run, Q and Shift still work too, Space while running = jump on the board, A D turn, on a wave hold Space = push up (cobra), let go = pop-up, S (back arrow) near the top or while coming up from the bottom turn = snap, anywhere else on the wave = stall, S also lets go, or leans back while sitting (turns fast); S + A or D while paddling out = stop, spin round on the tail and leap towards the beach, Space hold = load duck dive, let go = dive, Space = stand up / air at the lip, E radical turn (riding) or chicken dive (paddling). Riding up over the shoulder leaves the wave. Space while riding away from the wave (or held on the face) = jump off feet first, W + Space on the face = dive through the wave, up and over a very steep wave = thrown off without the board, F shout, or talk when you sit next to somebody (F again ends it), C camera, L line-up, P pause, G duck dive study, M sound, N next track or no music, H show or hide the key list. Without the board: W swim, A D turn, S pull the leash, hold Space = dive down. Gamepad and touch work too.
 
-URL switches: `?ft=8&per=14&ang=-20`, `?start=paddle` (beach), `?start=inside`, `?start=lineup`, `?touch`, `?mode=easy` or `?mode=real`, `?crowd=0` to `?crowd=24`.
+URL switches: `?ft=8&per=14&ang=-20`, `?start=paddle` (beach), `?start=inside`, `?start=lineup`, `?touch`, `?mode=beginner`, `?mode=advanced` or `?mode=expert`, `?crowd=0` to `?crowd=24`.

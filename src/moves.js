@@ -32,8 +32,13 @@ function cardTimer(dt) { if (G.mode === "heat" && G.clock <= 0 && !G.auto && !ca
 let K = null, B = null;
 function kick(title) {
   if (R.prone) { finishProne(title); return; } if (G.auto) { finish(title, true); return; } const w = R.w, c = section(w, R.x), s = Math.sin(R.th), hop = ss(.55, 1, c.st) * clamp(R.v * Math.max(s, 0) / 8, 0, 1), vx = D.dir * R.v * Math.cos(R.th) * .62, vz = Math.min(-1.6, D.c * .55 - R.v * Math.max(s, .15) * .8); w.ridden = true; closeRide(title, true); sfx.splash(.4);
-  const lose = c.st > .93 && R.v * s > 7 && (c.p < 6 || R.dang); if (lose) sfx.splash(.5);
+  const lose = !XP() && c.st > .93 && R.v * s > 7 && (c.p < 6 || R.dang); if (lose) sfx.splash(.5);
   K = { lose, t: 0, tl: -1, p: actor.pos.slice(), v: [vx, lose ? 4.6 + 1.5 * hop : 1.2 + 3.2 * hop, vz], F: actor.Z.slice(), N: actor.Y.slice(), cr: R.crouch, hop }; R = null; trail = []; G.state = "KICK"; if (hop > .35) for (let i = 0; i < 30; i++) emit(i % 3 ? 1 : 0, V.add(K.p, [rnd(-.6, .6), 0, rnd(-.4, .4)]), [rnd(-1.5, 1.5) + vx * .3, rnd(1, 4), rnd(-2, 1)], i % 3 ? rnd(.015, .04) : rnd(.15, .35), .8, .8, .5, i % 3 ? 9.8 : 5);
+}
+/* expert: straight down and out in front of the wave onto the flat water. She glides on until the speed is gone and lies down. The wave is still behind her */
+function driveOut() {
+  const w = R.w, vx = D.dir * R.v * Math.cos(R.th) * .85, vz = D.c * .85 + R.v * Math.max(0, -Math.sin(R.th)) * .45; closeRide("", true); w.ridden = false; w.on = Math.max(w.on, .8);
+  K = { lose: false, t: 0, tl: 0, vy: 0, p: actor.pos.slice(), v: [vx, 0, vz], F: actor.Z.slice(), N: actor.Y.slice(), cr: R.crouch, hop: 0 }; R = null; trail = []; G.state = "KICK";
 }
 function updateKick(dt) {
   const k = K, DOWN = .95, LIE = .75; k.t += dt; if (k.lose) { updateLost(k, dt); return; } for (const i of [0, 2]) k.p[i] += k.v[i] * dt; const y = seaY(k.p[0], k.p[2]);
