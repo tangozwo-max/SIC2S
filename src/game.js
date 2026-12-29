@@ -31,7 +31,7 @@ let padBtn = 0; function pollPad() { const p = navigator.getGamepads && [...navi
 
 // ---- what gets drawn as the surfer
 const actor = { pos: [0, 0, INSIDE_Z], sh: [0, 0, 0], shA: 0, board: null, bodyM: null, pose: null, leash: 0 };
-function drawActors() { if (!actor.board) return; const sh = actor.shade || 1; if (P.brk && !G.title) drawObj(boardTail, boardTail.n, actor.board, 0, sh); else drawObj(board, board.n, actor.board, 0, sh); drawBoardBits(); if (actor.pose) drawSurfer(actor.bodyM, actor.pose, sh);
+function drawActors() { if (!actor.board) return; const sh = actor.shade || 1; seeThrough(actor.board && [actor.board[12], 0, actor.board[14]]); if (P.brk && !G.title) drawObj(boardTail, boardTail.n, actor.board, 0, sh); else drawObj(board, board.n, actor.board, 0, sh); drawBoardBits(); if (actor.pose) drawSurfer(actor.bodyM, actor.pose, sh);
   const lsh = actor.leash && actor.leash.length ? actor.leash : leashIdle(); if (lsh) { bodyN = 0; const p = lsh; loft(p.map((q, i) => { const d = V.norm(V.sub(p[Math.min(i + 1, p.length - 1)], p[Math.max(i - 1, 0)])), x = V.norm(V.cross([.3, 1, .2], d)); return { p: q, x, y: V.cross(d, x), rx: .008, ry: .008, c: [.12, .13, .15, .3] }; }), 5); gl.bindBuffer(gl.ARRAY_BUFFER, body.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, bodyBuf.subarray(0, bodyN * 10)); drawObj(body, bodyN, M4.basis([1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, 0]), 0, sh); } }
 function setBoard(pos, F, N) { const Z = V.norm(F), X = V.norm(V.cross(N, Z)), Y = V.cross(Z, X); actor.pos = pos; actor.board = actor.bodyM = M4.basis(X, Y, Z, pos); actor.X = X; actor.Y = Y; actor.Z = Z; actor.sh = pos; actor.shA = 1; }
 const toBoard = v => [V.dot(v, actor.X), V.dot(v, actor.Y), V.dot(v, actor.Z)];
@@ -239,16 +239,16 @@ function updateRide(dt) {
   else { const tgt = clamp((lerp(pr ? .34 : .44, .52, R.tube) - R.m) * 1.25, -.42, pr ? .25 : .50), e = wrapPi(tgt - R.th); om = clamp(e * 2.3, -1.9, 1.9); }
   // snap: heading up the face, then steering down again near the top throws the board round
   if (!pr && !(R.sn > 0) && st < -.05 && R.m > .56 && R.v > 5 && R.th > (rad ? .5 : .85)) { R.sn = .7; R.snR = rad; R.snq = { v: Math.max(R.th, R.thUp || 0), rad }; R.snT = R.t; sfx.carve(1); cam.shake = Math.max(cam.shake, .35 + .3 * rad); }
-  // back arrow + E near the top = snap (on a phone the SNAP button alone)
-  if (!pr && !(R.sn > 0) && rad && (inp.d || TOUCH) && R.m > .48 && R.v > 4 && R.th > .12) { R.sn = .7; R.snR = 1; R.snq = { v: Math.max(R.th, R.thUp || 0), rad: 1 }; R.snT = R.t; R.redir = 0; sfx.carve(1); cam.shake = Math.max(cam.shake, .65); }
+  // back arrow = snap: at once near the top, or loaded while coming up from the bottom turn and thrown as soon as she gets there. Everywhere else it stalls
+  { const dn = inp.d && !R.dnP; R.dnP = inp.d; const s = pr || popping || G.auto ? 0 : snapReady(); if (!(R.sn > 0)) { if (s && (dn || s === 1 && inp.d && st > .05 && R.th > .6)) R.arm = 1.5; if (R.arm > 0) { R.arm -= dt; if (!s || st < -.05 && s === 1) R.arm = 0; else if (s === 2) { R.arm = 0; R.sn = .7; R.snR = 1; R.snq = { v: Math.max(R.th, R.thUp || 0), rad: 1 }; R.snT = R.t; R.redir = 0; sfx.carve(1); cam.shake = Math.max(cam.shake, .65); } else om = clamp((1.08 - R.th) * 5, -1, 2.4); } } else R.arm = 0; }
   if (R.sn > 0) { R.sn -= dt; om = -(R.snR ? 9.2 : 7) * ss(0, .16, R.t - R.snT); /* arm and chest first, then the board whips round */ if (st >= -.05 && !R.snR || R.th < (R.snR ? -1.35 : -1.05)) R.sn = 0; for (let i = 0; i < (R.snR ? 5 : 3); i++) spray(1.35, Fr, 1.25); snapFan(Fr); } R.slide = damp(R.slide || 0, R.sn > 0 ? (R.snR ? -.75 : -.25) : 0, 9, dt); R.thUp = Math.max((R.thUp || 0) - dt * 1.5, R.th);
-  if (R.t < 1.0 && om > 0 && R.m > .35) om *= .25; R.om = damp(R.om, om, R.sn > 0 ? 18 : 8, dt);
+  if (R.t < 1.0 && om > 0 && R.m > .35) om *= .25; R.om = damp(R.om, om, R.sn > 0 || R.t - (R.snT || -9) < .75 && om > R.om ? 18 : 8, dt); /* the snap also stops crisply: nose down the face, not back into the white water */
   if (!pr && (Math.sign(R.om) !== Math.sign(R.rot) && Math.abs(R.rot) > .05 && Math.abs(R.om) > .3 || Math.abs(R.om) < .22 && Math.abs(R.rot) > .5)) endTurn(); if (pr) R.rot = 0;
   R.rot += R.om * dt; R.th = wrapPi(R.th + R.om * dt); R.m0 = Math.min(R.m0, R.m); R.m1 = Math.max(R.m1, R.m); R.vMax = Math.max(R.vMax || 0, R.v); R.thx = Math.max(R.thx, Math.abs(R.th));
   // bottom turn: compress on the rail, then the stored drive comes back on the way up
   const load = low * clamp(Math.abs(R.om) / 2.6, 0, 1); R.comp = clamp(R.comp + (load > .25 ? load * 1.6 : 0) * dt, 0, 1); if (R.th > .35 && R.m > .12 && R.comp > 0) { const g = Math.min(R.comp, dt * 2.2); R.comp -= g; R.v += g * 4.2; }
   // speed
-  R.stall = damp(R.stall, inp.d && !(R.sn > 0) && !(rad && R.m > .40) ? 1 : 0, 6, dt); const inTube = R.tube > .5, vt = D.Vp * (.68 + .70 * c.st) * (inp.u || inp.q ? 1.14 : 1) * (pr ? .93 : 1) * (1 + .24 * ss(3.5, 0, R.p) * ss(.9, .4, Math.abs(R.th)) * (R.tube > .5 ? .5 : 1)) * lerp(1, .42, R.stall) * (inTube ? .86 : 1) * lerp(.62, 1, Math.abs(Math.cos(R.th)));
+  if (R.sn > 0 || R.arm > 0) R.noSt = 1; else if (!inp.d) R.noSt = 0; R.stall = damp(R.stall, inp.d && !R.noSt ? 1 : 0, 6, dt); /* still holding the key after the snap does not brake */ const inTube = R.tube > .5, vt = D.Vp * (.68 + .70 * c.st) * (inp.u || inp.q ? 1.14 : 1) * (pr ? .93 : 1) * (1 + .24 * ss(3.5, 0, R.p) * ss(.9, .4, Math.abs(R.th)) * (R.tube > .5 ? .5 : 1)) * lerp(1, .42, R.stall) * (inTube ? .86 : 1) * lerp(.62, 1, Math.abs(Math.cos(R.th)));
   R.v += (-9.8 * slope * Math.sin(R.th) * .62 + (vt - R.v) * (R.stall > .3 ? 1.5 : .62) - Math.abs(R.om) * .30 + (inp.u || inp.q ? 6.5 * slope * Math.max(0, -Math.sin(R.th) - .25) : 0) - ss(-.25, -1.15, R.m) * R.v * .62) * dt; R.v = clamp(R.v, 1.2, 17.5);
   R.x += dir * R.v * Math.cos(R.th) * dt; if ((pr || popping) && R.t < .8 && R.m < .74) R.m += (.82 - R.m) * 5.5 * dt; /* the wave lifts you first */ R.m += R.v * Math.sin(R.th) / Lf * dt * .92 * (R.sn > 0 ? .55 : pr ? lerp(.12, 1, ss(.7, 1.8, R.t)) : 1) - (1 - clamp(R.v / 4.5, 0, 1)) * .5 * dt + ss(-.15, -.8, R.m) * D.c * .95 / Lf * dt; if (R.m < -1.7) R.m = -1.7;
   c = section(w, R.x); R.p = c.p;
@@ -271,6 +271,8 @@ function updateRide(dt) {
   poseRide(dt, w, c);
 }
 /* the tail throws a fan of water up over the lip */
+/* 2 = near the top, the back arrow snaps now. 1 = climbing after the bottom turn, it is kept until she is up there. 0 = it stalls (also in the tube) */
+function snapReady() { if (!R || R.prone || R.air || R.flo || R.tube > .4 || R.v < 4) return 0; return R.m > .52 && R.th > .05 || R.m > .64 && R.th > -.35 ? 2 : R.th > .35 && R.m > -.3 ? 1 : 0; }
 function snapFan(Fr) {
   const k = clamp(R.v / 8.5, .5, 1.35) * (R.snR ? 1.15 : 1), o = V.mad(V.mad(actor.pos, actor.Z, -.72), actor.Y, .04); for (let i = 0; i < 13 * k; i++) { const a = rnd(-.45, .75), h = rnd(3.2, 8.6) * k * (1 - .35 * Math.abs(a - .1)), puff = Math.random() < .24;
     emit(puff ? 0 : 1, V.add(o, [rnd(-.25, .25), rnd(0, .15), rnd(-.2, .2)]), [D.dir * a * 5.2 * k + Fr.U[0] * h * .3, h, D.c * .75 - rnd(0, 2.6)], puff ? rnd(.10, .26) : rnd(.012, .040), rnd(.8, 1.45), puff ? .5 : .95, puff ? .7 : 0, puff ? 7.5 : 9.8, .25); }

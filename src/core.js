@@ -38,7 +38,7 @@ function rotAx(v, k, a) { const c = Math.cos(a), s = Math.sin(a), d = V.dot(k, v
 
 // ---- WebGL2
 const canvas = $("c");
-const gl = canvas.getContext("webgl2", { antialias: true, alpha: false, powerPreference: "high-performance" });
+const gl = canvas.getContext("webgl2", { antialias: true, alpha: true, powerPreference: "high-performance" });
 if (!gl) { $("nogl").style.display = "flex"; throw new Error("WebGL2 is not available"); }
 function program(vs, fs) {
   const p = gl.createProgram();

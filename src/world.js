@@ -65,20 +65,27 @@ const cam = { eye: [0, 3, -120], at: [0, 1, -140], fov: 1, roll: 0, shake: 0, X:
 let VP = new Float32Array(16), RW = 1, RH = 1, resScale = 1;
 function resize() { const d = Math.min(devicePixelRatio || 1, 2) * resScale; RW = Math.max(2, Math.floor(innerWidth * d)); RH = Math.max(2, Math.floor(innerHeight * d)); canvas.width = RW; canvas.height = RH; } addEventListener("resize", resize); resize();
 let SUNV = [0, 1, 0];
-function common(p) { gl.uniformMatrix4fv(p.u("uVP"), false, VP); gl.uniform3fv(p.u("uCam"), cam.eye); gl.uniform3fv(p.u("uSun"), SUNV); gl.uniform3fv(p.u("uSunC"), look.sunC); gl.uniform3fv(p.u("uZen"), look.zen); gl.uniform3fv(p.u("uHor"), look.hor); gl.uniform3fv(p.u("uDeep"), look.deep); gl.uniform3fv(p.u("uScat"), look.scat); gl.uniform1f(p.u("uT"), G.t % 3600); gl.uniform1f(p.u("uUnder"), cam.under ? 1 : 0); gl.uniform1i(p.u("uA"), 0); gl.uniform1i(p.u("uB"), 1); }
+function common(p) { gl.uniformMatrix4fv(p.u("uVP"), false, VP); gl.uniform3fv(p.u("uCam"), cam.eye); gl.uniform3fv(p.u("uSun"), SUNV); gl.uniform3fv(p.u("uSunC"), look.sunC); gl.uniform3fv(p.u("uZen"), look.zen); gl.uniform3fv(p.u("uHor"), look.hor); gl.uniform3fv(p.u("uDeep"), look.deep); gl.uniform3fv(p.u("uScat"), look.scat); gl.uniform1f(p.u("uT"), G.t % 3600); gl.uniform1f(p.u("uUnder"), cam.under ? 1 : 0); gl.uniform1f(p.u("uMurk"), cam.under ? cam.mk || 0 : 0); gl.uniform1i(p.u("uA"), 0); gl.uniform1i(p.u("uB"), 1); }
+/* for everything drawn next: the water surface around p, and how clearly one can look through it (not through white water, not from far away) */
+function seeThrough(p) {
+  let k = 0; const e = cam.eye; if (p && !cam.under) { k = (P.wm && p[0] === P.x ? .2 : .92) * ss(48, 22, Math.hypot(p[0] - e[0], p[2] - e[2])); if (k > 0) { for (const w of waves) { const c = section(w, p[0]); if (c.b < .4 && c.a < .55) continue; const f = p[2] - foamFront(w, p[0]); if (f < 3.8 && f > -14) k *= .10; } const y = seaY(p[0], p[2]), gx = (seaY(p[0] + .5, p[2]) - seaY(p[0] - .5, p[2])), gz = (seaY(p[0], p[2] + .5) - seaY(p[0], p[2] - .5)); gl.uniform3f(pObj.u("uPl"), y - gx * p[0] - gz * p[2], gx, gz); } } gl.uniform1f(pObj.u("uSee"), k);
+}
 function render() {
+  { const d = P.wm ? (P.wm.deep ? 1 : .8) : P.under ? lerp(.95, .60, ss(0, 5, P.under.t)) * ss(.3, 1.6, seaY(P.x, P.z) - P.under.y) : 0; cam.mk = lerp(cam.mk || 0, d, d > (cam.mk || 0) ? .10 : .03); } // held down: hardly any light, everything full of bubbles and sand
+
   SUNV = V.norm(look.sun); const asp = RW / RH, sh = cam.shake, eye = [cam.eye[0] + (Math.random() - .5) * sh * .12, cam.eye[1] + (Math.random() - .5) * sh * .12, cam.eye[2]], at = cam.at.slice(); if (G.title) { const q = M4.look(eye, at), d = asp > 1 ? V.mul(q.x, -1.5) : V.mul(q.y, -1.7); for (let i = 0; i < 3; i++) { eye[i] += d[i]; at[i] += d[i]; } eye[1] = Math.max(eye[1], seaY(eye[0], eye[2]) + .3); } const L = M4.look(eye, at, cam.roll); cam.X = L.x; cam.Y = L.y; cam.Z = L.z;
   const fov = asp < 1 ? Math.min(1.5, cam.fov * 1.35) : cam.fov; VP = M4.mul(M4.persp(fov, asp, .2, 9500), L.m); cam.under = cam.eye[1] < seaY(cam.eye[0], cam.eye[2]) - .05;
-  gl.viewport(0, 0, RW, RH); gl.clear(gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, TEX_A); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, TEX_B);
+  gl.viewport(0, 0, RW, RH); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, TEX_A); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, TEX_B);
   gl.useProgram(pObj); common(pObj); const I = M4.basis([1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, 0]);
   gl.uniformMatrix4fv(pObj.u("uM"), false, I); gl.uniform1f(pObj.u("uTer"), 1); gl.uniform1f(pObj.u("uShade"), 1); gl.bindVertexArray(terrain.vao); gl.drawElements(gl.TRIANGLES, terrain.n, gl.UNSIGNED_INT, 0); drawObj(props, props.n, I, 0);
-  drawActors(); drawCrowd();
+  drawActors(); drawCrowd(); seeThrough(null);
   // sea
   gl.useProgram(pSea); common(pSea); const A = [], B = [], WC = [], WF = []; let foc = null, fd = 1e9; const px = actor.pos[0], pz = actor.pos[2];
   const near = waves.length > NW ? waves.slice().sort((a, b) => Math.abs(crestZ(a, px) - pz) - Math.abs(crestZ(b, px) - pz)).slice(0, NW) : waves; for (let i = 0; i < NW; i++) { const w = near[i]; if (!w) { A.push(0, 0, 0, -1); B.push(0, 0, 0, 0); WC.push(0, 0, 0, 0); WF.push(0); continue; } const sc = w.sc; if (sc) { WC.push(sc.x, sc.hw, SEC_STEEP(sc.t) * sc.fade, (.13 * SEC_STEEP(sc.t) + .87 * SEC_LIP(sc)) * sc.fade); WF.push(SEC_FOAM(sc) * sc.fade); } else { WC.push(0, 0, 0, 0); WF.push(0); } A.push(w.z, w.H, w.xb, w.bm); B.push(w.grow, w.on, D.lip, w.wd); const d = Math.abs(crestZ(w, px) - pz) - (w.ridden ? 50 : 0) - (w === sea.foc ? 8 : 0); if (d < fd) { fd = d; foc = w; } }
   gl.uniform4fv(pSea.u("uWA"), A); gl.uniform4fv(pSea.u("uWB"), B); gl.uniform4fv(pSea.u("uWC"), WC); gl.uniform1fv(pSea.u("uWF"), WF); sea.foc = foc; gl.uniform1f(pSea.u("uSw"), D.sw); gl.uniform1f(pSea.u("uBp"), D.bump); gl.uniform1f(pSea.u("uFm"), D.fm); gl.uniform1f(pSea.u("uFl"), D.fl); gl.uniform1f(pSea.u("uFb"), D.fb); gl.uniform1f(pSea.u("uFz"), D.fz); gl.uniform1f(pSea.u("uChop"), D.chop); gl.uniform1f(pSea.u("uCalm"), lerp(.72, 1, clamp(D.chop, 0, 1))); gl.uniform1f(pSea.u("uK"), D.K); gl.uniform1i(pSea.u("uFoc"), near.indexOf(foc)); gl.uniform1f(pSea.u("uDir"), D.dir); gl.uniform1f(pSea.u("uLp"), D.Lp); gl.uniform1f(pSea.u("uLt"), D.Lt);
   gl.uniform2f(pSea.u("uG"), Math.round((actor.pos[0] * .7 + cam.eye[0] * .3) / .32) * .32, foc && fd < 60 ? foc.z : cam.eye[2] - 12 - D.K * cam.eye[0]); gl.uniform4f(pSea.u("uSh"), actor.sh[0], actor.sh[1], actor.sh[2], actor.shA);
-  gl.bindVertexArray(sea.vao); gl.drawElements(gl.TRIANGLES, sea.n, gl.UNSIGNED_INT, 0);
+  /* things under the surface have written into the alpha channel how well they can be seen from above: the water is laid over them that much thinner. After the first layer of water it is opaque again */
+  gl.enable(gl.BLEND); gl.blendFuncSeparate(gl.ONE_MINUS_DST_ALPHA, gl.DST_ALPHA, gl.ZERO, gl.ZERO); gl.bindVertexArray(sea.vao); gl.drawElements(gl.TRIANGLES, sea.n, gl.UNSIGNED_INT, 0); gl.disable(gl.BLEND);
   // sky last (only where nothing was drawn)
   gl.useProgram(pSky); common(pSky); gl.uniform3fv(pSky.u("uX"), cam.X); gl.uniform3fv(pSky.u("uY"), cam.Y); gl.uniform3fv(pSky.u("uZ"), cam.Z); gl.uniform2f(pSky.u("uTan"), Math.tan(fov / 2) * asp, Math.tan(fov / 2)); gl.bindVertexArray(skyQ.vao); gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
   gl.enable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(false); drawTrail();
@@ -87,5 +94,5 @@ function render() {
     for (const q of parts) { const f = q.l / q.m, a = q.a * Math.min(1, q.l * 14) * (1 - f * f); pData.set([q.p[0], q.p[1], q.p[2], q.s, a, q.k, q.r, q.w * q.l], n * 8); n++; }
     gl.useProgram(pPuff); common(pPuff); gl.uniform3fv(pPuff.u("uX"), cam.X); gl.uniform3fv(pPuff.u("uY"), cam.Y); gl.bindVertexArray(puffs.vao); gl.bindBuffer(gl.ARRAY_BUFFER, puffs.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, pData.subarray(0, n * 8)); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
   }
-  gl.depthMask(true); gl.disable(gl.BLEND); gl.bindVertexArray(null);
+  gl.depthMask(true); gl.disable(gl.BLEND); gl.bindVertexArray(null); gl.colorMask(false, false, false, true); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.colorMask(true, true, true, true);
 }

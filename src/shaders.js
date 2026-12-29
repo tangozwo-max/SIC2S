@@ -2,12 +2,12 @@
 /* shaders.js - all GLSL. The wave shape in WAVE_GLSL must stay identical to wave.js (the physics uses the JS copy). */
 const NW = 12; // waves the GPU knows at once
 const COMMON = `
-uniform mat4 uVP;uniform vec3 uCam,uSun,uSunC,uZen,uHor,uDeep,uScat;uniform float uT,uUnder;uniform sampler2D uA,uB;
+uniform mat4 uVP;uniform vec3 uCam,uSun,uSunC,uZen,uHor,uDeep,uScat;uniform float uT,uUnder,uMurk;uniform sampler2D uA,uB;
 vec3 tone(vec3 c){c*=1.18;c=(c*(2.51*c+0.03))/(c*(2.43*c+0.59)+0.14);return pow(clamp(c,0.,1.),vec3(1./2.2));}
 vec3 skyc(vec3 d){float y=max(d.y,0.);vec3 c=mix(uHor,uZen,1.-exp(-y*5.2));float s=max(dot(d,uSun),0.);
  c+=uSunC*(0.055*pow(s,8.)+0.20*pow(s,60.));return c;}
 const vec3 UW=vec3(0.012,0.17,0.235);
-vec3 fog(vec3 c,vec3 w){float d=length(w-uCam);if(uUnder>.5){vec3 k=exp(-d*vec3(.20,.085,.075));return mix(UW*(1.+.10*(w.y-uCam.y)),c,k);}
+vec3 fog(vec3 c,vec3 w){float d=length(w-uCam);if(uUnder>.5){vec3 k=exp(-d*vec3(.20,.085,.075)*(1.+4.5*uMurk));return mix(UW*(1.+.10*(1.-uMurk)*(w.y-uCam.y))*(1.-.62*uMurk),c,k);}
  vec3 v=(w-uCam)/max(d,.01);return mix(c,skyc(vec3(v.x,max(v.y,.0)+.015,v.z)),1.-exp(-d*d*.0000011-d*.00022));}
 `;
 const WAVE_GLSL = `
@@ -45,7 +45,7 @@ vec3 surface(float x,float r){float y=chop(vec2(x,r+uK*x))*(1.-sm(40.,130.,dista
 const pSky = program(`layout(location=0) in vec2 aP;out vec2 vP;void main(){vP=aP;gl_Position=vec4(aP,.99999,1.);}`,
   COMMON + `in vec2 vP;out vec4 o;uniform vec3 uX,uY,uZ;uniform vec2 uTan;
 void main(){vec3 d=normalize(uX*vP.x*uTan.x+uY*vP.y*uTan.y-uZ);
- if(uUnder>.5){float up=max(d.y,0.);o=vec4(tone(UW*(.75+1.3*up+1.2*pow(up,3.))),1.);return;}
+ if(uUnder>.5){float up=max(d.y,0.);o=vec4(tone(UW*mix(.75+1.3*up+1.2*pow(up,3.),.38+.04*up,uMurk)),1.);return;}
  vec3 c=skyc(d);float s=max(dot(d,uSun),0.);
  if(d.y>.0){vec2 q=d.xz/(d.y+.16);float a=texture(uB,q*.045+vec2(uT*.0006,0.)).b,b=texture(uB,q*.13+vec2(uT*.0011,.3)).b,f=texture(uB,q*.43+.6).g;
   float cl=smoothstep(.50,.78,a*.62+b*.30+f*.14)*smoothstep(.015,.16,d.y);float th=smoothstep(.55,.95,a*.62+b*.30+f*.14);
@@ -95,7 +95,7 @@ void main(){
  if(uUnder>.5){vec3 dn=-n;float up=clamp(dot(-V,vec3(0.,1.,0.)),0.,1.);float win=smoothstep(.60,.80,up+g.x*.22);
   float glit=pow(max(dot(refract(-V,normalize(dn+vec3(g.x,0.,g.y)*.25),1.33),L),0.),24.);
   vec3 c=mix(UW*(1.15+1.1*texture(uB,vW.xz*vec2(.22,.16)+uT*.02).g*texture(uB,vW.xz*.09-uT*.013).g*2.),vec3(.30,.75,.85),win*.8)+uSunC*glit*.25;float cl=max(b*smoothstep(wb+2.,wb,s)*smoothstep(-9.,-2.,s),foam*.7);
-  float pf=texture(uB,vW.xz*.23+vec2(0.,uT*.12)).g+texture(uB,vW.xz*.61-uT*.1).g*.6;c=mix(c,vec3(.62,.86,.92)*(.45+.75*pf),clamp(cl*(.35+.8*pf),0.,1.));
+  float pf=texture(uB,vW.xz*.23+vec2(0.,uT*.12)).g+texture(uB,vW.xz*.61-uT*.1).g*.6;c=mix(c,vec3(.62,.86,.92)*(.45+.75*pf),clamp(cl*(.35+.8*pf),0.,1.));c=mix(c,UW*.40,.93*uMurk);
   o=vec4(tone(fog(c,vW)),1.);return;}
  float fr=.02+.98*pow(1.-nv,5.);fr*=mix(.62,.55,ff);fr=min(fr,mix(.42,.62,smoothstep(60.,600.,dist)));fr=max(fr,.40*smoothstep(45.,190.,dist));
  vec3 R=reflect(-V,n);R.y=abs(R.y);vec3 rc=skyc(normalize(R+vec3(0.,.02,0.)));
@@ -129,7 +129,8 @@ void main(){
 /* solid things: terrain (uTer=1), board, surfer, palms */
 const pObj = program(COMMON + `layout(location=0) in vec3 aP;layout(location=1) in vec3 aN;layout(location=2) in vec4 aC;uniform mat4 uM;out vec3 vW,vN,vL;out vec4 vC;
 void main(){vec4 w=uM*vec4(aP,1.);vW=w.xyz;vN=mat3(uM)*aN;vC=aC;vL=aP;gl_Position=uVP*w;}`,
-  COMMON + `in vec3 vW,vN,vL;in vec4 vC;out vec4 o;uniform float uTer,uShade;
+  COMMON + `in vec3 vW,vN,vL;in vec4 vC;out vec4 o;uniform float uTer,uShade,uSee;uniform vec3 uPl;/* uSee, uPl: how well the part under water shines through the surface, height of the surface = x + y*X + z*Z */
+
 /* paint of your board: cream deck, retro bands sweeping into a deep green nose, dark pin line, sun, tail pad. p = board space, u = -1..1 across */
 float ed(float e,float x){float w=fwidth(x)+.0008;return smoothstep(e-w,e+w,x);}
 vec3 boardArt(vec3 p,float u,float top){const vec3 cream=vec3(.965,.925,.82),green=vec3(.05,.27,.27),must=vec3(.93,.66,.20),coral=vec3(.86,.33,.20),wine=vec3(.42,.11,.16);
@@ -147,7 +148,7 @@ void main(){vec3 n=normalize(vN),V=normalize(uCam-vW);if(uTer<.5&&dot(n,V)<0.)n=
  vec3 c=alb*(uSunC*mix(vec3(d*1.05),vec3(mix(d,dw,.75),mix(d,dw,.35),d),skn)+amb)*uShade;vec3 hv=normalize(uSun+V);
  c+=uSunC*gloss*(pow(max(dot(n,hv),0.),46.)*.55)+gloss*skyc(reflect(-V,n))*(.03+.45*pow(1.-max(dot(n,V),0.),4.));
  c+=(uTer<.5?1.:0.)*uSunC*.10*pow(1.-max(dot(n,V),0.),3.)*max(dot(-V,uSun),0.);
- o=vec4(tone(fog(c,vW)),1.);}`);
+ float sd=uPl.x+uPl.y*vW.x+uPl.z*vW.z-vW.y,se=0.;if(uSee>0.&&uTer<.5&&sd>0.){float pl=sd*(1.+.35/max(normalize(uCam-vW).y,.18));se=uSee*exp(-pl*.42);c=mix(c,uScat*.55+uDeep*.8,(.30+.45*(1.-exp(-pl*.6)))*min(1.,uSee*1.1));}o=vec4(tone(fog(c,vW)),se);}`);
 
 /* spray, mist, bubbles: camera-facing instanced quads */
 const pPuff = program(COMMON + `layout(location=0) in vec2 aQ;layout(location=1) in vec4 aP;layout(location=2) in vec4 aD;/* pos,size | alpha,kind,seed,stretch */
