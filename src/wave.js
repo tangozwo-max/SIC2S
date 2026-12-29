@@ -30,8 +30,11 @@ function enter(i, d) {
 }
 function inSpot(i, d, fn) { const i0 = D.si, d0 = D.dir, own = i === i0; if (own) { setDir(d || d0); fn(); setDir(d0); } else { enter(i, d); const d1 = SPOTS[i].dir; fn(); SPOTS[i].dir = d1; enter(i0, d0); } }
 const eachDir = fn => { const d0 = D.dir; for (const d of SPOTS[D.si].dirs) { setDir(d); fn(d); } setDir(d0); };
+/* the Shorebreak is where beginners start: for them it peels slowly and crumbles, for everybody else the whole wave throws over at once */
+const SHORE = [{ v: .80, wl: 17, wr: 17, hg: .10, bp: 1, lip: -.20, sec: 0, wob: 9, kind: "A-frame", tag: "Small · slow · soft", info: [["Goes", "Left + right"], ["Speed", "Slow"], ["Wave", "Soft roller"], ["Ride", "Medium"]], text: "On small days it rolls in slowly and softly, left and right. The place to learn" }]; SHORE.push(Object.fromEntries(Object.keys(SHORE[0]).map(k => [k, SPOTS[2][k]])));
 const D = {};                             // derived values
 function derive() {
+  Object.assign(SPOTS[2], SHORE[G.real ? 1 : 0]);
   D.H = SW.ft <= 3 ? .55 + .40 * (SW.ft - 1) : SW.ft <= 6 ? 0.55 * (SW.ft - 1) + 0.25 : 3 + (SW.ft - 6) * 0.26 + Math.max(0, SW.ft - 15) * .24;                         // face height in metres (6 ft setting = 3 m face)
   D.c = 3.2 + SW.per * 0.16 + Math.max(0, SW.ft - 12) * .11;                                                                         // speed towards the beach
   D.V0 = 8.27 * (0.80 + 0.035 * SW.ft);                                                              // speed of the curl along a normal wave

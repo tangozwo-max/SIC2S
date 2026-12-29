@@ -11,7 +11,7 @@ const STYLES = [
   { c: .86, base: .42, amp: .14, f: 1.5, k: 3, arms: 0, o: { eF: -.55, eB: -.35, aB: -.9, wide: 1.12 } }, // very low, back arm behind
   { c: .30, base: .48, amp: .26, f: 1.7, k: 3.2, arms: .6, o: { eF: -.50, eB: -.62, aB: -.6, rF: .54, rB: .53 } }, // tall, arms wide
   { long: 1, five: 1, c: .15, base: .56, amp: .03, f: .6, k: 2, arms: .1, o: { eF: -.9, eB: -1.0 } }];
-let crowd = []; const BEG = { ft: 3, per: 12, wind: 0, n: 4 }, crowdN = () => G.real ? G.cnR : BEG.n; /* beginners: always the same friendly sea, only four other beginners and the coach */ /* n.ag = temper, 0 polite ... 1 never gives way */
+let crowd = []; const BEG = { ft: 2, per: 10, wind: 0, n: 4 }, crowdN = () => G.real ? G.cnR : BEG.n; /* beginners: always the same friendly sea, only four other beginners and the coach */ /* n.ag = temper, 0 polite ... 1 never gives way */
 const crowdSpot = i => i < PACK ? { x: peakX() + D.dir * (PACK_X[i % 11] + rnd(-.3, .3)), z: LINEUP_Z - (i === 0 || i === 2 ? rnd(7, 7.6) : i === 4 || i === 5 ? rnd(10.5, 11) : i < 6 ? rnd(4, 14) : rnd(12, 21)) } : i < PACK + LANES ? { x: peakX() + D.dir * (26 + (i - PACK) * Math.min(108, D.end - D.dir * peakX() - 44) / Math.max(LANES, 4) + rnd(-6, 6)), z: LINEUP_Z - rnd(4, 12) } : { x: peakX() + D.dir * Math.min(162, D.end - peakX() * D.dir - 12) + D.dir * (i - PACK - LANES) * 2.5, z: LINEUP_Z - rnd(4, 12) };
 const allCrowd = () => { SPOTS[D.si].crowd = crowd; return SPOTS.flatMap(s => s.crowd); };
 /* most of them surf where you are, the others are spread over the bay (nobody at the closeouts) */
