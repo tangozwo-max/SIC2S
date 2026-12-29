@@ -11,17 +11,17 @@ vec3 fog(vec3 c,vec3 w){float d=length(w-uCam);if(uUnder>.5){vec3 k=exp(-d*vec3(
  vec3 v=(w-uCam)/max(d,.01);return mix(c,skyc(vec3(v.x,max(v.y,.0)+.015,v.z)),1.-exp(-d*d*.0000011-d*.00022));}
 `;
 const WAVE_GLSL = `
-uniform vec4 uWA[${NW}];/* crest z at x=0, height, curl x, 0 = live, -1 = off */
-uniform vec4 uWB[${NW}];/* growth, lip on, lip strength, foam decay */
+uniform vec4 uWA[${NW}];/* crest z at x=0, height, curl x, bump before it breaks, -1 = off */
+uniform vec4 uWB[${NW}];/* growth, lip on, lip strength, width of the peak behind the curl */
 uniform vec4 uWC[${NW}];/* closing section: centre x, half width, steepness, lip */
 uniform float uWF[${NW}];/* its foam */
-uniform float uK,uDir,uLp,uLt,uSw,uChop,uFm,uFl,uFb,uFz;/* uSw = width of the unbroken swell */uniform int uFoc;/* only the nearest wave gets the fine lip rows */
+uniform float uK,uDir,uLp,uLt,uSw,uChop,uFm,uFl,uFb,uFz,uBp;/* uSw = width of the unbroken swell */uniform int uFoc;/* only the nearest wave gets the fine lip rows */
 const float LS=3.0;
 struct Sec{float H,st,a,b,p;};
 float sm(float a,float b,float x){return smoothstep(a,b,x);}
 Sec section(int i,float x){vec4 A=uWA[i],B=uWB[i];Sec s;s.p=uDir*(x-A.z);
- float k=exp(-pow(max(s.p-2.,0.)/17.,1.6))*B.x;vec4 C=uWC[i];float dx=abs(x-C.x),g=1.-sm(C.y*.55,C.y,dx);if(C.y>.1)k=max(k,(1.-sm(C.y*.8,C.y*1.7,dx))*C.z);
- s.H=A.y*(.38+.62*k)*(1.-sm(285.,365.,abs(x)));s.st=.06+.94*k;float rg=.045*sin(x*1.3+uT*.9)+.035*sin(x*2.9-uT*1.6)+.018*sin(x*5.3+uT*2.2);s.a=max(min(1.,B.y*1.7)*B.z*clamp(1.-s.p/uLp+rg*sm(uLp*1.05,uLp*.6,s.p),0.,1.),.02*k);s.b=sm(.45,1.,B.y)*sm(0.,1.,(-s.p-uLt)/(A.y*1.3+2.));if(C.y>.1){s.a=max(s.a,clamp(g+rg*g*(1.-g)*4.,0.,1.)*C.w*B.z);s.b=max(s.b,g*uWF[i]);}return s;}
+ float k=exp(-pow(max(s.p-2.,0.)/17.,1.6))*exp(-pow(max(-s.p-B.w,0.)/20.,1.6))*B.x,in1=sm(-3.,4.,s.p+B.w),bump=.34*A.w*uBp*exp(-(s.p+1.)*(s.p+1.)/130.)*(1.-k)+.10*uBp*B.x*exp(-(s.p-3.5)*(s.p-3.5)/22.);vec4 C=uWC[i];float dx=abs(x-C.x),g=1.-sm(C.y*.55,C.y,dx);if(C.y>.1)k=max(k,(1.-sm(C.y*.8,C.y*1.7,dx))*C.z);
+ s.H=A.y*(.38+.62*k+bump)*(1.-sm(285.,365.,abs(x)));s.st=.06+.94*k;float rg=.045*sin(x*1.3+uT*.9)+.035*sin(x*2.9-uT*1.6)+.018*sin(x*5.3+uT*2.2);s.a=max(min(1.,B.y*1.7)*B.z*clamp(1.-s.p/uLp+rg*sm(uLp*1.05,uLp*.6,s.p),0.,1.)*in1,.02*k);s.b=sm(.45,1.,B.y)*sm(0.,1.,(-s.p-uLt)/(A.y*1.3+2.))*in1;if(C.y>.1){s.a=max(s.a,clamp(g+rg*g*(1.-g)*4.,0.,1.)*C.w*B.z);s.b=max(s.b,g*uWF[i]);}return s;}
 /* cross-section: arc parameter s (0 = crest, LS = start of the face) to (distance in front of the crest, height) */
 vec2 profile(Sec c,float s,float x,bool lip){
  float H=c.H,fw=mix(uSw,H*1.55,c.st),T=H*(1.12+.40*c.a),th0=.12*H*sm(0.,.15,c.a);vec2 r;

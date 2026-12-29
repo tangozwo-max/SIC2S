@@ -2,14 +2,26 @@
 /* moves.js - leaving a wave without a cut: over the shoulder (KICK), feet-first off the board or head-first through the face (BAIL), and sections that close out ahead of you. */
 
 /* ---------------- a section ahead closes out ----------------
-   w.sc = {x, hw, t}: centre, half width, age. First the wall stands up and feathers, then the lip throws over the whole width, then it is white and the curl jumps to its far end. */
-const SEC_STEEP = t => ss(0, 1.3, t), SEC_LIP = t => ss(2.0, 3.0, t), SEC_FOAM = t => ss(3.0, 3.9, t);
+   w.sc = {x, hw, t}: centre, half width, age. Small ones (s.small) close only a few metres: go round them low in front of the foam or over them with a floater, behind them the wave is green again. First the wall stands up and feathers, then the lip throws over the whole width, then it is white and the curl jumps to its far end. */
+const SEC_STEEP = t => ss(0, 1.3, t), SEC_LIP = s => s.small ? .72 * ss(1.7, 2.5, s.t) : ss(2.0, 3.0, s.t), SEC_FOAM = s => s.small ? ss(2.2, 2.9, s.t) : ss(3.0, 3.9, s.t);
 function updateSection(w, dt) {
-  const s = w.sc; if (!s) return; s.t += dt; s.fade = 1 - ss(4.7, 5.7, s.t); if (s.t > 2.8) { const to = s.x + D.dir * (s.hw * .8 + D.Lt + .5 * (w.H * 1.3 + 2)); if (D.dir * (to - w.xb) > 0) w.xb += D.dir * Math.min(Math.abs(to - w.xb), 30 * dt); } if (s.t > 5.7) w.sc = null;
+  const s = w.sc; if (!s) return; s.t += dt; s.fade = 1 - ss(4.7, 5.7, s.t); if (s.t > 2.8 && !s.small) { const to = s.x + D.dir * (s.hw * .8 + D.Lt + .5 * (w.H * 1.3 + 2)); if (D.dir * (to - w.xb) > 0) w.xb += D.dir * Math.min(Math.abs(to - w.xb), 30 * dt); } if (s.t > 5.7) w.sc = null;
 }
+const TOLD = (() => { try { return JSON.parse(localStorage.getItem("surfgame.told")) || {}; } catch (e) { return {}; } })(), told = k => { TOLD[k] = 1; try { localStorage.setItem("surfgame.told", JSON.stringify(TOLD)); } catch (e) { } };
 function planSection(dt) {
-  const w = R.w; if (R.t < 3 || G.auto) return; if (w.clT === undefined) w.clT = Math.random() < (G.real ? .75 : .35) ? rnd(8, 20) : 999; if (!w.sc && !w.scd && R.t > w.clT && R.p > 2 && R.p < 18 && D.dir * R.x < CLIFF_X - 80) { w.scd = 1; w.sc = { x: R.x + D.dir * (rnd(30, 35) + D.H * 1.6), hw: rnd(8, 12), t: 0, fade: 1 }; }
-  const s = w.sc, gap = s ? D.dir * (s.x - R.x) - s.hw : 99; R.dang = !!s && s.t > .35 && s.t < 4.7 && gap < 27 && gap > -2 * s.hw; if (R.dang && !R.dsaid) { R.dsaid = 1; UI.say("Closing out ahead", "", "bad"); }
+  const w = R.w; R.nx = R.nx === undefined ? (G.real ? rnd(4, 10) : rnd(9, 18)) : R.nx; if (R.t < 3 || G.auto) return; const room = D.dir * R.x < CLIFF_X - 80;
+  if (!w.sc && R.t > R.nx && R.p > 1.5 && R.p < 18 && room) { const big = !w.scd && R.t > 7 && Math.random() < (G.real ? .28 : .10); if (big) w.scd = 1; w.sc = big ? { x: R.x + D.dir * (rnd(30, 35) + D.H * 1.6), hw: rnd(8, 12), t: 0, fade: 1 } : { x: R.x + D.dir * (R.v * 2.9 + rnd(2, 6)), hw: rnd(2.8, 4.6), t: 0, fade: 1, small: 1 }; R.nx = R.t + (G.real ? rnd(6, 13) : rnd(12, 22)); }
+  const s = w.sc, gap = s ? D.dir * (s.x - R.x) - s.hw : 99; R.dang = !!s && !s.small && s.t > .35 && s.t < 4.7 && gap < 27 && gap > -2 * s.hw; const k = s && s.small ? "small" : "big";
+  if (s && s.t > .8 && gap < 27 && gap > 0 && !TOLD[k] && !R.tell) { R.tell = k; UI.say(s.small ? "A section closes" : "Closing out ahead", s.small ? "Go round it low, or over it with a floater" : "", "bad"); } if (R.tell && !s) { told(R.tell); R.tell = null; } // only explained the first time, after that you have to read the wave
+  if (s && s.small && !R.prone && !R.air && R.m > .60 && R.v > 4 && Math.sin(R.th) > -.5 && s.t > 1.7 && gap < .6 && gap > -1.4 * s.hw && !R.flo && !s.done) { s.done = 1; R.flo = { t: 0, x0: R.x, s, m: R.m }; if (Math.abs(R.rot) > .75) endTurn(); R.rot = 0; sfx.splash(.5); }
+}
+/* floater: over the breaking lip, light on the board, and down with it behind the section */
+function updateFloat(dt) {
+  const f = R.flo, w = R.w, s = f.s, dir = D.dir; f.t += dt; R.v = Math.max(3.6, R.v - 1.1 * dt); R.x += dir * R.v * .94 * dt; const c = section(w, R.x); R.p = c.p; R.th = damp(R.th, .10, 7, dt); R.om = 0; R.sn = 0; R.m = damp(R.m, .97, 7, dt); R.tube = 0; R.lipT = R.hi = R.lc = 0;
+  const past = dir * (R.x - s.x) > s.hw * .95 || w.sc !== s, down = dir * (inp.l - inp.r) < -.05 && f.t > .35; const e = ss(0, .3, f.t), q = lerp((1 - f.m) * faceW(c), .25 + .5 * c.a, e), P0 = [R.x, faceY(c, q) + .12 * c.a * c.H * e + .06 * Math.sin(f.t * 17) * e + chopY(R.x, crestZ(w, R.x) + q), crestZ(w, R.x) + q], F = V.norm([dir * Math.cos(R.th), Math.sin(R.th) * .5, .10]), N0 = V.norm([0, 1, .30]), N = V.norm(V.sub(N0, V.mul(F, V.dot(N0, F))));
+  f.y = f.y === undefined ? P0[1] : damp(f.y, P0[1], 12, dt); P0[1] = f.y; setBoard(P0, F, N); R.crouch = damp(R.crouch, .72, 7, dt); R.bank = damp(R.bank, 0, 7, dt); R.lead = damp(R.lead || 0, .35, 6, dt); R.tw = damp(R.tw, .25, 6, dt); R.hip = damp(R.hip || 0, .15, 5, dt); const u = V.norm(toBoard(V.norm(V.add(V.mul(actor.Y, .6), [0, .5, 0])))); actor.pose = poseStand(u, R.crouch, R.tw, .75, 0, G.t, { lead: R.lead, hip: R.hip }); actor.shade = 1; actor.shA = .6;
+  if (Math.random() < dt * 70) emit(Math.random() < .6 ? 0 : 1, V.add(P0, [rnd(-.8, .8), .05, rnd(0, .8)]), [rnd(-1, 1), rnd(.6, 2.2), D.c + rnd(0, 1.5)], Math.random() < .5 ? rnd(.12, .32) : .03, rnd(.4, .8), .6, .6, 6);
+  if (past || down || f.t > 3) { const L = Math.abs(R.x - f.x0); R.flo = null; R.gap = true; R.fgr = down && !past ? .8 : 1.0; R.m = .84; R.th = -.85; R.redir = 0; R.v = Math.max(R.v, 5.5); cam.shake = Math.max(cam.shake, .4); sfx.splash(.6); if (L > 2.5) award("flo", "Floater", 48 + L * 6); }
 }
 
 /* ---------------- score at the end of a ride, shown while the game goes on ---------------- */

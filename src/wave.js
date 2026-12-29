@@ -20,19 +20,21 @@ function derive() {
   D.lull = (12 + (SW.per - 6) * 3.8) * (G.real ? 1 : DIFF.easy.lull);                // calm between two sets, seconds
   D.sw = Math.max(4, D.c * SW.per * 0.17);         // width of the unbroken swell
   D.chop = lerp(1.5, 0.45, per);                   // short period = wind chop, long period = glassy
+  D.bump = 1 - .75 * ss(3.6, 6, D.H);              // how much the peak stands out: a huge wave is big everywhere
   D.Lp = D.Vp * Math.sqrt(2 * D.H / 9.8) * 1.05; D.Lt = 1.2 + D.H * 1.7 * ss(0.55, 1, D.lip);
 }
 let waves = [];
 /* A wave breaks where the water gets too shallow for its height: set waves far out, small ones close to the beach. */
 const breakZ = m => m > .8 ? LINEUP_Z - (m - 1) * 60 : lerp(-80, -138, clamp((m - .32) / .34, 0, 1));
 /* H = current height. base = full height, amp = fade-in far out at sea, dec = loss of height on the inside */
-function addWave(z, m = 1, x = 0) { const w = { z, z0: z, m, base: D.H * m, H: D.H * m, xb: x, grow: 0, on: 0, age: 0, sd: rnd(6.28), dec: 1, amp: 0, broken: false, bz: breakZ(m) }; waves.push(w); return w; }
+function addWave(z, m = 1, x = 0) { const w = { z, z0: z, m, base: D.H * m, H: D.H * m, xb: x, grow: 0, on: 0, age: 0, sd: rnd(6.28), dec: 1, amp: 0, wd: 7, bm: 0, v1: rnd(.94, 1.07), a1: rnd(.10, .24), f1: rnd(.45, .85), broken: false, bz: breakZ(m) }; waves.push(w); return w; }
 const crestZ = (w, x) => w.z + D.K * x;
 function section(w, x) {
-  const p = D.dir * (x - w.xb), k = Math.exp(-Math.pow(Math.max(p - 2, 0) / 17, 1.6)) * w.grow;
-  let kk = k, a = Math.min(1, w.on * 1.7) * D.lip * clamp(1 - p / D.Lp, 0, 1), b = ss(.45, 1, w.on) * ss(0, 1, (-p - D.Lt) / (w.H * 1.3 + 2)); const s = w.sc;
-  if (s) { const g = (1 - ss(s.hw * .55, s.hw, Math.abs(x - s.x))) * s.fade, g2 = (1 - ss(s.hw * .8, s.hw * 1.7, Math.abs(x - s.x))) * s.fade; kk = Math.max(k, g2 * SEC_STEEP(s.t)); a = Math.max(a, g * (.13 * SEC_STEEP(s.t) + .87 * SEC_LIP(s.t)) * D.lip); b = Math.max(b, g * SEC_FOAM(s.t)); } // a section ahead closes out
-  return { H: w.H * (0.38 + 0.62 * kk) * (1 - ss(285, 365, Math.abs(x))), st: 0.06 + 0.94 * kk, a: Math.max(a, 0.02 * kk), b, p };
+  /* the peak: full height from p = -wd to 2, falling off to both sides. Before it breaks wd is small, then it breaks away from the peak in both directions */
+  const p = D.dir * (x - w.xb), k = Math.exp(-Math.pow(Math.max(p - 2, 0) / 17, 1.6)) * Math.exp(-Math.pow(Math.max(-p - w.wd, 0) / 20, 1.6)) * w.grow, in1 = ss(-3, 4, p + w.wd), bump = .34 * w.bm * D.bump * Math.exp(-(p + 1) * (p + 1) / 130) * (1 - k) + .10 * D.bump * w.grow * Math.exp(-(p - 3.5) * (p - 3.5) / 22);
+  let kk = k, a = Math.min(1, w.on * 1.7) * D.lip * clamp(1 - p / D.Lp, 0, 1) * in1, b = ss(.45, 1, w.on) * ss(0, 1, (-p - D.Lt) / (w.H * 1.3 + 2)) * in1; const s = w.sc;
+  if (s) { const g = (1 - ss(s.hw * .55, s.hw, Math.abs(x - s.x))) * s.fade, g2 = (1 - ss(s.hw * .8, s.hw * 1.7, Math.abs(x - s.x))) * s.fade; kk = Math.max(k, g2 * SEC_STEEP(s.t)); a = Math.max(a, g * (.13 * SEC_STEEP(s.t) + .87 * SEC_LIP(s)) * D.lip); b = Math.max(b, g * SEC_FOAM(s)); } // a section ahead closes out
+  return { H: w.H * (0.38 + 0.62 * kk + bump) * (1 - ss(285, 365, Math.abs(x))), st: 0.06 + 0.94 * kk, a: Math.max(a, 0.02 * kk), b, p };
 }
 /* how hard white water hits: height, weaker near the beach and with a short period */
 const foamKick = (h, z) => h * lerp(.35, 1, ss(-35, -120, z)) * lerp(.55, 1.05, ss(8.5, 15, SW.per));
@@ -67,14 +69,14 @@ function faceFrame(w, x, m) {
 }
 /* Sets: four waves, one swell period apart, then a lull that is longer the longer the period. In the lull the smaller in-between waves keep coming at the same period and break on the inside. */
 const SET = { q: [] }, SPAWN_D = 225, SET_SIZE = 4, CLIFF_X = 205;
-const setSize = i => [1.08, 1.0, 1.05, .93][i % 4] * rnd(.97, 1.03);
+const setSize = i => [1.06, 1.0, 1.05, .95][i % 4] * rnd(.93, 1.07);
 const tween = () => G.real ? rnd(.42, .66) : rnd(.30, .42); // height of the in-between waves
-function queueSet(first) { let t = first; for (let i = 0; i < SET_SIZE; i++) { SET.q.push({ t, m: setSize(i) }); t += SW.per * rnd(.95, 1.05); } const end = t + D.lull; for (let u = t; u < end - SW.per * .6; u += SW.per * rnd(.93, 1.08)) SET.q.push({ t: u, m: tween() }); SET.end = end; }
+function queueSet(first) { let t = first; for (let i = 0; i < SET_SIZE; i++) { SET.q.push({ t, m: setSize(i) }); t += SW.per * rnd(.90, 1.10); } const end = t + D.lull; for (let u = t; u < end - SW.per * .6; u += SW.per * rnd(.93, 1.08)) SET.q.push({ t: u, m: tween() }); SET.end = end; }
 /* fill the ocean as if the swell had been running for a while; the next set wave reaches the line-up after eta seconds */
 function seedSea(eta) {
   waves = []; SET.q = []; SET.end = 0; const x = actor.pos[0]; queueSet(eta - SPAWN_D / D.c); const past = SET.q.filter(q => q.t < 0); SET.q = SET.q.filter(q => q.t >= 0);
   for (const q of past) put(q.m, -q.t); for (let u = eta - SPAWN_D / D.c - SW.per; u > -SPAWN_D / D.c - 30; u -= SW.per * rnd(.93, 1.08)) if (u < 0) put(tween(), -u);
-  function put(m, age) { const w = addWave(LINEUP_Z - SPAWN_D + age * D.c - D.K * x, m); w.z0 = LINEUP_Z - SPAWN_D - D.K * x; w.amp = ss(0, 105, w.z - w.z0); const zc = crestZ(w, x); if (zc > w.bz + 4) { w.grow = w.on = 1; w.broken = true; w.brT = 9; w.xb = x + D.dir * (14 + (zc - w.bz) / D.c * D.Vp); } w.H = w.base * w.amp; }
+  function put(m, age) { const w = addWave(LINEUP_Z - SPAWN_D + age * D.c - D.K * x, m); w.z0 = LINEUP_Z - SPAWN_D - D.K * x; w.amp = ss(0, 105, w.z - w.z0); const zc = crestZ(w, x); if (zc > w.bz + 4) { w.grow = w.on = 1; w.broken = true; w.brT = 9; w.wd = 999; w.xb = x + D.dir * (14 + (zc - w.bz) / D.c * D.Vp); } w.H = w.base * w.amp; }
   waves.sort((a, b) => b.z - a.z);
 }
 function updateSets(dt) { for (const q of SET.q) q.t -= dt; SET.end -= dt; while (SET.q.length && SET.q[0].t <= 0) addWave(LINEUP_Z - SPAWN_D - D.K * actor.pos[0], SET.q.shift().m); if (SET.end <= 0) queueSet(0); }
@@ -85,9 +87,11 @@ function updateWaves(dt) {
   for (const w of waves) {
     w.age += dt; w.z += D.c * dt; updateSection(w, dt); w.amp = Math.max(w.amp, ss(0, 105, w.z - w.z0)); const zc = crestZ(w, x);
     if (w.ridden) w.grow = Math.min(1, w.grow + dt * .8); else w.grow = Math.max(w.grow, ss(w.bz - 35 - SW.per * 3, w.bz - 5, zc));
-    if (!w.broken && w.tk) w.xb = damp(w.xb, w.px, 1.5, dt); else if (!w.broken) w.xb = x + D.dir * (sea && Math.abs(actor.pos[2] - w.bz) < 28 ? -7.5 : 14); // the peak forms next to a waiting surfer; seen from inside or from the beach it is already a white wall
-    if (zc > w.bz + 1.5 || w.ridden) { w.on = Math.min(1, w.on + dt / 1.4); w.broken = true; w.brT = (w.brT || 0) + dt; }
-    if (w.broken) { const cl = ss(CLIFF_X - 25, CLIFF_X + 5, D.dir * w.xb); w.xb += D.dir * D.Vp * dt * (R && R.w === w ? 1 - .5 * ss(.8, 1.35, Math.abs(R.th)) * ss(9, 3, R.p) - .45 * ss(6, 2, R.p) * (R.t - (R.snT || -9) < 1.6 ? 1 : 0) * (Math.abs(R.th) > 1.35 ? 0 : 1) : 1) * (0.4 + 0.6 * w.on) * (1 + 0.17 * Math.sin(w.age * 0.62 + w.sd) + 0.10 * Math.sin(w.age * 1.7 + w.sd * 2)) * (1 + 2.6 * cl); } // sections race and back off; in front of the cliff the wave closes out
+    w.bm = Math.max(w.bm, ss(w.bz - 115, w.bz - 62, zc)); // the bump shows long before the wave gets steep
+    const nr = sea && Math.abs(actor.pos[2] - w.bz) < 28; if (!w.broken && w.px === undefined && nr && zc > w.bz - 60) w.px = x + D.dir * (-7.5 + (G.real ? rnd(-10, 10) : rnd(-4, 4))); // same spot, but never exactly the same: paddle to the bump
+    if (!w.broken && (w.tk || w.px !== undefined)) w.xb = damp(w.xb, w.px, 1.5, dt); else if (!w.broken) w.xb = x + D.dir * (sea && Math.abs(actor.pos[2] - w.bz) < 28 ? -7.5 : 14); // the peak forms next to a waiting surfer; seen from inside or from the beach it is already a white wall
+    if (zc > w.bz + 1.5 || w.ridden) { w.on = Math.min(1, w.on + dt / 1.4); w.broken = true; w.brT = (w.brT || 0) + dt; w.wd = Math.min(999, w.wd + D.Vp * 2.2 * w.on * dt); if (w.sh) { const d = clamp(w.sh, -14 * dt, 14 * dt); w.sh -= d; w.xb += d; } }
+    if (w.broken) { const cl = ss(CLIFF_X - 25, CLIFF_X + 5, D.dir * w.xb); w.xb += D.dir * D.Vp * dt * (R && R.w === w ? 1 - .5 * ss(.8, 1.35, Math.abs(R.th)) * ss(9, 3, R.p) - .45 * ss(6, 2, R.p) * (R.t - (R.snT || -9) < 1.6 ? 1 : 0) * (Math.abs(R.th) > 1.35 ? 0 : 1) : 1) * (0.4 + 0.6 * w.on) * w.v1 * (1 + w.a1 * Math.sin(w.age * w.f1 + w.sd) + 0.10 * Math.sin(w.age * 1.7 + w.sd * 2)) * (1 + 2.6 * cl); } // sections race and back off; in front of the cliff the wave closes out
     if (zc > -60) w.dec *= Math.exp(-dt / Math.sqrt(D.pow) * lerp(.05, .28, ss(-60, -25, zc))); w.H = w.base * w.amp * w.dec;
   }
   waves = waves.filter(w => crestZ(w, x) < 4 && (w.H > 0.14 || w.amp < 1)); while (waves.length > 26) waves.splice(waves[0].ridden ? 1 : 0, 1);
