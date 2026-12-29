@@ -18,7 +18,7 @@ function planSection(dt) {
 /* ---------------- late take-off ----------------
    The lip is already falling when she jumps up. For a moment she drops through the air with the board under her feet, then tail and rail catch the face at the bottom and she turns in. Needs a good push; too late and she goes over the falls */
 function lateDrop(c, load) {
-  const fw = faceW(c), y0 = actor.pos[1], m1 = clamp(.30 - .02 * c.H, .16, .28), h = Math.max(.35, y0 - faceY(c, (1 - m1) * fw)); R.prone = false; R.pop = 0; R.tPop = R.t; R.held = 0; R.early = 0; R.sn = R.post = 0;
+  const fw = faceW(c), y0 = actor.pos[1], m1 = clamp(.30 - .02 * c.H, .16, .28), h = Math.max(.35, y0 - faceY(c, (1 - m1) * fw)); R.prone = false; R.dr = 1; R.pop = 0; R.tPop = R.t; R.held = 0; R.early = 0; R.sn = R.post = 0;
   R.drop = { t: 0, T: Math.max(.36, Math.sqrt(2 * h / 9.8) * 1.05), q0: (1 - R.m) * fw, q1: (1 - m1) * faceW(c), y0, h, m1, load, F: actor.Z.slice(), N: actor.Y.slice(), pose: actor.pose, bad: Math.random() < (G.real ? .75 : .25) * ss(.55, .90, c.a) * (1.15 - .55 * load) }; sfx.splash(.4); cam.shake = Math.max(cam.shake, .25);
 }
 const posePike = a => { const L = blendPose(a, poseStand([0, 1, 0], .8, 0, .2, 0, 0), 1); return Object.assign({}, L, { pel: [.02, .74, -.40], hipAx: V.norm([1, 0, .35]), sp: [0, .05, -.03], che: [0, .60, .06], shAx: [1, 0, .05], head: [0, .52, .27], look: [0, -.35, 1], haL: [.24, .07, .22], haR: [-.24, .07, .22], elL: [.7, .1, -.5], elR: [-.7, .1, -.5] }); };
@@ -28,6 +28,7 @@ function updateDrop(dt) {
   const Za = V.norm([dir * .25, -.62, .78]), Z = V.norm(u < .4 ? V.lerp(d.F, Za, ss(0, .4, u)) : V.lerp(Za, Zl, ss(.4, 1, u))), N0 = V.lerp(d.N, Nl, ss(.15, 1, u)); setBoard([R.x, y, crestZ(w, R.x) + q], Z, V.norm(V.sub(N0, V.mul(Z, V.dot(N0, Z)))));
   const up = V.norm(toBoard(V.norm(V.add(V.mul(actor.Y, .5), [0, .6, 0])))), st = poseStand(up, 1.02, 0, .95, 0, G.t), pk = posePike(d.pose || poseCobra(1, G.t)), air = Math.sin(Math.PI * u), po = u < .26 ? blendPose(d.pose || poseCobra(1, G.t), pk, ss(0, .20, u)) : blendPose(pk, st, ss(.26, .52, u)); /* over the lip: feet under her, hips high, both hands still on the rails, then she lets go */ const bk = ss(.42, .72, u), jo = .03 * Math.sin(G.t * 23) * bk; actor.pose = Object.assign({}, po, { pel: V.add(po.pel, [-.02 * bk, -.10 * bk, -.11 * bk]), che: V.add(po.che, [-.03 * bk, -.17 * bk, -.05 * bk]), head: V.add(po.head, [-.02 * bk, -.17 * bk, -.01 * bk]), haL: V.lerp(V.add(po.haL, [0, .14 * air, 0]), V.add(po.ftL, [.10, .20 + jo, .20]), bk), elL: V.lerp(po.elL, [1, .2, -.3], bk), haR: V.lerp(V.add(po.haR, [0, .18 * air, 0]), V.add(po.che, [-.40, .16 - jo, -.34]), bk), elR: V.lerp(po.elR, [-.6, .5, -.8], bk) }); /* as low as she can get: weight on the back foot, tail and toes so that the fins dig in, front hand down at the board, back arm out high */ actor.shade = 1; actor.shA = .5;
   for (let i = 0, N = Math.floor(dt * 150 + Math.random()); i < N; i++) { const pf = Math.random() < .55; emit(pf ? 0 : 1, V.add(V.mad(actor.pos, actor.Z, rnd(-1, -.5)), [rnd(-.3, .3), rnd(0, .4), rnd(-.5, 0)]), [rnd(-1.2, 1.2), rnd(.8, 3), D.c * rnd(.45, .9)], pf ? rnd(.14, .40) : rnd(.012, .035), rnd(.5, 1), pf ? .6 : .9, pf ? .8 : 0, pf ? 4 : 9.8); } // the water that comes down with her
+  if (u > .3 && lipContact(w)) { R.lc = (R.lc || 0) + dt; if (R.lc > (G.real ? .02 : .08)) { R.drop = null; lipHit("body"); return; } } else R.lc = 0;
   if (u < 1) return;
   if (d.bad) { R.drop = null; wipe("Over the falls", "A moment too late. Push earlier or with more power", true); return; }
   R.drop = null; R.O0 = null; R.nose = 0; R.pop = .62; R.m = 1 - q / faceW(c); R.th = -.62; R.om = 1.9; R.bank = .55; R.crouch = 1.06; R.fgr = 1.0; R.v = clamp(4.2 + Math.sqrt(19.6 * d.h) * .72, 6, 17); R.vz = D.c; cam.shake = Math.max(cam.shake, .5 + .05 * d.h); sfx.splash(.9); sfx.carve(1);
@@ -65,7 +66,7 @@ function updateKick(dt) {
   k.F = V.norm(V.lerp(k.F, F1, q)); k.N = V.norm(V.lerp(k.N, n, q)); const N = V.norm(V.sub(k.N, V.mul(k.F, V.dot(k.N, k.F)))); setBoard([k.p[0], k.p[1] + lerp(.02, -trimY(), ss(.2, 1, lie)), k.p[2]], k.F, N); const u = V.norm(toBoard([0, 1, 0]));
   k.cr = damp(k.cr, k.tl < 0 ? .7 : k.tl < .3 ? .95 : .45, 7, dt); actor.pose = lie <= 0 ? poseStand(u, k.cr, .1, .7 - .3 * ss(0, .8, k.tl), 0, G.t) : posePopup(1 - lie, u); actor.shade = 1; actor.shA = k.tl < 0 ? .5 : 1; P.x = k.p[0]; P.z = k.p[2];
   if (k.tl >= 0 && Math.random() < sp * dt * 5) emit(1, V.mad(k.p, k.F, -.8), [rnd(-.5, .5), rnd(.3, 1), rnd(-.5, .5)], .02, .4, .6);
-  if (lie >= 1) { const psi = Math.atan2(k.F[0], -k.F[2]), v = Math.max(1.4, sp); K = null; resetP({ x: k.p[0], z: clamp(k.p[2], -330, -14), psi, v, grace: .5 }); if (G.mode === "heat" && G.clock <= 0) setTimeout(() => UI.end(), 900); }
+  if (lie >= 1) { const psi = Math.atan2(k.F[0], -k.F[2]), v = Math.max(1.4, sp); K = null; resetP({ x: k.p[0], z: clamp(k.p[2], SEA_Z, coast(k.p[0]) - 14), psi, v, grace: .5 }); if (G.mode === "heat" && G.clock <= 0) setTimeout(() => UI.end(), 900); }
 }
 
 /* thrown high off a steep lip: the board flies away on its own, you drop into the water behind the wave */
@@ -105,11 +106,13 @@ function rideSpace(dt) { if (R.prone || R.air || R.pop < .7) { R.bh = 0; return;
 /* ---------------- the lip is heavy ----------------
    Head (or board) against the thrown lip: knocked off to the inside. Returns what was hit, or "" */
 function lipContact(w) {
-  if (!actor.pose || !actor.bodyM) return ""; const c = section(w, R.x), a = c.a; if (a < .30 || c.b > .4) return ""; const T = c.H * (1.12 + .40 * a), th0 = .12 * c.H, at = p => { const t = (p[2] - crestZ(w, p[0])) / T; return [t, c.H * (1 - t * t) + .05 * c.H * a - th0 * .8, a]; };
-  const h = M4.pt(actor.bodyM, V.add(actor.pose.head, [0, .08, 0])), [th, yh] = at(h); if (th > .16 && th < a && h[1] > yh + .20 && h[1] < yh + .9) return "head"; // head in the water of the lip
-  const b = actor.pos, tb = (b[2] - crestZ(w, b[0])) / T; if (a > .90 && tb > a * .90 && tb < a * 1.10 && b[1] < c.H * .3) return "board"; return ""; // where the lip comes down
+  if (!actor.pose || !actor.bodyM) return ""; const c0 = section(w, R.x); if (c0.b > .4 || (R.sn > 0 || R.post > 0) && c0.a < .62) return ""; // a snap against a lip that is only just feathering is a manoeuvre
+  /* the lip as it is drawn: a sheet from the crest over to its edge. How far is a point from it? */
+  const hit = (p, r) => { const c = section(w, p[0]), a = c.a; if (a < .30) return false; const T = c.H * (1.12 + .40 * a), t = (p[2] - crestZ(w, p[0])) / T; if (t < .25 || t > a) return false; const s = 2 * c.H * t / T, y = c.H * (1 - t * t) + .05 * c.H * a * Math.sin(Math.PI * Math.min(t / a * a * 1.6, 1)), d = (y - p[1]) / Math.sqrt(1 + s * s); return d > -r && d < .12 * c.H * (1 - .8 * t / a) + r; };
+  const q = actor.pose, M = actor.bodyM; if (hit(M4.pt(M, V.add(q.head, [0, .03, 0])), .07)) return "head"; if (hit(M4.pt(M, q.che), .06) || hit(M4.pt(M, q.pel), .06)) return "body";
+  for (const k of [-.45, 0, .45]) if (hit(V.mad(actor.pos, actor.Z, k), .03)) return "board"; return "";
 }
-function lipHit(kind) { const w = R.w, v = R.v; wipe(kind === "head" ? "Hit by the lip" : kind === "board" ? "The lip landed on you" : "Pushed back by the lip", kind === "head" ? TOUCH ? "Stay lower: hold ▲ to tuck" : "Stay lower: hold W to tuck" : kind === "board" ? "" : "Too late to get out here"); W.lip = w; W.v = [D.dir * v * .35, kind === "head" ? -2.4 : -1.2, D.c + 4.8]; W.brk = kind !== "head"; sfx.thud(); cam.shake = 1.8; G.slow = .35; }
+function lipHit(kind) { const w = R.w, v = R.v; wipe(kind === "head" ? "Hit by the lip" : kind === "board" || kind === "body" ? "The lip landed on you" : "Pushed back by the lip", kind === "head" ? TOUCH ? "Stay lower: hold ▲ to tuck" : "Stay lower: hold W to tuck" : kind === "board" || kind === "body" ? "" : "Too late to get out here"); W.lip = w; W.v = [D.dir * v * .35, kind === "head" ? -2.4 : -1.2, D.c + 4.8]; W.brk = kind !== "head"; sfx.thud(); cam.shake = 1.8; G.slow = .35; }
 
 /* ---------------- what happens to the board in heavy water ---------------- */
 const mkPart = lo => BT[lo ? "mT" : "mN"] || (BT[lo ? "mT" : "mN"] = mkBoard(Object.assign({}, BT, { cut: lo ? -1 : 1 })));

@@ -48,7 +48,7 @@ function resetP(o) { Object.assign(P, { psi: 0, v: 0, chg: -1, dive: -1, stuck: 
 /* carry on from where the surfer is */
 function resume(x, z) { resetP({ x, z: clamp(z, -330, -14), sit: G.state === "CARD" && W && W.clean ? 0 : 0 }); }
 function toLineup() { newBoard(); const eta = nextWaveIn(P.x, LINEUP_IDEAL); resetP({ x: SPOTS[D.si].x, z: LINEUP_IDEAL, sit: 1, idle: 9 }); P.stam = Math.max(P.stam, .7); actor.pos = [P.x, 0, P.z]; seedSea(clamp(eta, 7, 14)); seedCrowd(); cam.cut = true; UI.say("Line-up", "Turn to the beach and sprint when the wave comes"); }
-function toBeach() { newBoard(); const pt = SPOTS[D.si].point; resetP({ x: pt ? -392 : SPOTS[D.si].x, z: 5, psi: pt ? -.22 : 0 }); /* the point itself is a cliff: start on the sand next to it */ actor.pos = [P.x, 0, P.z]; G.state = "WALK"; P.wk = 9; P.gait = P.stride = 0; seedSea(24); seedCrowd(); cam.cut = true; }
+function toBeach() { newBoard(); const S = SPOTS[D.si]; resetP(S.run ? { x: 884, z: coast(884) + 6 } : { x: S.point ? -392 : S.x, z: 5, psi: S.point ? -.22 : 0 }); /* Rocks is a cliff: start on the sand next to it. The Point: walk out over the cobbles and jump in behind the peak */ actor.pos = [P.x, 0, P.z]; G.state = "WALK"; P.wk = 9; P.gait = P.stride = 0; seedSea(24); seedCrowd(); cam.cut = true; }
 const foamFront = (w, x) => { const c = section(w, x), l = crestZ(w, x), f = l + boreH(c.H, c.q) * 1.15 + .5; return c.b < .4 ? l + c.H * 1.35 * c.a : f; };
 const foamH = w => { const c = section(w, P.x); return boreH(c.H, c.q) * Math.max(c.b, c.a * .9); };
 const needDepth = w => clamp(.30 + .42 * foamH(w), .32, 1.25); // small foam: a shallow dive is enough
@@ -89,7 +89,7 @@ function popUp() {
 }
 /* a big wall of white water does not let you go even when the dive was good: medium = tumbled while holding on to the board, big = it may be torn away */
 function bigFoam(w, fh, dep, need) {
-  const s = fh * Math.sqrt(D.pow) * lerp(.55, 1, ss(-45, -115, P.z)) * clamp(need / dep, .6, 1.1), r = Math.random(); if (r > ss(.55, 1.0, s)) return false; const lose = Math.random() < .8 * ss(.95, 1.7, s);
+  const s = fh * Math.sqrt(D.pow) * lerp(.55, 1, ss(-45, -115, P.z - coast(P.x))) * clamp(need / dep, .6, 1.1), r = Math.random(); if (r > ss(.55, 1.0, s)) return false; const lose = Math.random() < .8 * ss(.95, 1.7, s);
   washed("", "", w, lose ? .7 : .5, { lost: lose, k: .5, grip: !lose, pitch: lose && dep < .8 && Math.random() < .35 }); spend(.02 + .02 * s); return true;
 }
 /* surfer sits where a set wave is about to break: he knows what is coming */
@@ -166,7 +166,7 @@ function updatePaddle(dt) {
     else if (c.st > .95 && c.H > 1.3 && G.real && Math.cos(P.psi) > -.3) { P.drag = 1.6 * D.pow * c.H * .6; cam.shake = .5; UI.say("Nearly sucked over", "Duck dive a steep wave before it breaks"); sfx.splash(.6); } }
   if (P.popT >= 0) { const t0 = P.popT; P.popT += dt; P.v = 2.8; if (t0 === 0) { const y = seaY(P.x, P.z); for (let i = 0; i < 16; i++) emit(i % 4 ? 1 : 0, [P.x + rnd(-.5, .5), y + .1, P.z + rnd(-.6, .8)], [rnd(-1.1, 1.1), rnd(.8, 2.4), rnd(-1.4, .4)], i % 4 ? rnd(.015, .045) : rnd(.12, .3), rnd(.6, 1), .85, i % 4 ? 0 : .5, i % 4 ? 9.8 : 5); } if (P.popT > .8) { P.popT = -1; sfx.splash(.3); } }
   P.thr = foam && !foam.hit ? { T: foam.T, d: foam.d, blue: false } : null; if (Math.cos(P.psi) > .2) for (const w of waves) { if (w.broken || w.ridden) continue; const s = P.z - .9 - crestZ(w, P.x), c = section(w, P.x); if (s > 0 && c.H > .8 && c.st > .5) { const T = s / (D.c + Math.max(0, P.v * Math.cos(P.psi))); if (T < 3.4 && (!P.thr || T < P.thr.T)) P.thr = { T, d: s, blue: true }; } }
-  P.lineup = Math.abs(P.x - SPOTS[D.si].x) < 60 && P.z < LINEUP_Z + 22 && P.z > LINEUP_Z - 26; P.x = clamp(P.x, BAY_L, BAY); P.z = Math.max(P.z, -330);
+  P.lineup = Math.abs(P.x - SPOTS[D.si].x) < 60 && P.z < LINEUP_Z + 22 && P.z > LINEUP_Z - 26; P.x = clamp(P.x, BAY_L, BAY); P.z = Math.max(P.z, SEA_Z);
   // a wave lifts the surfer from behind
   P.next = null; for (const w of waves) { if (w.ridden || w.on > .7 && section(w, P.x).b > .08) continue; const s = P.z - crestZ(w, P.x); if (s > -1 && (!P.next || s < P.next.s)) P.next = { w, s, T: s / D.c }; }
   { let b = null, bt = 99; for (const w of waves) { const s = P.z - crestZ(w, P.x), c = section(w, P.x); if (s < -2 || Math.max(c.H, w.broken ? 0 : w.base) < .55) continue; const t = s / D.c - (w.m > .8 ? 4 : 0); if (t < bt) { bt = t; b = w; } } // the peak of the next wave that matters: camera and head follow it
@@ -305,14 +305,14 @@ function updateRide(dt) {
   R.m = Math.min(R.m, .975);
   // tube
   const cover = D.lip > .72 && R.p < D.Lp * .12 && R.p > -(D.Lt + 1) && R.m < .86 && R.m > -.35; R.tube = damp(R.tube, cover ? 1 : 0, 5, dt); if (cover) { R.tubeT += dt; R.crT = 0; } else if (R.tubeT > 0) { R.crT = (R.crT || 0) + dt; if (R.crT > .35) { if (R.tubeT > .45) { bankTube(true); sfx.cheer(); for (let i = 0; i < 40; i++) emit(0, V.add(actor.pos, [-dir * 2, rnd(.3, 1.4), rnd(-1, 1)]), [dir * rnd(4, 10), rnd(-.3, 1), rnd(0, 2)], rnd(.3, .7), rnd(.6, 1.2), .35, 1.4, .5); } R.tubeT = 0; } }
-  if (!pr && R.t > 1.2 && !G.auto && !R.fgr) { const k = lipContact(w); R.lc = k ? (R.lc || 0) + dt : 0; if (R.lc > (k === "head" ? .16 : .10) * (G.real ? 1 : 2.5)) { lipHit(k); return; } }
+  if (!G.auto) { const k = lipContact(w); R.lc = k ? (R.lc || 0) + dt : 0; if (R.lc > (G.real ? .02 : .08)) { lipHit(k); return; } } // the lip touches her or the board: that is the end of the ride
   // endings
   const deep = D.lip > .72 ? -(D.Lt + .6) : -1.8; const wet = !R.fgr && (R.p < deep || c.b > .35), qf = (1 - R.m) * faceW(c), ff = Math.max(boreH(c.H, c.q) * 1.15 + .5, c.a * c.H * 1.45) + .15; R.run = false;
   if (wet && qf > ff) R.run = true; // in front of the white water, running for the beach
   else if (wet && R.m < .15 && Math.sin(R.th) < -.45) { const x = R.x, z = crestZ(w, x) + qf; closeRide("Outran the section", true); w.ridden = false; w.on = 1; R = null; resetP({ x, z, psi: Math.PI, v: D.c }); P.foamW = w; P.hit = w; P.fst = .8; return; }
   else if (wet) { wipe(SPOTS[D.si].v > 2 ? "Closed out" : "Caught by the foam", SPOTS[D.si].v > 2 ? "This spot throws over all at once" : c.b > .35 && R.p > 0 ? "A section closed out in front of you" : D.lip > .72 ? "Tuck (↑) to race out of the tube" : "Stay ahead of the curl"); return; }
   if (R.m > .84 && c.a > .5 && !R.fgr && R.redir <= 0 && !(R.sn > 0)) { R.hi = (R.hi || 0) + dt; if (R.hi > .5) { lipHit("lip"); return; } } else R.hi = 0;
-  if (G.state !== "RIDE" || !R) return; R.far = R.p > (FREE() ? 38 : 27) + (SPOTS[D.si].v > 1.1 ? 22 : 0) ? R.far + dt : 0; if (R.far > 1.6) { finish("Off the shoulder", true); return; } if (c.e < .25 && R.t > 2.5) { finish("Rode it to the channel", true); return; } if (crestZ(w, R.x) > -46) { finish("Rode it to the inside", true); return; }
+  if (G.state !== "RIDE" || !R) return; R.far = R.p > (FREE() ? 38 : 27) + (SPOTS[D.si].v > 1.1 ? 22 : 0) ? R.far + dt : 0; if (R.far > 1.6) { finish("Off the shoulder", true); return; } if (c.e < .25 && R.t > 2.5) { finish("Rode it to the channel", true); return; } if (crestZ(w, R.x) - coast(R.x) > -46) { finish("Rode it to the inside", true); return; }
   poseRide(dt, w, c);
 }
 /* the tail throws a fan of water up over the lip */
