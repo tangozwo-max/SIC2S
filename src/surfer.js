@@ -95,12 +95,13 @@ const sitF = u => ss(.30, .88, u), sitPitch = u => -.025 * ss(.12, .36, u) * ss(
 const poseLeap = () => ({ pel: [0, .40, -.30], hipAx: [1, 0, 0], che: [0, .56, .15], shAx: [1, 0, 0], sp: [0, -.03, 0], head: [0, .73, .32], look: [0, 0, 1], haL: [.24, .08, .30], haR: [-.24, .08, .30], ftL: [.26, .06, -1.02], ftR: [-.26, .06, -1.02], knL: [.5, -1, .3], knR: [-.5, -1, .3], elL: [1, .1, -.5], elR: [-1, .1, -.5], toL: [.1, -.1, -1], toR: [-.1, -.1, -1] });
 /* Back foot on the tail pad, square across the board, front foot in the middle.
    Riding stance. u = "up" for the body in board space, c = crouch 0 (nearly upright) .. 1 (deep), tw = chest turned (+ = to the left), arms 0..1 = how high the arms are held, tube 0..1.
-   o = {lead: where the front arm and the eyes already point, hip: how far the hips have followed, eF eB: arm height front/back, aF aB: arm direction, rF rB: how far the arms are stretched, lean, wide} */
+   o = {lead: where the front arm and the eyes already point, hip: how far the hips have followed, eF eB: arm height front/back, aF aB: arm direction, rF rB: how far the arms are stretched, lean, wide,
+   z: where the stance is on the board, .13 = normal: the front foot about two thirds of the way up the board, back = weight on the tail 0..1} */
 function poseStand(u, c, tw, arms, tube, t, o = {}) {
   const f3 = V.norm(V.sub([0, 0, 1], V.mul(u, u[2]))), l3 = V.cross(u, f3), dir = (r, up, f) => V.add(V.add(V.mul(l3, -r), V.mul(u, up)), V.mul(f3, f)); // r = to the rider's right
-  const face = a => dir(Math.cos(a), 0, Math.sin(a)), left = a => dir(-Math.sin(a), 0, Math.cos(a)), lead = o.lead === undefined ? tw : o.lead, hip = o.hip === undefined ? tw * .3 : o.hip, wd = o.wide || 1;
-  const ftL = [.055, .072, -.32 + .345 * wd], ftR = [.05, .080, -.32 - .345 * wd], mid = [0, .07, -.33], hF = face(.55 + hip * .42), cF = face(.88 + tw * .95), cL = left(.88 + tw * .95);
-  const pel = V.mad(V.mad(mid, u, .83 - .43 * c), hF, -.03 - .15 * c), lean = .16 + .66 * c + .12 * tube + (o.lean || 0), spine = V.norm(V.add(V.mul(u, Math.cos(lean)), V.mul(cF, Math.sin(lean)))), che = V.mad(pel, spine, .47);
+  const face = a => dir(Math.cos(a), 0, Math.sin(a)), left = a => dir(-Math.sin(a), 0, Math.cos(a)), lead = o.lead === undefined ? tw : o.lead, hip = o.hip === undefined ? tw * .3 : o.hip, wd = (o.wide || 1) * 1.12, z0 = o.z === undefined ? .13 : o.z, bk = o.back || 0;
+  const ftL = [.055, .072, -.32 + z0 + .345 * wd], ftR = [.05, .080, -.32 + z0 - .345 * wd], mid = [0, .07, -.30 + z0 - .17 * bk], hF = face(.55 + hip * .42), cF = face(.88 + tw * .95), cL = left(.88 + tw * .95);
+  const pel = V.mad(V.mad(mid, u, .83 - .43 * c), hF, -.03 - .15 * c), lean = .16 + .66 * c + .12 * tube - .22 * bk + (o.lean || 0), spine = V.norm(V.add(V.mul(u, Math.cos(lean)), V.mul(cF, Math.sin(lean)))), che = V.mad(pel, spine, .47);
   const head = V.add(V.mad(che, V.norm(V.add(V.mul(spine, .4), V.mul(u, .7))), .185), V.mul(f3, .045)), br = .03 * Math.sin(t * 2.1);
   // arms: loose, elbows a little bent, hands mostly between hip and chest. ang = direction seen from above (pi/2 = to the nose, 0 = to the right), el = up/down
   const arm = (s, ang, el, r) => V.add(V.add(V.mad(che, cL, s * .17), V.mul(spine, -.06)), V.add(V.mul(face(ang), r * Math.cos(el)), V.mul(u, r * Math.sin(el)))), tb = tube * .35;
@@ -108,16 +109,44 @@ function poseStand(u, c, tw, arms, tube, t, o = {}) {
   return { pel, hipAx: left(.55 + hip * .42), che, shAx: V.norm(V.add(cL, V.mul(u, -.06 + .10 * tw))), head, look: V.norm(V.add(V.mul(u, -.10), face(1.50 + lead * .75))), haL: arm(1, aF, eF, o.rF || .50), haR: arm(-1, aB, eB, o.rB || .47), ftL, ftR,
     knL: V.add(V.mul(hF, 1), V.mul(f3, .55)), knR: V.add(V.mul(hF, .85), V.mul(f3, .62)), elL: V.add(V.mul(u, -1), V.mul(cF, -.35)), elR: V.add(V.mul(u, -1), V.mul(f3, -.5)), toL: [-.93, 0, .36], toR: [-1, 0, 0] };
 }
+/* Weight on the front foot, for speed (arrow up), from photos of surfers racing through the tube: folded up small, hips and chest over the front foot, that shin upright, the back knee dropped in towards the front foot, hands low ahead of the knee.
+   grab 0..1 = backside in the tube: the back hand holds the outer rail, the front arm points into the wall with the elbow up */
+function poseDrive(u, b, grab, t) {
+  const f = V.norm(V.sub([0, 0, 1], V.mul(u, u[2]))), l = V.cross(u, f), at = (o, x, y, z) => V.add(o, V.add(V.add(V.mul(l, x), V.mul(u, y)), V.mul(f, z))), br = .010 * Math.sin(t * 2.6), O = [.03, .07, -.03]; // x = to the heels, y = up, z = to the nose
+  const make = g => { const pel = at(O, lerp(.11, .13, g), lerp(.37, .33, g), lerp(-.02, -.04, g)), sp = V.norm(at([0, 0, 0], lerp(-.34, -.42, g), lerp(.70, .62, g), .62)), che = V.mad(pel, sp, .46), cL = V.norm(at([0, 0, 0], lerp(.50, .72, g), lerp(-.05, .32, g), lerp(.80, .55, g))), head = at(che, -.03, .165, .085);
+    return { pel, hipAx: V.norm(at([0, 0, 0], .55, 0, .80)), che, shAx: cL, sp: V.mul(V.norm(at([0, 0, 0], .5, .5, -.5)), .04), head, look: V.norm(at([0, 0, 0], -.05, -.06, 1)),
+      haL: V.lerp(at(O, -.20, .36 + br, .56), at(O, .52, .62 + br, .50), g), elL: V.norm(at([0, 0, 0], lerp(.3, .1, g), lerp(-.9, .9, g), -.3)), haR: V.lerp(at(O, -.42, .34 - br, .26), [-.225, .055, .12], g), elR: V.norm(at([0, 0, 0], -.5, lerp(-.6, .3, g), -.7)) }; };
+  const p = make(grab);
+  return Object.assign({}, b, p, { ftL: [.045, .072, .235], ftR: [.05, .085, -.50], knL: V.norm(at([0, 0, 0], -.50, .35, .85)), knR: V.norm(at([0, 0, 0], -.62, -.45, .80)), toL: [-.88, 0, .46], toR: [-.90, 0, .42] });
+}
+/* Frontside, the right hand leads (regular foot): 1 poseFrontDrop: down the face folded up small, the leading hand reaches low towards the nose. 2 poseFrontBottom: she leans in, chest nearly level over the water, that hand flat on the water ahead of the shoulder, the other arm trailing back along the body.
+   3 poseArc: the hand swings up to the sky while the body gets long and the board shoots up the face, 4 and for the top turn on in an arc over to the left, like a dial turned counter-clockwise, hips and board follow */
+function poseFrontDrop(u, b, t) {
+  const f = V.norm(V.sub([0, 0, 1], V.mul(u, u[2]))), l = V.cross(u, f), at = (o, x, y, z) => V.add(o, V.add(V.add(V.mul(l, x), V.mul(u, y)), V.mul(f, z))), n3 = (x, y, z) => V.norm(at([0, 0, 0], x, y, z));
+  const pel = at([.05, .07, -.14], .10, .37, 0), che = V.mad(pel, n3(-.26, .58, .77), .46), cL = n3(.62, .22, .30);
+  return Object.assign({}, b, { pel, hipAx: n3(.60, 0, .78), che, shAx: cL, sp: V.mul(n3(.4, .7, -.4), .045), head: V.add(che, at([0, 0, 0], -.02, .15, .105)), look: n3(-.12, .02, 1),
+    haR: at([-.13, .07, .66 + .01 * Math.sin(t * 5)], 0, .13, 0), elR: n3(-.7, .1, -.5), haL: V.mad(V.mad(che, cL, .175), n3(.62, .06, -.62), .50), elL: n3(.2, -.8, -.5), knL: n3(-.50, .4, .82), knR: n3(-.65, -.3, .72), toL: [-.90, 0, .42], toR: [-.95, 0, .30] });
+}
+function poseFrontBottom(v, b, n, h, t) { // v = the real vertical in board space, n and h = the water next to the board: normal and distance below the board
+  const f = V.norm(V.sub([0, 0, 1], V.mul(v, v[2]))), l = V.cross(v, f), at = (o, x, y, z) => V.add(o, V.add(V.add(V.mul(l, x), V.mul(v, y)), V.mul(f, z))), n3 = (x, y, z) => V.norm(at([0, 0, 0], x, y, z)); // x = away from the wave, y = up, z = to the nose
+  const pel = at([0, 0, -.20], -.17, .43, 0), che = V.mad(pel, n3(-.46, .26, .84), .47), cL = n3(.74, .40, -.42), sR = V.mad(che, cL, -.175), p0 = at([0, 0, 0], -.66, 0, .60 + .015 * Math.sin(t * 5)); let hand = V.mad(p0, v, clamp((-h - V.dot(n, p0)) / Math.max(V.dot(n, v), .35), -.2, .6) + .03); const dl = V.sub(hand, sR), len = Math.hypot(...dl); if (len > .565) hand = V.mad(sR, dl, .565 / len);
+  return Object.assign({}, b, { pel, hipAx: n3(.55, .10, .80), che, shAx: cL, sp: V.mul(n3(.2, 1, -.1), .04), head: V.add(che, at([0, 0, 0], -.06, .10, .15)), look: n3(-.42, .22, .88),
+    haR: hand, elR: n3(-.5, .5, -.7), haL: V.mad(V.mad(che, cL, .175), n3(.24, -.06, -.95), .52), elL: n3(.7, .3, 0), knL: n3(-.60, .30, .80), knR: n3(-.70, -.25, .70), toL: [-.90, 0, .42], toR: [-.95, 0, .30] });
+}
+/* the leading arm: a = direction seen from above (0 = right, pi/2 = nose, pi = left), e = up; q 0..1 = how far the other arm has swung back */
+function poseArc(u, b, a, e, q) {
+  const f = V.norm(V.sub([0, 0, 1], V.mul(u, u[2]))), l = V.cross(u, f), n3 = (x, y, z) => V.norm(V.add(V.add(V.mul(l, x), V.mul(u, y)), V.mul(f, z))), dir = (g, k) => n3(-Math.cos(g) * Math.cos(k), Math.sin(k), Math.sin(g) * Math.cos(k));
+  return Object.assign({}, b, { haR: V.mad(V.mad(b.che, b.shAx, -.175), dir(a, e), .54), elR: n3(0, -.8, -.5), haL: V.mad(V.mad(b.che, b.shAx, .175), dir(lerp(2.0, 3.7, q), lerp(-.75, -.15, q)), .50), elL: n3(.3, -.8, -.4), look: dir(lerp(1.05, 2.0, q), lerp(.55, -.12, q)) });
+}
 /* In the air, from a photo: feet wide apart, the back foot in front of the tail pad, the front foot well forward, knees pulled up, hips hanging out over the heel side, chest folded down over the board, front hand next to the back foot, back arm over the tail */
 const poseAir = t => ({ pel: [.40, .40, -.10], hipAx: V.norm([.15, .10, 1]), che: [.27, .72, -.38], shAx: V.norm([.10, -.35, .85]), sp: [.06, .03, 0], head: [.10, .80, -.44], look: V.norm([-.72, -.45, .50]), haL: [-.02, .30 + .02 * Math.sin(t * 7), -.62], haR: [-.10, .62, -.98], elL: [.5, .4, -.6], elR: [.5, 1, -.3], ftL: [.04, .085, .34], ftR: [.02, .085, -.50], knL: V.norm([-.55, .75, .45]), knR: V.norm([-.6, .8, -.15]), toL: [-.95, 0, .30], toR: [-1, 0, .05] });
-/* Backside bottom turn, taken from a photo: sitting back over the heels, chest open to the beach, front arm straight down to the water next to the nose, back arm bent up with the hand at the forehead, eyes down the line.
-   Laid over the riding stance, so the feet stay where they are. b = the riding pose */
-function poseBackBottom(u, b, t) {
-  const f = V.norm(V.sub([0, 0, 1], V.mul(u, u[2]))), l = V.cross(u, f), at = (o, x, y, z) => V.add(o, V.add(V.add(V.mul(l, x), V.mul(u, y)), V.mul(f, z))), br = .012 * Math.sin(t * 2.3); // x = to the heels (wave side), y = up, z = to the nose
-  const pel = at([0, .07, -.34], .17, .37, 0), che = V.mad(pel, V.norm(at([0, 0, 0], -.20, .90, .34)), .47), cL = V.norm(at([0, 0, 0], .30, -.34, .90)), sL = V.mad(che, cL, .175), head = at(che, -.03, .185, .05);
-  return Object.assign({}, b, { pel, hipAx: V.norm(at([0, 0, 0], .45, 0, .90)), che, shAx: cL, sp: O3, head, look: V.norm(at([0, 0, 0], .30, .16, 1)),
-    haL: V.mad(sL, V.norm(V.sub([-.19, .13, .36 + br], sL)), .565), elL: V.norm(at([0, 0, 0], .5, .1, -1)), haR: V.mad(V.mad(che, cL, -.175), V.norm(at([0, 0, 0], -.12, .10 + br, -1)), .47), elR: V.norm(at([0, 0, 0], -.35, .9, -.2)),
-    knL: at([0, 0, 0], -.80, .25, .75), knR: at([0, 0, 0], -.75, .1, .60) });
+/* Backside bottom turn, from photos: sitting out over the heel rail like on a low chair, back to the wave, chest turned down the line, the front hand on the water on the wave side, the back arm stretched out behind at shoulder height, eyes down the line and up at the lip.
+   Only the board tips over, the upper body stays fairly upright: v = the real vertical in board space. The feet stay where they are. b = the riding pose, n and h = the water next to the board: normal and distance below the board */
+function poseBackBottom(v, b, n, h, t) {
+  const f = V.norm(V.sub([0, 0, 1], V.mul(v, v[2]))), l = V.cross(v, f), at = (o, x, y, z) => V.add(o, V.add(V.add(V.mul(l, x), V.mul(v, y)), V.mul(f, z))), n3 = (x, y, z) => V.norm(at([0, 0, 0], x, y, z)); // x = to the wave, y = up, z = to the nose
+  const pel = at([0, 0, -.17], .37, .33, 0), che = V.mad(pel, n3(.46, .84, .30), .47), cL = n3(.72, -.46, .52), sL = V.mad(che, cL, .175), p0 = at([0, 0, 0], .92, 0, .30 + .015 * Math.sin(t * 5)); let hand = V.mad(p0, v, clamp((-h - V.dot(n, p0)) / Math.max(V.dot(n, v), .35), -.2, .6) + .03); const dl = V.sub(hand, sL), len = Math.hypot(...dl); if (len > .565) hand = V.mad(sL, dl, .565 / len);
+  return Object.assign({}, b, { pel, hipAx: n3(.50, -.08, .86), che, shAx: cL, sp: O3, head: V.add(che, at([0, 0, 0], .0, .185, .05)), look: n3(.42, .12, 1),
+    haL: hand, elL: n3(-.2, .3, -1), haR: V.mad(V.mad(che, cL, -.175), n3(-.80, .10, -.58), .53), elR: n3(0, -.6, -.6), knL: n3(-.35, .75, .65), knR: n3(-.55, .45, .62) });
 }
 /* Backside off the lip, also from photos: tucked up low over the tail, chest turned to the nose, front arm thrown up high on the heel side, back arm stretched out to where the turn goes, and the eyes go there first */
 function poseBackTop(u, b, t) {

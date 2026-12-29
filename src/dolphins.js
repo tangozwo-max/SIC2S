@@ -28,6 +28,7 @@ function updateDolphins(dt) {
     const w = o.w, c = waves.includes(w) ? section(w, o.x) : null, gx = c && w.xb + D.dir * (R && R.w === w ? Math.max(17, R.p + 9) : 17); if (!c || o.t > 15 || crestZ(w, o.x) - coast(o.x) > (S.run ? -20 : -62) || c.e < .5 || w.H < .6) { o.st = o.n < 3 ? "PASS" : "AWAY"; o.t = o.n < 3 ? 1 : 0; } else { tx = clamp((gx - o.x) * 1.4 + D.dir * (w.broken ? D.Vp * .8 : 0), -11, 11); tz = clamp((crestZ(w, o.x) + faceW(c) * .62 - o.z) * 2.2 + D.c, -4, 12); high = 1.15; } }
   else { tx = o.dir * 2.5; tz = -6.5; high = .5; if (o.t > 26) { POD = null; return; } }
   o.vx = damp(o.vx, tx, 2.2, dt); o.vz = damp(o.vz, tz, 2.6, dt); o.x += o.vx * dt; o.z += o.vz * dt;
+  if (!isFinite(o.x + o.z)) { POD = null; return; }
   const near = 1 / (1 + Math.pow(Math.hypot(o.x - actor.pos[0], o.z - actor.pos[2]) / 22, 2));
   if (!o.told && Math.hypot(o.x - P.x, o.z - P.z) < 45) { o.told = 1; UI.say("Dolphins!", "", "good"); }
   if (o.t > (o.ch || 1.5)) { o.ch = o.t + rnd(1.5, 4); sfx.dolphin(near * .5); }
