@@ -18,7 +18,7 @@ Open `index.html` in a browser (needs WebGL 2). No build step, no libraries, no 
 | `src/voices.js` | Recorded shouts, conversations, cheers, breathing and coughing (mp3 as text). Which clip is used when: `SAY`, `TEMPER` (angry, by language) and `CHEER` in `src/audio.js`. Open `sounds.html` to listen to every clip |
 | `src/music.js`, `music/` | Background music (made with Suno). Tracks are listed in `TRACKS`, loudness in `MUSIC_VOL` |
 | `src/student.js` | The surf student on the yellow foam board: about one in five of the others, at most four |
-| `src/student.js` (coach) | `makeCoach`, `updateCoach`: red lycra, sits with the students. Texts and names of the sound clips in `COACH` |
+| `src/student.js` (coach) | `makeCoach`, `updateCoach`: red lycra, sits with the students. `co_go1`, `co_go2` = he cheers on a student who takes a wave (texts of the bubbles in `COACH`), `co_chat` = he explains something in the pauses (`coachLesson`) |
 | `src/menu.js` | arcade start: cliff view (`scene`, `view`), main menu and setup (`ROWS`, `step`), showroom with the board (`draw`), kiosk mode after 25 s without input (`wait`, `attract`) |
 | `src/dolphins.js` | A pod of dolphins about every 20 minutes (`?dolphins`: after a few seconds) |
 | `src/birds.js` | Brown pelicans: 2 to 5 of them glide in front of a wave until it breaks, then turn away to the next one |

@@ -189,7 +189,7 @@ function sorryPose(n, pose, at) { const k = ss(.25, .6, n.hs) * ss(2.7, 2.2, n.h
 let PSI = 0, PD = 1; // where you are and which way you would go
 function crowdStep(dt) {
   eachDir(() => { for (const w of waves) if (w.m > .8 && !w.ask && !w.broken && crestZ(w, peakX()) > LINEUP_Z - 135) chooseTaker(w); for (const w of waves) if (w.m > .8 && !w.broken) contest(w, dt); });
-  const d0 = D.dir; for (const n of crowd) { setDir(n.dir); n.t += dt; if (n.stu) updateStudent(n, dt); else if (n.st === "RIDE") crowdRide(n, dt); else if (n.st === "WIPE") crowdWipe(n, dt); else { crowdPaddle(n, dt); if (n.coach) updateCoach(n, dt); } } setDir(d0);
+  const d0 = D.dir; for (const n of crowd) { setDir(n.dir); n.t += dt; if (n.stu) { updateStudent(n, dt); if (n.hear) { const o = n.hear; n.hear = null; if (n.st === "SIT" && n.sit > .9 && o.pos && n.pose && n.X) n.pose = glance(n, n.pose, .95, [o.pos[0], o.pos[1] + .6 + .10 * Math.max(0, Math.sin(n.t * 1.1 + n.i)) * Math.sin(n.t * 7), o.pos[2]]); } } else if (n.st === "RIDE") crowdRide(n, dt); else if (n.st === "WIPE") crowdWipe(n, dt); else { crowdPaddle(n, dt); if (n.coach) updateCoach(n, dt); } } setDir(d0);
 }
 function updateCrowd(dt) {
   PSI = D.si; PD = D.dir; for (const s of SPOTS) if (s.i !== PSI && s.crowd.length) { s.hd = (s.hd || 0) + dt; if ((++s.hn || (s.hn = s.i)) % 3 === 0) { const h = s.hd; s.hd = 0; inSpot(s.i, 0, () => crowdStep(h)); } } // far away: a third of the steps is enough
