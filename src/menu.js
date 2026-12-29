@@ -3,7 +3,7 @@
    G.menu = the cliff scene is running, G.title = no game is running (menu or kiosk). */
 const MENU = {
   page: "main", mode: "free", sel: 0, idle: 0, wait: 25, spin: 0, slide: 1, kiosk: false, dirty: 0,
-  ROWS: ["level", "ft", "per", "ang", "crowd", "look", "go"], LEVELS: ["easy", "real", "expert"], TIMES: ["morning", "midday", "sunset"],
+  ROWS: ["level", "spot", "ft", "per", "wind", "crowd", "look", "go"], LEVELS: ["easy", "real", "expert"], TIMES: ["morning", "midday", "sunset"],
   level: () => !G.real ? 0 : G.xp ? 2 : 1,
   // ---- pages
   open(page, mode) {
@@ -12,33 +12,34 @@ const MENU = {
   },
   /* waves, birds and surfers for the view from the cliff */
   scene(sea) {
-    R = W = K = B = null; trail = []; parts.length = 0; P.wm = P.under = P.swim = P.tr = P.pv = P.foam = P.next = null; P.x = -D.dir * 90; P.z = 40; actor.board = actor.pose = actor.leash = null; actor.shA = 0; actor.pos = [-D.dir * 90, 0, -30];
-    if (sea) { seedSea(9); cam.cut = true; } seedCrowd(); talkT = 1e9; for (const n of crowd) if (n.st === "OUT" && !n.stu) n.z = n.home.z; this.key0 = this.keyNow(); this.cr0 = crowdN() + "," + this.level();
+    R = W = K = B = null; trail = []; parts.length = 0; P.wm = P.under = P.swim = P.tr = P.pv = P.foam = P.next = null; enter(SW.spot, SPOTS[SW.spot].dirs[0]); P.x = SPOTS[D.si].x; P.z = 40; actor.board = actor.pose = actor.leash = null; actor.shA = 0; actor.pos = [P.x, 0, -30];
+    if (sea) seedSea(9); seedCrowd(); talkT = 1e9; for (const n of crowd) if (n.st === "OUT" && !n.stu) n.z = n.home.z; this.key0 = this.keyNow(); this.cr0 = this.crNow();
   },
-  keyNow: () => [SW.ft, SW.per, SW.ang].join(), changed() { this.dirty = .45; },
+  keyNow: () => [SW.ft, SW.per].join(), crNow() { return [crowdN(), this.level(), SW.spot].join(); }, changed() { this.dirty = .45; },
   view(dt) { // standing on the headland at the end of the bay
-    const s = D.dir, t = G.t, a = Math.min(RW / RH, 1.9), n = ss(1.5, .7, a); cam.eye = [-s * lerp(262 + 3 * Math.sin(t * .07), 300, n), lerp(36, 46, n) + .5 * Math.sin(t * .11), lerp(-84, -70, n)]; cam.at = [-s * (62 + 4 * Math.sin(t * .05)), lerp(6, -46, n), lerp(-72, -150, n)]; cam.fov = lerp(.85, .80, n); cam.roll = 0; cam.shake = 0; cam.last = null;
-    this.spin += dt; this.slide = damp(this.slide, 0, 7, dt); if (this.dirty > 0 && (this.dirty -= dt) <= 0) { if (this.keyNow() !== this.key0) this.scene(true); else if (crowdN() + "," + this.level() !== this.cr0) this.scene(false); }
+    const S = SPOTS[SW.spot], s0 = S.dirs.length > 1 ? S.x > 0 ? -1 : 1 : S.dirs[0], s = (S.x - s0 * 172 > 500 || S.x - s0 * 172 < -620) ? -s0 : s0, t = G.t, a = Math.min(RW / RH, 1.9), n = ss(1.5, .7, a), first = !this.on; this.on = 1; if (first) { this.vx = S.x; this.vs = s; } this.vx = damp(this.vx, S.x, 1.6, dt); this.vs = damp(this.vs, s, 1.6, dt); // glides along the beach to the chosen break
+    const q = Math.abs(this.vs), ex = this.vx - this.vs * lerp(172 + 3 * Math.sin(t * .07), 200, n); cam.eye = [ex, lerp(36, 46, n) + .5 * Math.sin(t * .11) + 14 * (1 - q), lerp(-84, -70, n) + 95 * (1 - q)]; cam.at = [this.vx + this.vs * (28 + 4 * Math.sin(t * .05)), lerp(6, -46, n) - 22 * (1 - q), lerp(-72, -150, n) - 60 * (1 - q)]; cam.fov = lerp(.85, .80, n); cam.roll = 0; cam.shake = 0; cam.last = null;
+    this.spin += dt; this.slide = damp(this.slide, 0, 7, dt); if (this.dirty > 0 && (this.dirty -= dt) <= 0) { if (this.keyNow() !== this.key0) this.scene(true); else if (this.crNow() !== this.cr0) this.scene(false); }
   },
   tick() { const t = performance.now() / 1000, d = Math.min(t - (this.lt || t), 2); this.lt = t; if (!G.title) return; if (!this.kiosk && (this.idle += d) > this.wait) this.attract(); },
-  attract() { this.kiosk = true; G.menu = false; document.body.className = "title kiosk"; startAuto(); },
-  go() { UI.start(this.mode); },
+  attract() { this.kiosk = true; G.menu = false; this.on = 0; document.body.className = "title kiosk"; startAuto(); },
+  go() { this.on = 0; UI.start(this.mode); },
   // ---- setup rows
-  val(k) { return k === "level" ? ["Beginner", "Advanced", "Expert"][this.level()] : k === "crowd" ? String(crowdN() || "Nobody") : k === "look" ? look.name : k === "ft" ? $("vFt").textContent : k === "per" ? $("vPer").textContent : $("vAng").textContent; },
-  part(k) { return k === "level" ? (this.level() + 1) / 3 : k === "ft" ? (SW.ft - 3) / 12 : k === "per" ? (SW.per - 6) / 12 : k === "ang" ? (SW.ang + 45) / 90 : k === "crowd" ? crowdN() / 24 : (this.TIMES.findIndex(q => LOOKS[q] === look) + 1) / 3; },
+  val(k) { return k === "level" ? ["Beginner", "Advanced", "Expert"][this.level()] : k === "crowd" ? String(crowdN() || "Nobody") : k === "look" ? look.name : k === "ft" ? $("vFt").textContent : k === "wind" ? $("vWi").textContent : k === "spot" ? SPOTS[SW.spot].name : $("vPer").textContent; },
+  part(k) { return k === "level" ? (this.level() + 1) / 3 : k === "ft" ? (SW.ft - 3) / 12 : k === "per" ? (SW.per - 6) / 12 : k === "wind" ? (SW.wind * 2 + 3) / 5 : k === "spot" ? (SW.spot + 1) / SPOTS.length : k === "crowd" ? crowdN() / 24 : (this.TIMES.findIndex(q => LOOKS[q] === look) + 1) / 3; },
   set(k, v) { // v = position 0..1 on the bar
-    if (k === "level") this.setLevel(clamp(Math.floor(v * 3), 0, 2)); else if (k === "look") look = LOOKS[this.TIMES[clamp(Math.floor(v * 3), 0, 2)]]; else { const [id, a, b] = { ft: ["sFt", 3, 15], per: ["sPer", 6, 18], ang: ["sAng", -45, 45], crowd: ["sCr", 0, 24] }[k]; let q = Math.round(lerp(a, b, clamp(v, 0, 1))); if (k === "ang") q = Math.round(q / 5) * 5; $(id).value = q; this.apply(k); } this.changed(); this.show();
+    if (k === "level") this.setLevel(clamp(Math.floor(v * 3), 0, 2)); else if (k === "wind") { SW.wind = clamp(Math.floor(v * 5), 0, 4) / 2 - 1; settings(); } else if (k === "spot") { SW.spot = clamp(Math.floor(v * SPOTS.length), 0, SPOTS.length - 1); settings(); } else if (k === "look") look = LOOKS[this.TIMES[clamp(Math.floor(v * 3), 0, 2)]]; else { const [id, a, b] = { ft: ["sFt", 3, 15], per: ["sPer", 6, 18], crowd: ["sCr", 0, 24] }[k]; let q = Math.round(lerp(a, b, clamp(v, 0, 1))); $(id).value = q; this.apply(k); } this.changed(); this.show();
   },
   apply(k) { if (k === "crowd") G[G.real ? "cnR" : "cnE"] = +$("sCr").value; settings(); },
   setLevel(i) { if (i === this.level()) return; this.slide = i > this.level() ? 1 : -1; G.real = i > 0; G.xp = i === 2; settings(); },
   step(k, d) {
-    if (k === "go") return; if (k === "level") this.setLevel((this.level() + d + 3) % 3); else if (k === "look") look = LOOKS[this.TIMES[(this.TIMES.findIndex(q => LOOKS[q] === look) + d + 3) % 3]];
-    else { const e = $({ ft: "sFt", per: "sPer", ang: "sAng", crowd: "sCr" }[k]); let v = +e.value + d * (k === "ang" ? 5 : 1); if (k === "ang" && Math.abs(v) < 10) v = 10 * d; e.value = v; this.apply(k); } this.changed(); this.show();
+    if (k === "go") return; if (k === "level") this.setLevel((this.level() + d + 3) % 3); else if (k === "wind") { SW.wind = clamp(SW.wind + d * .5, -1, 1); settings(); } else if (k === "spot") { SW.spot = (SW.spot + d + SPOTS.length) % SPOTS.length; settings(); } else if (k === "look") look = LOOKS[this.TIMES[(this.TIMES.findIndex(q => LOOKS[q] === look) + d + 3) % 3]];
+    else { const e = $({ ft: "sFt", per: "sPer", crowd: "sCr" }[k]); e.value = +e.value + d; this.apply(k); } this.changed(); this.show();
   },
   show() {
     const L = [...document.querySelectorAll(this.page === "set" ? "#mSet [data-row]" : this.page === "main" ? "#mMain button" : "#mKeys button")]; this.sel = clamp(this.sel, 0, Math.max(L.length - 1, 0)); L.forEach((e, i) => e.classList.toggle("sel", i === this.sel));
     for (const e of document.querySelectorAll("#mSet [data-row]")) { const k = e.dataset.row; if (k === "go") continue; e.querySelector("b").textContent = this.val(k); e.querySelector("i").style.width = this.part(k) * 100 + "%"; }
-    if (this.page === "set") { const k = this.ROWS[this.sel]; $("mInfo").textContent = k === "crowd" ? $("cDesc").textContent : k === "ft" || k === "per" || k === "ang" ? $("sDesc").textContent : k === "look" ? "Where the sun stands" : $("mDesc").textContent; const s = L[this.sel]; if (s && s.scrollIntoView) s.scrollIntoView({ block: "nearest" }); }
+    if (this.page === "set") { const k = this.ROWS[this.sel]; $("mInfo").textContent = k === "crowd" ? $("cDesc").textContent : k === "wind" ? WINDS[Math.round(SW.wind * 2) + 2][1] : k === "spot" ? SPOTS[SW.spot].kind + ". " + SPOTS[SW.spot].text : k === "ft" || k === "per" ? $("sDesc").textContent : k === "look" ? "Where the sun stands" : $("mDesc").textContent; const s = L[this.sel]; if (s && s.scrollIntoView) s.scrollIntoView({ block: "nearest" }); }
     const b = MYBOARDS[this.LEVELS[this.level()]]; $("bName").textContent = b.name; $("bLev").textContent = this.val("level"); [["stT", b.turn / 1.65], ["stS", [.62, .78, .95][this.level()]], ["stP", [1, .72, .5][this.level()]], ["stD", b.duck / 1.15], ["stG", b.sail / 1.7]].forEach(([i, v]) => $(i).style.width = Math.max(v, .06) * 100 + "%");
   },
   // ---- input. Returns true when the key was used here
@@ -59,7 +60,7 @@ const MENU = {
     document.querySelectorAll("#mSet [data-row]").forEach((e, i) => {
       const k = e.dataset.row; e.addEventListener("pointerdown", () => { this.sel = i; this.show(); }); if (k === "go") return; const bar = e.querySelector("u"), at = v => { const r = bar.getBoundingClientRect(); this.set(k, (v.clientX - r.left) / r.width); }; let dn = false;
       bar.addEventListener("pointerdown", v => { dn = true; try { bar.setPointerCapture(v.pointerId); } catch (_) { } at(v); }); bar.addEventListener("pointermove", v => { if (dn) at(v); }); for (const n of ["pointerup", "pointercancel"]) bar.addEventListener(n, () => dn = false);
-      e.querySelectorAll("button").forEach((b, j) => { let t = 0; const d = j ? 1 : -1, stop = () => clearTimeout(t), rep = () => { this.step(k, d); t = setTimeout(rep, 90); }; b.addEventListener("pointerdown", () => { stop(); this.step(k, d); if (k !== "level" && k !== "look") t = setTimeout(rep, 420); }); for (const n of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(n, stop); b.addEventListener("click", v => { if (!v.detail) this.step(k, d); }); }); // click without a pointer = screen reader or keyboard
+      e.querySelectorAll("button").forEach((b, j) => { let t = 0; const d = j ? 1 : -1, stop = () => clearTimeout(t), rep = () => { this.step(k, d); t = setTimeout(rep, 90); }; b.addEventListener("pointerdown", () => { stop(); this.step(k, d); if (k !== "level" && k !== "look" && k !== "spot" && k !== "wind") t = setTimeout(rep, 420); }); for (const n of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(n, stop); b.addEventListener("click", v => { if (!v.detail) this.step(k, d); }); }); // click without a pointer = screen reader or keyboard
     });
   },
   // ---- showroom: the board stands on a small podium and turns, she stands next to it

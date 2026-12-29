@@ -9,8 +9,8 @@ function updateSection(w, dt) {
 }
 const TOLD = (() => { try { return JSON.parse(localStorage.getItem("surfgame.told")) || {}; } catch (e) { return {}; } })(), told = k => { TOLD[k] = 1; try { localStorage.setItem("surfgame.told", JSON.stringify(TOLD)); } catch (e) { } };
 function planSection(dt) {
-  const w = R.w; R.nx = R.nx === undefined ? (G.real ? rnd(4, 10) : rnd(9, 18)) : R.nx; if (R.t < 3 || G.auto) return; const room = D.dir * R.x < CLIFF_X - 80;
-  if (!w.sc && R.t > R.nx && R.p > 1.5 && R.p < 18 && room) { const big = !w.scd && R.t > 7 && Math.random() < (G.real ? .28 : .10); if (big) w.scd = 1; w.sc = big ? { x: R.x + D.dir * (rnd(30, 35) + D.H * 1.6), hw: rnd(8, 12), t: 0, fade: 1 } : { x: R.x + D.dir * (R.v * 2.9 + rnd(2, 6)), hw: rnd(2.8, 4.6), t: 0, fade: 1, small: 1 }; R.nx = R.t + (G.real ? rnd(6, 13) : rnd(12, 22)); }
+  const w = R.w; R.nx = R.nx === undefined ? (G.real ? rnd(4, 10) : rnd(9, 18)) : R.nx; if (R.t < 3 || G.auto) return; const sec = SPOTS[D.si].sec, room = sec && D.dir * R.x < D.end - 62;
+  if (!w.sc && R.t > R.nx && R.p > 1.5 && R.p < 18 && room) { const big = !w.scd && R.t > 7 && Math.random() < (G.real ? .28 : .10) * sec; if (big) w.scd = 1; w.sc = big ? { x: R.x + D.dir * (rnd(30, 35) + D.H * 1.6), hw: rnd(8, 12), t: 0, fade: 1 } : { x: R.x + D.dir * (R.v * 2.9 + rnd(2, 6)), hw: rnd(2.8, 4.6), t: 0, fade: 1, small: 1 }; R.nx = R.t + (G.real ? rnd(6, 13) : rnd(12, 22)) / Math.sqrt(sec); }
   const s = w.sc, gap = s ? D.dir * (s.x - R.x) - s.hw : 99; R.dang = !!s && !s.small && s.t > .35 && s.t < 4.7 && gap < 27 && gap > -2 * s.hw; const k = s && s.small ? "small" : "big";
   if (s && s.t > .8 && gap < 27 && gap > 0 && !TOLD[k] && !R.tell) { R.tell = k; UI.say(s.small ? "A section closes" : "Closing out ahead", s.small ? "Go round it low, or over it with a floater" : "", "bad"); } if (R.tell && !s) { told(R.tell); R.tell = null; } // only explained the first time, after that you have to read the wave
   if (s && s.small && !R.prone && !R.air && R.m > .60 && R.v > 4 && Math.sin(R.th) > -.5 && s.t > 1.7 && gap < .6 && gap > -1.4 * s.hw && !R.flo && !s.done) { s.done = 1; R.flo = { t: 0, x0: R.x, s, m: R.m }; if (Math.abs(R.rot) > .75) endTurn(); R.rot = 0; sfx.splash(.5); }
@@ -47,7 +47,7 @@ function updateKick(dt) {
   k.F = V.norm(V.lerp(k.F, F1, q)); k.N = V.norm(V.lerp(k.N, n, q)); const N = V.norm(V.sub(k.N, V.mul(k.F, V.dot(k.N, k.F)))); setBoard([k.p[0], k.p[1] + lerp(.02, -TRIM, ss(.2, 1, lie)), k.p[2]], k.F, N); const u = V.norm(toBoard([0, 1, 0]));
   k.cr = damp(k.cr, k.tl < 0 ? .7 : k.tl < .3 ? .95 : .45, 7, dt); actor.pose = lie <= 0 ? poseStand(u, k.cr, .1, .7 - .3 * ss(0, .8, k.tl), 0, G.t) : posePopup(1 - lie, u); actor.shade = 1; actor.shA = k.tl < 0 ? .5 : 1; P.x = k.p[0]; P.z = k.p[2];
   if (k.tl >= 0 && Math.random() < sp * dt * 5) emit(1, V.mad(k.p, k.F, -.8), [rnd(-.5, .5), rnd(.3, 1), rnd(-.5, .5)], .02, .4, .6);
-  if (lie >= 1) { const psi = Math.atan2(k.F[0], -k.F[2]), v = Math.max(1.4, sp); K = null; resetP({ x: k.p[0], z: clamp(k.p[2], -290, -14), psi, v, grace: .5 }); if (G.mode === "heat" && G.clock <= 0) setTimeout(() => UI.end(), 900); }
+  if (lie >= 1) { const psi = Math.atan2(k.F[0], -k.F[2]), v = Math.max(1.4, sp); K = null; resetP({ x: k.p[0], z: clamp(k.p[2], -330, -14), psi, v, grace: .5 }); if (G.mode === "heat" && G.clock <= 0) setTimeout(() => UI.end(), 900); }
 }
 
 /* thrown high off a steep lip: the board flies away on its own, you drop into the water behind the wave */
@@ -95,7 +95,7 @@ function lipHit(kind) { const w = R.w, v = R.v; wipe(kind === "head" ? "Hit by t
 
 /* ---------------- what happens to the board in heavy water ---------------- */
 const mkPart = lo => BT[lo ? "mT" : "mN"] || (BT[lo ? "mT" : "mN"] = mkBoard(Object.assign({}, BT, { cut: lo ? -1 : 1 })));
-function newBoard() { pickBoard(!G.real ? "easy" : G.xp ? "expert" : "real"); P.fateT = 0; P.brk = P.loose = P.noB = P.noLeash = 0; P.nose = null; }
+function newBoard() { pickBoard(!G.real ? "easy" : G.xp ? "expert" : "real"); P.fateT = 0; P.brk = P.loose = P.noB = P.noLeash = P.ding = P.bru = 0; P.nose = null; }
 /* k = how directly the wave hit it */
 function boardFate(w, k) {
   if (!G.real || P.brk || P.loose || !w || G.t < (P.fateT || 0)) return ""; P.fateT = G.t + 12; // one hard hit counts once
@@ -106,10 +106,29 @@ const FATE = { brk: ["Board broken in two", "You only have the tail half – get
 /* pieces and lost boards drift in with every wave */
 function driftBoards(dt) {
   const push = (o, x, z) => { let v = foamPull(o[x], o[z], .8) / Math.max(DF().drag, .3); // a board weighs nothing: white water keeps it in front of itself for a very long way, a steep blue wave slides it along for a while
-    for (const w of waves) { const c = section(w, o[x]), s = o[z] - crestZ(w, o[x]); if (c.b > .4 && c.H > .3 && s > -1.5 && s < boreH(c.H, c.p) * 1.2 + 2) v = Math.max(v, D.c * lerp(.93, .995, ss(.3, 1.1, boreH(c.H, c.p)))); else if (c.b < .4 && c.H > .6 && c.st > .4 && s > 0 && s < faceW(c) * .8) v = Math.max(v, D.c * lerp(.55, .93, ss(.4, .95, c.st))); } o[z] = Math.min(o[z] + v * dt, 3.5); return v; };
+    for (const w of waves) { const c = section(w, o[x]), s = o[z] - crestZ(w, o[x]); if (c.b > .4 && c.H > .3 && s > -1.5 && s < boreH(c.H, c.q) * 1.2 + 2) v = Math.max(v, D.c * lerp(.93, .995, ss(.3, 1.1, boreH(c.H, c.q)))); else if (c.b < .4 && c.H > .6 && c.st > .4 && s > 0 && s < faceW(c) * .8) v = Math.max(v, D.c * lerp(.55, .93, ss(.4, .95, c.st))); } o[z] = Math.min(o[z] + v * dt, 3.5); return v; };
   if (P.nose) { const v = push(P.nose, "x", "z"); P.nose.a += v * dt * .5; } if (P.loose) { const v = push(P, "bx", "bz"); P.ba += v * dt * .4; }
 }
 function drawBoardBits() { if (!P.nose || G.title) return; const o = P.nose, g = landH(o.x, o.z), y = Math.max(seaY(o.x, o.z), g + .02), n = g > -.05 ? [0, 1, 0] : seaN(o.x, o.z), F = [Math.sin(o.a), 0, -Math.cos(o.a)]; drawObj(mkPart(false), mkPart(false).n, bodyFrame([o.x, y - .02, o.z], V.norm(V.sub(F, V.mul(n, V.dot(F, n)))), n), 0, 1); }
+
+/* ---------------- the rocks inside the point ----------------
+   Nobody surfs there. But after a wipeout, or when you do not get under the white water, the current carries you along the cliff onto them: bruises, dings in the board, sometimes it breaks */
+function rocks(dt) {
+  if (G.menu || G.auto || G.state !== "PADDLE" || D.si !== 0) return; const f = foamPull(P.x, P.z, 1) + (P.foamW || P.push > 0 || P.wm ? 3 : 0), near = ss(-395, -450, P.x) * ss(-185, -120, P.z);
+  if (near > 0) { const c = near * (.55 + .75 * Math.min(f, 3)) * dt; if (P.x > -545) { P.x -= c; P.bx -= c; } if (!busy() && P.z < -58) { P.z += c * .9; P.bz += c * .9; } if (f > .5 && !G.rkS) { G.rkS = 1; UI.say("The current pulls you to the rocks", "Paddle out or away from the cliff", "bad"); } } else if (P.x > -380) G.rkS = 0;
+  P.rkT = Math.max(0, (P.rkT || 0) - dt); const d = rockDepth(P.x, P.z), own = P.wm || P.swim || P.under ? 1.05 : .55, b = P.swim || P.wm || P.under ? rockDepth(P.bx, P.bz) : 99; if (d > own && b > .30) return;
+  let gx = landH(P.x + 1, P.z) - landH(P.x - 1, P.z), gz = landH(P.x, P.z + 1) - landH(P.x, P.z - 1); const l = Math.hypot(gx, gz) || 1; if (d <= own) { P.x -= gx / l * 2.4 * dt; P.z -= gz / l * 2.4 * dt + dt * .6; P.v *= Math.exp(-dt * 4); } if (P.rkT > 0) return;
+  const hard = clamp(.35 + .22 * f, .3, 1.1); P.rkT = 2.6; cam.shake = .5 + .5 * hard; sfx.thud(); if (d <= own + .9) { P.bru = Math.min(3, (P.bru || 0) + 1); spend(.10 + .14 * hard); if (P.foamW) { P.foamW = null; P.fst = -1; } } if (!P.loose) P.ding = Math.min(9, (P.ding || 0) + 2 + Math.round(3 * hard));
+  for (let i = 0; i < 26; i++) emit(i % 3 ? 1 : 0, [P.x + rnd(-.6, .6), seaY(P.x, P.z) + .1, P.z + rnd(-.6, .6)], [rnd(-1.8, 1.8), rnd(1, 3.4), rnd(-1.8, 1.8)], i % 3 ? rnd(.015, .04) : rnd(.15, .35), .8, .8, .4, i % 3 ? 9.8 : 4);
+  if (G.real && !P.brk && !P.loose && P.ding > 4 && Math.random() < .55 * hard) { P.brk = 1; P.nose = { x: P.x + rnd(-1, 1), z: P.z + 1.5, a: rnd(6) }; sfx.crack(); UI.say("Board broken on the rocks", "Get to the beach for a new one", "bad"); } else UI.say("On the rocks", d <= own + .9 ? "Bruises for you, dings in the board" : "Dings in the board", "bad");
+}
+/* dings: cracked glass and brown foam along the rails and on the deck */
+const DINGS = [[.93, .30, 0], [-.95, -.20, 0], [.40, .12, 1], [-.90, .42, 0], [.96, -.35, 0], [-.35, -.05, 1], [.10, .47, 1], [-.96, .05, 0], [.30, -.28, 1]]; const dingV = new Map();
+function drawDings(M, sh) {
+  const n = P.ding || 0; if (!n || G.title) return; const key = n + BT.name; let v = dingV.get(key);
+  if (!v) { bodyN = 0; for (let i = 0; i < n; i++) { const [u, z, dk] = DINGS[i], zz = BT.oz + z * BT.len, hw = BT.w * Math.sqrt(Math.max(.1, 1 - Math.pow(Math.abs(z) * 1.75, 2.6))), t = Math.abs(z), y = (dk ? BT.th * .92 : BT.th * .45) + (z > 0 ? 1 : .25) * .16 * Math.pow(t * 1.9, 3) * .5, r = .022 + .012 * ((i * 7) % 3); ellipsoid([u * hw * (dk ? .7 : .97), y, zz], [1, 0, 0], [0, 1, 0], [0, 0, 1], dk ? r : .016, dk ? .012 : .024, r * 1.7, [.40, .27, .15, .1], 10, 6); ellipsoid([u * hw * (dk ? .7 : .985), y + .002, zz + r * .5], [1, 0, 0], [0, 1, 0], [0, 0, 1], dk ? r * 1.5 : .013, dk ? .008 : .018, r * 2.4, [.86, .84, .78, .3], 10, 6); } v = makeVAO(bodyBuf.slice(0, bodyN * 10), [3, 3, 4]); v.n = bodyN; dingV.set(key, v); }
+  drawObj(v, v.n, M, 0, sh);
+}
 
 /* ---------------- turtle roll ----------------
    The funboard is too big to push under. Just before the wave: grip the rails, roll over to the left with the board, hang below it until the wave has passed, then roll on and up again.

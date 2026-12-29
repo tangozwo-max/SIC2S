@@ -44,8 +44,8 @@ function updateBirds(dt) {
       if (F.t > 30) { F.w = null; F.n = F.max; } }
     else { const home = F.n >= F.max; tv = flat(F.g, home ? -.55 : -.35 * Math.sin(F.t * .35 + 1) - ss(-150, -90, L.p[2]), home ? 24 : 12, birdSp); if (!home && F.t > 14) F.n = F.max; }
   } else if (F.st === "GLIDE") {
-    const w = F.w, ok = waves.includes(w) && birdLift(w, L.p[0]) && birdLift(w, L.p[0] + F.g * 11) && birdLift(w, last.p[0]) && (!w.broken || section(w, last.p[0]).p > 5 && section(w, L.p[0] + F.g * 11).p > 5) && Math.abs(L.p[0]) < 250 && F.t < 26;
-    if (!ok) { F.st = "UP"; F.t = 0; F.last = w; F.w = null; for (const b of F.b) b.up = b.i * .28; F.sd = Math.random() < .5 || Math.abs(L.p[0]) > 190 ? -1 : 1; F.h = []; tv = L.v.slice(); }
+    const w = F.w, ok = waves.includes(w) && birdLift(w, L.p[0]) && birdLift(w, L.p[0] + F.g * 11) && birdLift(w, last.p[0]) && (!w.broken || section(w, last.p[0]).p > 5 && section(w, L.p[0] + F.g * 11).p > 5) && L.p[0] < 440 && L.p[0] > BAY_L + 20 && F.t < 26;
+    if (!ok) { F.st = "UP"; F.t = 0; F.last = w; F.w = null; for (const b of F.b) b.up = b.i * .28; F.sd = Math.random() < .5 || Math.abs(L.p[0]) > 380 ? -1 : 1; F.h = []; tv = L.v.slice(); }
     else { const q = glidePos(w, L.p[0], L), sp = birdSp * (1 + .06 * Math.sin(F.t * .5)); tv = [F.g * sp, clamp((q[1] - L.p[1]) * 3, -3, 3), D.c + clamp((q[2] - L.p[2]) * 1.6, -4, 4)]; for (const o of [actor.pos, ...crowd.map(n => n.pos)]) if (o && Math.abs(o[0] - L.p[0] - F.g * 5) < 9 && Math.abs(o[2] - L.p[2]) < 3.5) tv[1] = Math.max(tv[1], (o[1] + 2.3 - L.p[1]) * 1.6); }
   } else { // UP: the speed carries them up, then a wide turn out to sea, back along the line of the waves
     const u = ss(0, 4.5, F.t), a = Math.PI * .5 * Math.min(1, F.t / 3.2) + (F.sd < 0 ? Math.PI * .5 * ss(3.2, 6.5, F.t) : -Math.PI * .4 * ss(3.2, 6, F.t)); tv = [F.g * Math.cos(a) * birdSp, lerp(4.6, 1.2, u), -Math.sin(a) * birdSp + D.c * .4 * (1 - u)];
