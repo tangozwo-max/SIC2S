@@ -3,9 +3,10 @@
    washing machine -> (deep) swim to the light -> surface -> get the board back on the leash. */
 const DIFF = {
   easy: { cost: .30, regen: 2.2, speed: 1.35, hold: .5, drag: .75, loss: 0, deep: false, lull: .30 },
+  mid: { cost: .6, regen: 1.6, speed: 1.15, hold: .75, drag: .85, loss: .5, deep: true, lull: .7 },
   real: { cost: 1, regen: 1, speed: 1, hold: 1, drag: 1, loss: 1, deep: true, lull: 1 },
 };
-const DF = () => G.real ? DIFF.real : DIFF.easy;
+const DF = () => G.real ? G.mid ? DIFF.mid : DIFF.real : DIFF.easy;
 const spend = e => { P.stam = clamp(P.stam - e * DF().cost, 0, 1); }, rest = (perSec, dt) => { P.stam = clamp(P.stam + perSec * DF().regen * dt, 0, 1); };
 /* holding the breath: goes down every second under water, faster while she is thrown about. Arrow keys cost extra, whether they help or not */
 const BREATH = { wash: .042, calm: .034, fight: .050, turn: .016, swim: .024, sprint: .050 };

@@ -33,12 +33,13 @@ const mkBoard = (B) => {
 /* Your three boards, one for each mode. Dimensions in metres, w = half the width, oz = how far the board sits forward under the body, sh = outline (n1 n2 nose, t tail) and rocker (r1 nose, r2 tail).
    turn = how fast it comes round, resp = how quickly it answers, snap 0 = only carves, drag = speed lost in a turn, trim = speed down the line, pad = paddling speed, float = how deep it lies in the water with you on it (a lot of foam floats high), padT = how quickly it comes round while paddling or sitting, sail = how hard white water drags it (and you) along: a big board is a sail in the wind, duck = how well it goes under, load = seconds until the dive is loaded */
 const MYBOARDS = {
-  easy: { name: "7'6 funboard", len: 2.29, w: .272, th: .068, oz: .07, art: 2, sh: { n1: 2.5, n2: .55, t: .33, r1: .085, r2: .030, fin: .19 }, turn: .48, resp: .45, snap: 0, drag: .22, trim: 1.05, pad: 1.1, padT: .62, float: .048, sail: 1.7, pump: .55, duck: 0, load: 1 },
-  real: { name: "6'4 hybrid", len: 1.93, w: .257, th: .064, oz: .02, art: 1, sh: { n1: 2.15, n2: .66, t: .30, r1: .115, r2: .042 }, turn: 1, resp: 1, snap: 1, drag: .30, trim: 1, pad: 1, padT: 1, sail: 1, pump: 1, duck: 1, load: 1.05 },
-  expert: { name: "5'7 shortboard", len: 1.70, w: .234, th: .055, oz: 0, art: 3, sh: { n1: 1.75, n2: .86, t: .24, r1: .180, r2: .075 }, turn: 1.65, resp: 1.8, snap: 1.22, drag: .17, trim: 1, pad: .90, padT: 1.3, sail: .72, pump: 1.2, duck: 1.15, float: .082, load: .78 },
-  gun: { name: "9'0 gun", len: 2.75, w: .242, th: .078, oz: .24, art: 4, sh: { n1: 1.55, n2: .92, t: .05, r1: .200, r2: .070, fin: .16 }, turn: .56, resp: .55, snap: 0, drag: .16, trim: 1.10, pad: 1.45, padT: .30, float: .020, sail: 1.6, pump: .6, duck: 0, load: 1 }, // for 20 ft: long, narrow, pin tail. Catches waves nothing else can catch, holds a line at full speed
+  easy: { name: "8'0 softboard", dim: "8'0 x 22½ x 3¼ · 62 L", len: 2.44, w: .286, th: .080, oz: .10, art: 5, sh: { n1: 2.7, n2: .52, t: .40, r1: .090, r2: .030, fin: .19 }, turn: .44, resp: .42, snap: 0, drag: .22, trim: 1.05, pad: 1.12, padT: .56, float: .050, sail: 1.8, pump: .5, duck: 0, load: 1 },
+  mid: { name: "7'6 funboard", dim: "7'6 x 21½ x 2⅞ · 52.4 L", len: 2.286, w: .273, th: .063, oz: .07, art: 2, sh: { n1: 2.5, n2: .55, t: .30, r1: .085, r2: .030, fin: .19 }, turn: .66, resp: .62, snap: 0, drag: .24, trim: 1.03, pad: 1.1, padT: .70, float: .044, sail: 1.6, pump: .7, duck: 0, load: 1 },
+  real: { name: "5'8 hybrid", dim: "5'8 x 19¼ x 2⅜ · 27.9 L", len: 1.727, w: .2445, th: .052, oz: .01, art: 1, sh: { n1: 2.05, n2: .70, t: .42, r1: .130, r2: .050 }, turn: 1.12, resp: 1.15, snap: 1, drag: .28, trim: 1, pad: .97, padT: 1.08, sail: .9, pump: 1.05, duck: 1.03, float: .072, load: .98 },
+  expert: { name: "5'8 shortboard", dim: "5'8 x 18¾ x 2⅜ · 25.5 L", len: 1.727, w: .238, th: .051, oz: 0, art: 3, sh: { n1: 1.80, n2: .82, t: .38, r1: .165, r2: .070 }, turn: 1.65, resp: 1.8, snap: 1.22, drag: .17, trim: 1, pad: .90, padT: 1.3, sail: .72, pump: 1.2, duck: 1.15, float: .080, load: .78 },
+  gun: { name: "9'0 gun", dim: "9'0 x 19 x 3⅛", len: 2.75, w: .242, th: .078, oz: .24, art: 4, sh: { n1: 1.55, n2: .92, t: .05, r1: .200, r2: .070, fin: .16 }, turn: .56, resp: .55, snap: 0, drag: .16, trim: 1.10, pad: 1.45, padT: .30, float: .020, sail: 1.6, pump: .6, duck: 0, load: 1 }, // for 20 ft: long, narrow, pin tail. Catches waves nothing else can catch, holds a line at full speed
 };
-const MAXFT = () => G.xp ? 20 : 15, myBoard = () => !G.real ? "easy" : !G.xp ? "real" : SW.ft >= 20 ? "gun" : "expert"; // the gun comes by itself at 20 ft
+const MAXFT = () => G.xp ? 20 : G.mid ? 8 : 15, myBoard = () => !G.real ? "easy" : G.mid ? "mid" : !G.xp ? "real" : SW.ft >= 20 ? "gun" : "expert"; // the gun comes by itself at 20 ft
 for (const k in MYBOARDS) { const b = MYBOARDS[k]; b.tail = b.oz - b.len / 2; b.mesh = mkBoard(b); }
 let BT = MYBOARDS.real, board = BT.mesh; const pickBoard = k => { BT = MYBOARDS[k]; board = BT.mesh; };
 /* the whole surfer moved along the board (steps back over the fins to turn a long board, forward again to trim) */
@@ -107,6 +108,8 @@ function poseStand(u, c, tw, arms, tube, t, o = {}) {
   return { pel, hipAx: left(.55 + hip * .42), che, shAx: V.norm(V.add(cL, V.mul(u, -.06 + .10 * tw))), head, look: V.norm(V.add(V.mul(u, -.10), face(1.50 + lead * .75))), haL: arm(1, aF, eF, o.rF || .50), haR: arm(-1, aB, eB, o.rB || .47), ftL, ftR,
     knL: V.add(V.mul(hF, 1), V.mul(f3, .55)), knR: V.add(V.mul(hF, .85), V.mul(f3, .62)), elL: V.add(V.mul(u, -1), V.mul(cF, -.35)), elR: V.add(V.mul(u, -1), V.mul(f3, -.5)), toL: [-.93, 0, .36], toR: [-1, 0, 0] };
 }
+/* In the air, from a photo: feet wide apart, the back foot in front of the tail pad, the front foot well forward, knees pulled up, hips hanging out over the heel side, chest folded down over the board, front hand next to the back foot, back arm over the tail */
+const poseAir = t => ({ pel: [.40, .40, -.10], hipAx: V.norm([.15, .10, 1]), che: [.27, .72, -.38], shAx: V.norm([.10, -.35, .85]), sp: [.06, .03, 0], head: [.10, .80, -.44], look: V.norm([-.72, -.45, .50]), haL: [-.02, .30 + .02 * Math.sin(t * 7), -.62], haR: [-.10, .62, -.98], elL: [.5, .4, -.6], elR: [.5, 1, -.3], ftL: [.04, .085, .34], ftR: [.02, .085, -.50], knL: V.norm([-.55, .75, .45]), knR: V.norm([-.6, .8, -.15]), toL: [-.95, 0, .30], toR: [-1, 0, .05] });
 /* Backside bottom turn, taken from a photo: sitting back over the heels, chest open to the beach, front arm straight down to the water next to the nose, back arm bent up with the hand at the forehead, eyes down the line.
    Laid over the riding stance, so the feet stay where they are. b = the riding pose */
 function poseBackBottom(u, b, t) {
@@ -160,25 +163,32 @@ function poseCross(ph, t) { const p = poseNose(.3, t), c = Math.sin(ph), l = Mat
    GO (Space released): the board slides under, levels out, and comes up nose first. q = load 0..1 decides depth and duration. */
 const diveDepth = q => lerp(.62, 1.75, q), diveTime = q => lerp(1.35, 2.5, q);
 const loadKey = (q, t) => ({ depth: .07 + .22 * q, pitch: lerp(2, -9 - 27 * q, ss(0, .22, t)) * Math.PI / 180, push: ss(0, .22, t), kick: q, tail: 1, flat: 0 });
+/* after the release, from photos: nose steeply down with straight arms - one foot on the tail pad levels the board, hips high, the other leg up - gliding flat under the wave, body free above the board, legs trailing - board angled up, pulled to the surface */
 function diveKey(e, q, stuck) { // e = seconds since release
-  const u = clamp(e / diveTime(q), 0, 1), a = loadKey(q, 1), dn = ss(0, .34, u), top = diveDepth(q), rise = ss(.62, 1, u);
-  const r = { depth: lerp(a.depth, top, dn) * (1 - rise), pitch: 0, push: 1 - ss(.10, .42, u), kick: q * (1 - ss(.14, .40, u)), tail: 1 - dn, flat: ss(.30, .56, u) * (1 - ss(.90, 1, u)) };
-  let p = lerp(a.pitch, a.pitch - .12, ss(0, .12, u)); p = lerp(p, .05, ss(.16, .42, u)); p = lerp(p, .20 + .28 * q, ss(.50, .72, u)); r.pitch = lerp(p, .03, ss(.82, 1, u));
-  if (stuck) { const k = ss(.62, 1, u); r.depth = stuck.depth * (1 - k); r.pitch = lerp(stuck.pitch, .03, ss(.62, .9, u)); r.kick = stuck.kick * (1 - k); r.push = lerp(stuck.push, 0, k); r.flat = 0; } // nose was in the sand: just floats up from there
+  const u = clamp(e / diveTime(q), 0, 1), a = loadKey(q, 1), dn = ss(0, .36, u), top = diveDepth(q), rise = ss(.62, 1, u);
+  const lev = ss(.13, .27, u) * (1 - ss(.36, .52, u)), gl = ss(.36, .52, u) * (1 - ss(.76, .91, u)), r = { depth: lerp(a.depth, top, dn) * (1 - rise), pitch: 0, push: 1 - ss(.38, .54, u), kick: lerp(q, 1, ss(.05, .2, u)) * (1 - ss(.36, .54, u)), tail: lev, flat: 0, lev, gl, up: ss(.58, .76, u) };
+  let p = lerp(a.pitch, a.pitch - .16 - .10 * (1 - q), ss(0, .13, u)); p = lerp(p, .02, ss(.15, .35, u)); p = lerp(p, .16, ss(.38, .52, u)); p = lerp(p, .42 + .26 * q, ss(.56, .74, u)); r.pitch = lerp(p, .03, ss(.78, .95, u));
+  if (stuck) { const k = ss(.62, 1, u); r.depth = stuck.depth * (1 - k); r.pitch = lerp(stuck.pitch, .03, ss(.62, .9, u)); r.kick = stuck.kick * (1 - k); r.push = lerp(stuck.push, 0, k); r.lev = r.gl = 0; } // nose was in the sand: just floats up from there
   return r;
 }
 function poseDive(k, ph) {
   const base = poseProne(0, ph);
   // world directions "up" and "back" seen from the pitched board
-  const c = Math.cos(k.pitch), s = Math.sin(k.pitch), toLocal = (y, z) => [0, y * c - z * s, y * s + z * c];
-  const pushP = {
-    pel: [0, .50, -.36], hipAx: [1, .10, 0], che: [0, .60, .17], shAx: [1, 0, 0], sp: [0, .02, 0], head: [0, .63, .36], look: [0, -.45, 1], haL: [.235, .075, .30], haR: [-.235, .075, .30],
-    ftL: [.05, .085, -.74], ftR: [-.09, .20, -1.12], knL: [.25, .2, 1], knR: [0, -1, .2], elL: [1, 0, -.6], elR: [-1, 0, -.6], toL: [0, -.1, 1], toR: [0, 0, -1] };
+  const c = Math.cos(k.pitch), s = Math.sin(k.pitch), toLocal = (y, z) => [0, y * c - z * s, y * s + z * c], add = (a, ...b) => b.reduce(V.add, a);
+  const pushP = { // arms locked, shoulders over the hands, hips hanging a little lower
+    pel: [0, .47, -.31], hipAx: [1, .10, 0], che: [0, .60, .20], shAx: [1, 0, 0], sp: [0, -.04, .01], head: [0, .66, .39], look: [0, -.30, 1], haL: [.235, .075, .32], haR: [-.235, .075, .32],
+    ftL: [.05, .085, -.72], ftR: [-.09, .20, -1.12], knL: [.25, .2, 1], knR: [0, -1, .2], elL: [1, 0, -.35], elR: [-1, 0, -.35], toL: [0, -.1, 1], toR: [0, 0, -1] };
   const kd = V.norm(toLocal(.90, -.42)), kickFt = V.add(V.add(pushP.pel, [-.10, 0, 0]), V.mul(kd, .885)); // straight leg, steeply up and back
-  const kickP = Object.assign({}, pushP, { pel: [0, .54, -.33], ftR: kickFt, knR: V.cross([-1, 0, 0], kd), toR: V.norm(V.add(kd, [0, 0, -.25])), hipAx: [1, -.28, 0] });
-  // under water: everything pulled tight to the board, chest and chin on the deck, hands further forward, the board leads
-  const flatP = Object.assign({}, base, { pel: [0, .172, -.30], che: [0, .205, .175], sp: [0, -.012, .01], head: [0, .262, .375], look: [0, .06, 1], haL: [.215, .085, .56], haR: [-.215, .085, .56], elL: [1, .25, -.5], elR: [-1, .25, -.5], ftL: [.075, .085, -1.183], ftR: [-.075, .085, -1.183] });
-  return blendPose(blendPose(base, blendPose(pushP, kickP, k.kick), Math.max(k.push, k.kick * .9)), flatP, k.flat);
+  const kickP = Object.assign({}, pushP, { pel: [0, .51, -.31], ftR: kickFt, knR: V.cross([-1, 0, 0], kd), toR: V.norm(V.add(kd, [0, 0, -.25])), hipAx: [1, -.28, 0] });
+  let p = blendPose(base, blendPose(pushP, kickP, k.kick), Math.max(k.push, k.kick * .9));
+  if (k.lev > .01) { // the foot stamps on the pad: hips over it as high as they go, that leg long, arms still straight
+    const pel = [0, .70, -.44], kl = V.norm(toLocal(.62, -.78)), lv = Object.assign({}, pushP, { pel, hipAx: [1, -.26, 0], che: [0, .57, .02], sp: [0, .05, 0], head: [0, .53, .21], look: [0, -.12, 1], ftL: [.04, .085, -.70], knL: [.15, .1, 1], toL: [0, -.05, 1], ftR: add(pel, [-.10, 0, 0], V.mul(kl, .87)), knR: V.cross([-1, 0, 0], kl), toR: V.norm(V.add(kl, [0, 0, -.2])) }); p = blendPose(p, lv, k.lev);
+  }
+  if (k.gl > .01) { // gliding: hands on the rails next to the ribs, the body stretched out level above the board, legs trailing behind, eyes to the light. The board turns up between the hands, the body stays level
+    const up = k.up || 0, w = .03 * Math.sin(ph * 1.6), che = add([0, .08, .27], toLocal(lerp(.27, .33, up), lerp(-.04, -.10, up))), pel = V.add(che, toLocal(lerp(.02, -.09, up), -.47)), f = s => add(pel, [s * .085, 0, 0], toLocal(lerp(.20, .06, up) + s * .06 + w * s, -.86));
+    p = blendPose(p, Object.assign({}, base, { pel, hipAx: [1, 0, 0], che, shAx: [1, 0, 0], sp: toLocal(-.05, 0), head: V.add(che, toLocal(.15, .17)), look: toLocal(lerp(.05, .45, up), 1), haL: [.225, .075, .27], haR: [-.225, .075, .27], elL: [1, .35, -.7], elR: [-1, .35, -.7], ftL: f(1), ftR: f(-1), knL: toLocal(-1, .15), knR: toLocal(-1, .15), toL: toLocal(.05, -1), toR: toLocal(.05, -1) }), k.gl);
+  }
+  return p;
 }
 /* cobra: hands flat on the deck next to the ribs, arms pushed out, chest up, hips and legs still on the board. k = 0 flat .. 1 arms straight, ready to jump up */
 function poseCobra(k, t) {
