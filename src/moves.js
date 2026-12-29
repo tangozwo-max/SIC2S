@@ -95,7 +95,7 @@ function lipHit(kind) { const w = R.w, v = R.v; wipe(kind === "head" ? "Hit by t
 
 /* ---------------- what happens to the board in heavy water ---------------- */
 const mkPart = lo => BT[lo ? "mT" : "mN"] || (BT[lo ? "mT" : "mN"] = mkBoard(Object.assign({}, BT, { cut: lo ? -1 : 1 })));
-function newBoard() { pickBoard(!G.real ? "easy" : G.xp ? "expert" : "real"); P.fateT = 0; P.brk = P.loose = P.noB = P.noLeash = P.ding = P.bru = 0; P.nose = null; }
+function newBoard() { pickBoard(myBoard()); P.fateT = 0; P.brk = P.loose = P.noB = P.noLeash = P.ding = P.bru = 0; P.nose = null; }
 /* k = how directly the wave hit it */
 function boardFate(w, k) {
   if (!G.real || P.brk || P.loose || !w || G.t < (P.fateT || 0)) return ""; P.fateT = G.t + 12; // one hard hit counts once

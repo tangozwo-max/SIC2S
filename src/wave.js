@@ -27,8 +27,8 @@ function inSpot(i, d, fn) { const i0 = D.si, d0 = D.dir, own = i === i0; if (own
 const eachDir = fn => { const d0 = D.dir; for (const d of SPOTS[D.si].dirs) { setDir(d); fn(d); } setDir(d0); };
 const D = {};                             // derived values
 function derive() {
-  D.H = SW.ft <= 6 ? 0.55 * (SW.ft - 1) + 0.25 : 3 + (SW.ft - 6) * 0.26;                         // face height in metres (6 ft setting = 3 m face)
-  D.c = 3.2 + SW.per * 0.16;                                                                         // speed towards the beach
+  D.H = SW.ft <= 3 ? .55 + .40 * (SW.ft - 1) : SW.ft <= 6 ? 0.55 * (SW.ft - 1) + 0.25 : 3 + (SW.ft - 6) * 0.26 + Math.max(0, SW.ft - 15) * .24;                         // face height in metres (6 ft setting = 3 m face)
+  D.c = 3.2 + SW.per * 0.16 + Math.max(0, SW.ft - 12) * .11;                                                                         // speed towards the beach
   D.V0 = 8.27 * (0.80 + 0.035 * SW.ft);                                                              // speed of the curl along a normal wave
   D.on = Math.max(0, SW.wind); D.off = Math.max(0, -SW.wind);                                         // onshore: messy, bumpy, crumbling. offshore: smooth, steep, hollow, holds longer before it breaks
   D.shr = ss(10.5, 6.5, SW.per);                                                                     // short period: many short, weak waves, the crest is never the same height for long

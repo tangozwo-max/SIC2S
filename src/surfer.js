@@ -36,7 +36,9 @@ const MYBOARDS = {
   easy: { name: "7'6 funboard", len: 2.29, w: .272, th: .068, oz: .07, art: 2, sh: { n1: 2.5, n2: .55, t: .33, r1: .085, r2: .030, fin: .19 }, turn: .48, resp: .45, snap: 0, drag: .22, trim: 1.05, pad: 1.1, padT: .62, sail: 1.7, pump: .55, duck: 0, load: 1 },
   real: { name: "6'4 hybrid", len: 1.93, w: .257, th: .064, oz: .02, art: 1, sh: { n1: 2.15, n2: .66, t: .30, r1: .115, r2: .042 }, turn: 1, resp: 1, snap: 1, drag: .30, trim: 1, pad: 1, padT: 1, sail: 1, pump: 1, duck: 1, load: 1.05 },
   expert: { name: "5'7 shortboard", len: 1.70, w: .234, th: .055, oz: 0, art: 3, sh: { n1: 1.75, n2: .86, t: .24, r1: .180, r2: .075 }, turn: 1.65, resp: 1.8, snap: 1.22, drag: .17, trim: 1, pad: .90, padT: 1.3, sail: .72, pump: 1.2, duck: 1.15, load: .78 },
+  gun: { name: "9'0 gun", len: 2.75, w: .242, th: .078, oz: .24, art: 4, sh: { n1: 1.55, n2: .92, t: .05, r1: .200, r2: .070, fin: .16 }, turn: .56, resp: .55, snap: 0, drag: .16, trim: 1.10, pad: 1.45, padT: .50, sail: 1.6, pump: .6, duck: 0, load: 1 }, // for 20 ft: long, narrow, pin tail. Catches waves nothing else can catch, holds a line at full speed
 };
+const MAXFT = () => G.xp ? 20 : 15, myBoard = () => !G.real ? "easy" : !G.xp ? "real" : SW.ft >= 20 ? "gun" : "expert"; // the gun comes by itself at 20 ft
 for (const k in MYBOARDS) { const b = MYBOARDS[k]; b.tail = b.oz - b.len / 2; b.mesh = mkBoard(b); }
 let BT = MYBOARDS.real, board = BT.mesh; const pickBoard = k => { BT = MYBOARDS[k]; board = BT.mesh; };
 /* the whole surfer moved along the board (steps back over the fins to turn a long board, forward again to trim) */
