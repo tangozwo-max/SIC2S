@@ -1,0 +1,81 @@
+"use strict";
+/* menu.js - arcade start: the bay seen from the cliff, main menu, setup with the board in the showroom, and the kiosk mode (the game plays itself when nobody touches anything).
+   G.menu = the cliff scene is running, G.title = no game is running (menu or kiosk). */
+const MENU = {
+  page: "main", mode: "free", sel: 0, idle: 0, wait: 25, spin: 0, slide: 1, kiosk: false, dirty: 0,
+  ROWS: ["level", "ft", "per", "ang", "crowd", "look", "go"], LEVELS: ["easy", "real", "expert"], TIMES: ["morning", "midday", "sunset"],
+  level: () => !G.real ? 0 : G.xp ? 2 : 1,
+  // ---- pages
+  open(page, mode) {
+    if (mode) this.mode = mode; const fresh = !G.menu; this.page = page; this.sel = 0; this.idle = 0; this.kiosk = false; endTalks(); Object.assign(G, { title: true, menu: true, auto: false, paused: false, slow: 1, state: "TITLE", camMode: 0 }); UI.card(null); if (page !== "keys") this.back = page;
+    document.body.className = "title " + page; $("best").textContent = G.best ? "Best wave " + G.best.toFixed(2) : ""; $("mHead").textContent = this.mode === "heat" ? "Heat · 5 minutes, best two waves" : "Free surf"; if (fresh) this.scene(true); this.show();
+  },
+  /* waves, birds and surfers for the view from the cliff */
+  scene(sea) {
+    R = W = K = B = null; trail = []; parts.length = 0; P.wm = P.under = P.swim = P.tr = P.pv = P.foam = P.next = null; P.x = -D.dir * 90; P.z = 40; actor.board = actor.pose = actor.leash = null; actor.shA = 0; actor.pos = [-D.dir * 90, 0, -30];
+    if (sea) { seedSea(9); cam.cut = true; } seedCrowd(); talkT = 1e9; for (const n of crowd) if (n.st === "OUT" && !n.stu) n.z = n.home.z; this.key0 = this.keyNow(); this.cr0 = crowdN() + "," + this.level();
+  },
+  keyNow: () => [SW.ft, SW.per, SW.ang].join(), changed() { this.dirty = .45; },
+  view(dt) { // standing on the headland at the end of the bay
+    const s = D.dir, t = G.t, a = Math.min(RW / RH, 1.9), n = ss(1.5, .7, a); cam.eye = [-s * lerp(262 + 3 * Math.sin(t * .07), 300, n), lerp(36, 46, n) + .5 * Math.sin(t * .11), lerp(-84, -70, n)]; cam.at = [-s * (62 + 4 * Math.sin(t * .05)), lerp(6, -46, n), lerp(-72, -150, n)]; cam.fov = lerp(.85, .80, n); cam.roll = 0; cam.shake = 0; cam.last = null;
+    this.spin += dt; this.slide = damp(this.slide, 0, 7, dt); if (this.dirty > 0 && (this.dirty -= dt) <= 0) { if (this.keyNow() !== this.key0) this.scene(true); else if (crowdN() + "," + this.level() !== this.cr0) this.scene(false); }
+  },
+  tick() { const t = performance.now() / 1000, d = Math.min(t - (this.lt || t), 2); this.lt = t; if (!G.title) return; if (!this.kiosk && (this.idle += d) > this.wait) this.attract(); },
+  attract() { this.kiosk = true; G.menu = false; document.body.className = "title kiosk"; startAuto(); },
+  go() { UI.start(this.mode); },
+  // ---- setup rows
+  val(k) { return k === "level" ? ["Beginner", "Advanced", "Expert"][this.level()] : k === "crowd" ? String(crowdN() || "Nobody") : k === "look" ? look.name : k === "ft" ? $("vFt").textContent : k === "per" ? $("vPer").textContent : $("vAng").textContent; },
+  part(k) { return k === "level" ? (this.level() + 1) / 3 : k === "ft" ? (SW.ft - 3) / 12 : k === "per" ? (SW.per - 6) / 12 : k === "ang" ? (SW.ang + 45) / 90 : k === "crowd" ? crowdN() / 24 : (this.TIMES.findIndex(q => LOOKS[q] === look) + 1) / 3; },
+  set(k, v) { // v = position 0..1 on the bar
+    if (k === "level") this.setLevel(clamp(Math.floor(v * 3), 0, 2)); else if (k === "look") look = LOOKS[this.TIMES[clamp(Math.floor(v * 3), 0, 2)]]; else { const [id, a, b] = { ft: ["sFt", 3, 15], per: ["sPer", 6, 18], ang: ["sAng", -45, 45], crowd: ["sCr", 0, 24] }[k]; let q = Math.round(lerp(a, b, clamp(v, 0, 1))); if (k === "ang") q = Math.round(q / 5) * 5; $(id).value = q; this.apply(k); } this.changed(); this.show();
+  },
+  apply(k) { if (k === "crowd") G[G.real ? "cnR" : "cnE"] = +$("sCr").value; settings(); },
+  setLevel(i) { if (i === this.level()) return; this.slide = i > this.level() ? 1 : -1; G.real = i > 0; G.xp = i === 2; settings(); },
+  step(k, d) {
+    if (k === "go") return; if (k === "level") this.setLevel((this.level() + d + 3) % 3); else if (k === "look") look = LOOKS[this.TIMES[(this.TIMES.findIndex(q => LOOKS[q] === look) + d + 3) % 3]];
+    else { const e = $({ ft: "sFt", per: "sPer", ang: "sAng", crowd: "sCr" }[k]); let v = +e.value + d * (k === "ang" ? 5 : 1); if (k === "ang" && Math.abs(v) < 10) v = 10 * d; e.value = v; this.apply(k); } this.changed(); this.show();
+  },
+  show() {
+    const L = [...document.querySelectorAll(this.page === "set" ? "#mSet [data-row]" : this.page === "main" ? "#mMain button" : "#mKeys button")]; this.sel = clamp(this.sel, 0, Math.max(L.length - 1, 0)); L.forEach((e, i) => e.classList.toggle("sel", i === this.sel));
+    for (const e of document.querySelectorAll("#mSet [data-row]")) { const k = e.dataset.row; if (k === "go") continue; e.querySelector("b").textContent = this.val(k); e.querySelector("i").style.width = this.part(k) * 100 + "%"; }
+    if (this.page === "set") { const k = this.ROWS[this.sel]; $("mInfo").textContent = k === "crowd" ? $("cDesc").textContent : k === "ft" || k === "per" || k === "ang" ? $("sDesc").textContent : k === "look" ? "Where the sun stands" : $("mDesc").textContent; const s = L[this.sel]; if (s && s.scrollIntoView) s.scrollIntoView({ block: "nearest" }); }
+    const b = MYBOARDS[this.LEVELS[this.level()]]; $("bName").textContent = b.name; $("bLev").textContent = this.val("level"); [["stT", b.turn / 1.65], ["stS", [.62, .78, .95][this.level()]], ["stP", [1, .72, .5][this.level()]], ["stD", b.duck / 1.15]].forEach(([i, v]) => $(i).style.width = Math.max(v, .06) * 100 + "%");
+  },
+  // ---- input. Returns true when the key was used here
+  nav(c) {
+    this.idle = 0; if (this.kiosk) { this.open("main"); return; } const n = this.page === "set" ? this.ROWS.length : this.page === "main" ? 3 : 1;
+    if (c === "up" || c === "down") { this.sel = (this.sel + (c === "up" ? n - 1 : 1)) % n; this.show(); } else if (c === "left" || c === "right") { if (this.page === "set") this.step(this.ROWS[this.sel], c === "left" ? -1 : 1); }
+    else if (c === "back") { if (this.page !== "main") this.open("main"); } else if (c === "ok") { if (this.page === "main") document.querySelectorAll("#mMain button")[this.sel].click(); else if (this.page === "keys") this.open("main"); else this.go(); }
+  },
+  key(e) {
+    if (!G.title || UI.studyOpen()) return false; const k = e.key.toLowerCase(), c = { arrowup: "up", w: "up", arrowdown: "down", s: "down", arrowleft: "left", a: "left", arrowright: "right", d: "right", escape: "back", backspace: "back", enter: "ok", " ": "ok" }[k]; if (["shift", "control", "alt", "meta"].includes(k)) return true;
+    if (this.kiosk) { e.preventDefault(); this.nav("ok"); return true; } if (!c) return false; if (e.repeat && (c === "ok" || c === "back")) return true; e.preventDefault(); if (document.activeElement && document.activeElement !== document.body) document.activeElement.blur(); this.nav(c); return true;
+  },
+  pad(x, y, ok, back) { const c = ok ? "ok" : back ? "back" : y < -.5 ? "up" : y > .5 ? "down" : x < -.5 ? "left" : x > .5 ? "right" : ""; const t = performance.now(); if (c && (c !== this.pc || t > this.pt && c !== "ok" && c !== "back")) { this.pt = t + (c === this.pc ? 130 : 380); this.pc = c; this.nav(c); } else if (!c) this.pc = ""; },
+  init() {
+    addEventListener("pointermove", () => { if (!this.kiosk) this.idle = 0; }); addEventListener("pointerdown", () => { if (!this.kiosk) this.idle = 0; }, true); $("kio").onclick = () => { audioInit(); this.nav("ok"); };
+    $("bHeat").onclick = () => this.open("set", "heat"); $("bFree").onclick = () => this.open("set", "free"); $("bKeys").onclick = () => this.open("keys"); $("kBack").onclick = $("sBack").onclick = () => this.open("main"); $("bGo").onclick = () => this.go();
+    document.querySelectorAll("#mMain button").forEach((e, i) => e.addEventListener("pointermove", v => { if (this.sel !== i && (v.movementX || v.movementY)) { this.sel = i; this.show(); } }));
+    document.querySelectorAll("#mSet [data-row]").forEach((e, i) => {
+      const k = e.dataset.row; e.addEventListener("pointerdown", () => { this.sel = i; this.show(); }); if (k === "go") return; const bar = e.querySelector("u"), at = v => { const r = bar.getBoundingClientRect(); this.set(k, (v.clientX - r.left) / r.width); }; let dn = false;
+      bar.addEventListener("pointerdown", v => { dn = true; try { bar.setPointerCapture(v.pointerId); } catch (_) { } at(v); }); bar.addEventListener("pointermove", v => { if (dn) at(v); }); for (const n of ["pointerup", "pointercancel"]) bar.addEventListener(n, () => dn = false);
+      e.querySelectorAll("button").forEach((b, j) => { let t = 0; const d = j ? 1 : -1, stop = () => clearTimeout(t), rep = () => { this.step(k, d); t = setTimeout(rep, 90); }; b.addEventListener("pointerdown", () => { stop(); this.step(k, d); if (k !== "level" && k !== "look") t = setTimeout(rep, 420); }); for (const n of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(n, stop); b.addEventListener("click", v => { if (!v.detail) this.step(k, d); }); }); // click without a pointer = screen reader or keyboard
+    });
+  },
+  // ---- showroom: the board stands on a small podium and turns, she stands next to it
+  podium: null,
+  mkPodium() {
+    const v = [], N = 48, q = (r, y, i) => { const a = i / N * 2 * Math.PI; return [r * Math.cos(a), y, r * Math.sin(a)]; }, put = (p, n, c, g) => v.push(...p, ...n, ...c, g), C = [.07, .22, .25], E = [1, .70, .24];
+    for (let i = 0; i < N; i++) { const up = [0, 1, 0]; for (const p of [[0, 0, 0], q(.50, 0, i + 1), q(.50, 0, i)]) put(p, up, C, .5); for (const [r, y0, y1, c] of [[.50, 0, 0, E], [.54, 0, -.09, E]]) { const r0 = y0 === y1 ? .50 : .54, r1 = .54, a = q(r0, y0, i), b = q(r0, y0, i + 1), d = q(r1, y1, i), e = q(r1, y1, i + 1), n = y0 === y1 ? up : q(1, 0, i + .5); for (const p of [a, b, d, b, e, d]) put(p, n, c, .3); } }
+    this.podium = makeVAO(new Float32Array(v), [3, 3, 4]); this.podium.n = v.length / 10;
+  },
+  draw() {
+    const r = $("show").getBoundingClientRect(); if (r.width < 40 || r.height < 60 || !$("show").offsetParent) return; if (!this.podium) this.mkPodium(); const k = RW / innerWidth, S = V.norm([-.45, .62, .70]), vp = VP, eye = cam.eye, un = cam.under, b = MYBOARDS[this.LEVELS[this.level()]], asp = r.width / r.height;
+    const h = 2.62, d = Math.max(h / 2, 1.06 / asp) / Math.tan(.19), E = [0, 1.45, d], L = M4.look(E, [0, 1.13, 0], 0); VP = M4.mul(M4.persp(.38, asp, .5, 60), L.m); cam.eye = E; cam.under = false; gl.viewport(Math.round(r.left * k), Math.round(RH - r.bottom * k), Math.round(r.width * k), Math.round(r.height * k)); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
+    gl.useProgram(pObj); common(pObj); gl.uniform3fv(pObj.u("uSun"), S); gl.uniform3fv(pObj.u("uSunC"), [1.55, 1.42, 1.22]); gl.uniform1f(pObj.u("uSee"), 0);
+    const sl = this.slide, a = this.spin * .75 + sl * 3.2, bx = .42 + sl * .9, s = Math.sin(a), c = Math.cos(a), o = -b.tail + .05, m = clamp(1 - Math.abs(sl) * 1.1, .02, 1); drawObj(this.podium, this.podium.n, M4.basis([1, 0, 0], [0, 1, 0], [0, 0, 1], [.42, 0, 0]), 0, 1);
+    drawObj(b.mesh, b.mesh.n, M4.basis([-c * m, 0, s * m], [s * m, 0, c * m], [0, m, 0], [bx, o * m, 0]), 0, 1);
+    const t = this.spin, w = poseWalk(0, 0), z = .012 * Math.sin(t * 1.7), p = Object.assign(w, { pel: [.03, .935, 0], che: [.01, 1.405 + z, .02], shAx: V.norm([1, -.05, -.10]), head: [.015, 1.60 + z, .055], look: V.norm([.55 + .35 * Math.sin(t * .37), -.02 + .1 * Math.sin(t * .53), 1]), haL: [.40, 1.12 + z, .20], elL: [.5, -1, -.4], haR: [-.27, .90, .06], elR: [-.6, 0, -1], ftL: [.15, .02, .06], ftR: [-.11, .02, -.02], toL: V.norm([.45, 0, 1]), toR: V.norm([-.25, 0, 1]) });
+    drawSurfer(M4.basis(V.norm([1, 0, -.28]), [0, 1, 0], V.norm([.28, 0, 1]), [-.50, 0, .05]), p, 1); VP = vp; cam.eye = eye; cam.under = un; gl.viewport(0, 0, RW, RH);
+  }
+};

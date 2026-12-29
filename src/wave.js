@@ -83,7 +83,7 @@ function updateSets(dt) { for (const q of SET.q) q.t -= dt; SET.end -= dt; while
 /* seconds until the next unbroken set wave reaches position z */
 function nextWaveIn(x, z) { let t = 1e9; for (const w of waves) if (!w.broken && w.m > .8) { const s = z - crestZ(w, x); if (s > 0) t = Math.min(t, s / D.c); } const q = SET.q.find(q => q.m > .8); return Math.min(t, (q ? q.t : Math.max(0, SET.end)) + (z - LINEUP_Z + SPAWN_D) / D.c); }
 function updateWaves(dt) {
-  if (!G.title) updateSets(dt); const x = actor.pos[0], sea = G.state === "PADDLE" || G.state === "RIDE" || G.state === "CARD" || G.state === "KICK" || G.state === "BAIL";
+  if (!G.title || G.menu) updateSets(dt); const x = actor.pos[0], sea = G.state === "PADDLE" || G.state === "RIDE" || G.state === "CARD" || G.state === "KICK" || G.state === "BAIL";
   for (const w of waves) {
     w.age += dt; w.z += D.c * dt; updateSection(w, dt); w.amp = Math.max(w.amp, ss(0, 105, w.z - w.z0)); const zc = crestZ(w, x);
     if (w.ridden) w.grow = Math.min(1, w.grow + dt * .8); else w.grow = Math.max(w.grow, ss(w.bz - 35 - SW.per * 3, w.bz - 5, zc));

@@ -17,10 +17,10 @@ function tapStep() { if (!tapU.fast) return; const t = performance.now() / 1000;
 const press = () => { inp.act = 1; inp.actT = 0; onAct(); }, release = () => { inp.act = 0; };
 const isPlay = () => G.state !== "TITLE" && G.state !== "END";
 addEventListener("keydown", e => {
-  if (e.target.tagName === "INPUT" && e.key.startsWith("Arrow") && !isPlay()) return; const k = e.key.toLowerCase(); audioInit();
+  const k = e.key.toLowerCase(); audioInit(); if (MENU.key(e)) return; if (G.title && k !== "m" && k !== "n" && k !== "escape" && k !== "g" && k !== "b") return;
   if (k === "f") shout();
   if (k === "e" && !e.repeat && !G.paused && G.state === "PADDLE" && !P.held && !P.under && !P.swim) chickenDive();
-  if (e.code === "Space") { e.preventDefault(); if (!e.repeat) { if (UI.studyOpen()) return; if (G.state === "TITLE" || G.state === "END") UI.start(G.mode); else press(); } return; }
+  if (e.code === "Space") { e.preventDefault(); if (!e.repeat) { if (UI.studyOpen()) return; if (G.title) return; if (G.state === "END") UI.start(G.mode); else press(); } return; }
   if (k.startsWith("arrow")) e.preventDefault(); if (KEYMAP[k] === "u" && isPlay()) { if (!e.repeat) upKey(1); } else if (KEYMAP[k] && isPlay()) inp[KEYMAP[k]] = 1; if (e.repeat) return;
   if (k === "escape" || k === "p") { if (UI.studyOpen()) UI.study(false); else if (isPlay()) UI.pause(!G.paused); }
   if (k === "c") { G.camMode = (G.camMode + 1) % 3; UI.toast(["Chase camera", "Beach camera", "Front camera"][G.camMode]); }
@@ -28,7 +28,7 @@ addEventListener("keydown", e => {
 });
 addEventListener("keyup", e => { const k = e.key.toLowerCase(); if (e.code === "Space") release(); if (KEYMAP[k] === "u") upKey(0); else if (KEYMAP[k]) inp[KEYMAP[k]] = 0; });
 addEventListener("blur", () => { inp.l = inp.r = inp.u = inp.d = inp.q = inp.e = inp.act = tapU.on = tapU.fast = 0; if (isPlay() && !G.auto) UI.pause(true); });
-let padBtn = 0; function pollPad() { const p = navigator.getGamepads && [...navigator.getGamepads()].find(q => q); if (!p) return; const x = p.axes[0] || 0, y = p.axes[1] || 0, b = i => p.buttons[i] && p.buttons[i].pressed; if (Math.abs(x) > .25 || Math.abs(y) > .35 || b(2) || pollPad.on) { inp.l = x < -.25 ? -x : 0; inp.r = x > .25 ? x : 0; inp.u = y < -.35 || b(7) ? 1 : 0; inp.q = b(5) ? 1 : 0; inp.e = b(2) ? 1 : 0; inp.d = y > .35 || b(6) ? 1 : 0; pollPad.on = Math.abs(x) > .25 || Math.abs(y) > .35 || b(2) || b(6) || b(7); } if (b(0) && !padBtn) { if (isPlay()) press(); else UI.start(G.mode); } if (!b(0) && padBtn) release(); padBtn = b(0); if (b(3) && !pollPad.y && isPlay()) shout(); pollPad.y = b(3); }
+let padBtn = 0; function pollPad() { const p = navigator.getGamepads && [...navigator.getGamepads()].find(q => q); if (!p) return; const x = p.axes[0] || 0, y = p.axes[1] || 0, b = i => p.buttons[i] && p.buttons[i].pressed; if (Math.abs(x) > .25 || Math.abs(y) > .35 || b(2) || pollPad.on) { inp.l = x < -.25 ? -x : 0; inp.r = x > .25 ? x : 0; inp.u = y < -.35 || b(7) ? 1 : 0; inp.q = b(5) ? 1 : 0; inp.e = b(2) ? 1 : 0; inp.d = y > .35 || b(6) ? 1 : 0; pollPad.on = Math.abs(x) > .25 || Math.abs(y) > .35 || b(2) || b(6) || b(7); } if (G.title) { MENU.pad((b(15) ? 1 : b(14) ? -1 : x), (b(13) ? 1 : b(12) ? -1 : y), b(0) || b(9), b(1)); padBtn = b(0); return; } if (b(0) && !padBtn) { if (isPlay()) press(); else UI.start(G.mode); } if (!b(0) && padBtn) release(); padBtn = b(0); if (b(3) && !pollPad.y && isPlay()) shout(); pollPad.y = b(3); }
 
 // ---- what gets drawn as the surfer
 const actor = { pos: [0, 0, INSIDE_Z], sh: [0, 0, 0], shA: 0, board: null, bodyM: null, pose: null, leash: 0 };
@@ -418,10 +418,10 @@ function step(dt) {
   G.t += dt; inp.actT += dt; tapStep(); if (G.auto) autopilot(); updateWaves(dt); updateCrowd(dt); updateBirds(dt); for (const q of trail) { q.age += dt; q.m += D.c / Math.max(2.4, D.H * 2) * .55 * dt; } trail = trail.filter(q => q.age < 3.1);
   if (G.state === "PADDLE") updatePaddle(dt); else if (G.state === "WALK") updateWalk(dt); else if (G.state === "RIDE") updateRide(dt); else if (G.state === "WIPE") updateWipe(dt); else if (G.state === "CARD") updateCard(dt); else if (G.state === "KICK") updateKick(dt); else if (G.state === "BAIL") updateBail(dt); cardTimer(dt); driftBoards(dt);
   if (G.mode === "heat" && !G.auto && isPlay() && G.clock > 0) { G.clock -= dt; if (G.clock <= 0) { G.clock = 0; UI.say("Heat over", G.state === "RIDE" ? "This wave still counts" : ""); if (G.state === "PADDLE" || G.state === "WALK") setTimeout(() => UI.end(), 1200); } }
-  if (CHAT) chatPose(); waveSpray(dt); updateParts(dt); updateCamera(dt); if (G.auto && !G.title) G.auto = false;
+  if (CHAT) chatPose(); waveSpray(dt); updateParts(dt); if (G.menu) MENU.view(dt); else updateCamera(dt); if (G.auto && !G.title) G.auto = false;
 }
 function frame(now) {
-  requestAnimationFrame(frame); let raw = Math.min(.1, (now - last) / 1000); last = now; pollPad(); musicTick(raw); if (G.paused || UI.studyOpen() || document.hidden) return;
+  requestAnimationFrame(frame); let raw = Math.min(.1, (now - last) / 1000); last = now; pollPad(); musicTick(raw); if (!UI.studyOpen() && !document.hidden) MENU.tick(raw); if (G.paused || UI.studyOpen() || document.hidden) return;
   acc += raw * G.slow; let n = 0; while (acc >= STEP && n < 12) { step(STEP); acc -= STEP; n++; } if (n === 12) acc = 0; render(); audioTick(); hudT += raw; if (hudT > .05) { UI.tick(hudT); hudT = 0; }
   fpsT += raw; fpsN++; if (fpsT > 1.2) { const f = fpsN / fpsT; G.fps = f; fpsT = fpsN = 0; const o = resScale; if (f < 42) resScale = Math.max(.45, resScale * .85); else if (f > 57 && resScale < 1) resScale = Math.min(1, resScale * 1.08); if (Math.abs(o - resScale) > .01) resize(); }
 }
