@@ -14,7 +14,7 @@ const STYLES = [
 let crowd = []; const crowdN = () => G.real ? G.cnR : G.cnE; /* n.ag = temper, 0 polite ... 1 never gives way */
 const crowdSpot = i => i < PACK ? { x: peakX() + D.dir * (PACK_X[i % 11] + rnd(-.3, .3)), z: LINEUP_Z - (i === 0 || i === 2 ? rnd(7, 7.6) : i === 4 || i === 5 ? rnd(10.5, 11) : i < 6 ? rnd(4, 14) : rnd(12, 21)) } : i < PACK + LANES ? { x: peakX() + D.dir * (26 + (i - PACK) * 108 / Math.max(LANES, 4) + rnd(-6, 6)), z: LINEUP_Z - rnd(4, 12) } : { x: peakX() + D.dir * (162 + (i - PACK - LANES) * 9), z: LINEUP_Z - rnd(4, 12) };
 function seedCrowd() {
-  crowd.forEach(n => { gl.deleteBuffer(n.vao.buf); gl.deleteVertexArray(n.vao.vao); }); endTalks(); talkT = 1.5; crowd = []; SCENE = null; if (G.title) return; const all = crowdN(), stu = studentN(all), N = all - stu; PACK = Math.ceil(N * .43); LANES = Math.min(N - PACK, Math.round(N * .43));
+  crowd.forEach(n => { gl.deleteBuffer(n.vao.buf); gl.deleteVertexArray(n.vao.vao); }); endTalks(); talkT = 1.5; crowd = []; SCENE = CRASH = null; if (G.title) return; const all = crowdN(), stu = studentN(all), N = all - stu; PACK = Math.ceil(N * .43); LANES = Math.min(N - PACK, Math.round(N * .43));
   for (let i = 0; i < N; i++) { const s = crowdSpot(i), out = i === 1 && N > 5 || i >= PACK && i < PACK + LANES; crowd.push({ i, look: [1, 5, 2, 6, 3, 4][i % 6], sty: STYLES[i % 6], ag: Math.random(), brd: STYLES[i % 6].long ? LONGS[(i / 6 | 0) + (i % 6 === 5 ? 1 : 0) & 1] : BOARDS[i % 3], home: s, x: s.x, z: i === 1 && out ? -120 : out ? -30 - 22 * ((i * 5) % 6) - rnd(0, 15) : s.z, st: out ? "OUT" : "SIT", psi: 0, v: 0, ph: rnd(6), sit: out ? 0 : 1, t: rnd(4), sp: rnd(1.9, 2.5), dv: -1, ld: -1, hs: -1, under: 0, fr: i, vao: Object.assign(makeVAO(new Float32Array(15000 * 10), [3, 3, 4], gl.DYNAMIC_DRAW), { n: 0 }) }); }
   stuPair = Math.random() < .6; for (let k = 0; k < stu; k++) crowd.push(makeStudent(k)); /* see student.js */
 }
@@ -116,7 +116,7 @@ function glance(n, pose, k = 1, at = [actor.pos[0], actor.pos[1] + .5, actor.pos
 /* ---------------- trouble after a collision ----------------
    he comes over, friends paddle in, everybody shouts and waves until the next wave breaks it up */
 let SCENE = null;
-/* the people around you who saw it: two recordings of shouting in the background, [clip, start]. At once after the crash, and again now and then during the quarrel. Returns the length */
+/* the people around you who saw it: two recordings of shouting in the background, [clip, start]. After the crash, as soon as everybody is back on the board, and again now and then during the quarrel. Returns the length */
 const YELLS = [[["y1", 0], ["y2", 2.45], ["y3", 3.3]], [["y4", 0], ["y5", 1.45], ["y6", 3.75], ["y7", 5.28]]]; let yellN = 0;
 function crashYell(n, at = 0, vol = 1) {
   const L = crowd.filter(m => m !== n && m.pos && m.st !== "WIPE" && m.st !== "RIDE" && m.under < .45 && !(SCENE && SCENE.t > 1 && SCENE.who.includes(m)) && Math.hypot(m.x - actor.pos[0], m.z - actor.pos[2]) < 90).sort((a, b) => Math.hypot(a.x - actor.pos[0], a.z - actor.pos[2]) - Math.hypot(b.x - actor.pos[0], b.z - actor.pos[2])); if (!L.length) return 0;
@@ -125,11 +125,19 @@ function crashYell(n, at = 0, vol = 1) {
 }
 function startScene(n) { const q = m => Math.hypot(m.x - n.x, m.z - n.z), fr = crowd.filter(m => m !== n && !m.stu && (m.st === "SIT" || m.st === "OUT") && !m.w && q(m) < 75).sort((a, b) => q(a) - q(b)).slice(0, 2 + Math.floor(Math.random() * 2)); SCENE = { t: 0, next: 4.2, who: [n, ...fr] }; SCENE.who.forEach((m, i) => { m.mad = 1; m.slot = [0, 2.0, -2.0, 3.1][i] + rnd(-.2, .2); m.gest = rnd(6); m.fury = i ? .75 : 1; }); }
 function endScene() { if (!SCENE) return; for (const m of SCENE.who) { m.mad = 0; if (m.st === "SIT") m.st = "OUT"; } SCENE = null; }
+/* nobody shouts while somebody is still under water: everything waits until you and the one you hit are up and back on the boards */
+let CRASH = null;
+function updateCrash(dt) {
+  const c = CRASH; if (!c) return; c.t += dt; if (c.t > 75 || G.state === "RIDE" || G.state === "WALK" || !crowd.includes(c.n)) { CRASH = null; return; }
+  if (SCENE) { SCENE.t = Math.min(SCENE.t, 6); SCENE.next = Math.max(SCENE.next, .5); SCENE.bg = undefined; }
+  const me = G.state === "PADDLE" && !P.wm && !P.under && !P.swim && !busy() && P.held <= 0 && P.push <= 0, he = !["WIPE", "DITCH", "WATER", "MOUNT", "FLY", "TIP"].includes(c.n.st) && !(c.n.under > .3); if (!me) { c.r = c.w = 0; return; } c.w += dt; c.r = he ? c.r + dt : 0;
+  if (c.r > .6 || c.w > 14) { CRASH = null; const l = crashYell(c.n); if (SCENE) SCENE.next = l + .5; }
+}
 function updateScene(dt) {
   const s = SCENE; if (!s) return; s.t += dt; if (G.state === "RIDE" || G.state === "WALK" || s.t > 45 || !crowd.includes(s.who[0])) { endScene(); return; }
   if (s.t < 7) for (const m of s.who) m.brk = 0; // the wave you both fell off has to pass first
   for (const m of s.who.slice()) if (m.brk) { m.mad = 0; m.brk = 0; if (m.st === "SIT") m.st = "OUT"; s.who.splice(s.who.indexOf(m), 1); } if (!s.who.length) { SCENE = null; return; } // a wave is coming: back to work
-  s.next -= dt; s.bg = (s.bg === undefined ? 11 : s.bg) - dt; if (s.bg <= 0 && !P.wm && !P.under && s.next < .4) { s.bg = rnd(13, 20); const len = crashYell(null, 0, .8); if (len) s.next = Math.max(s.next, len * .55); } if (s.next <= 0 && !P.wm && !P.under) { const l = s.who.filter(m => m.pos && m.st !== "WIPE" && Math.hypot(m.x - P.x, m.z - P.z) < 14); if (l.length) { const nx = l.filter(q => q !== s.last), pool = nx.length ? nx : l, m = pool.includes(s.who[0]) && Math.random() < .6 ? s.who[0] : pool[Math.floor(Math.random() * pool.length)], len = yell(m, m === s.who[0] ? "hit" : "pal") || 1; m.burst = len + .3; s.last = m; s.next = len + rnd(.35, 1.3); /* one after the other */ for (const o of crowd) if (!o.mad && calm(o) && Math.hypot(o.x - P.x, o.z - P.z) < 45) o.gl = Math.max(o.gl || 0, rnd(1.5, 4)); /* everybody else looks over */ } else s.next = .5; }
+  s.next -= dt; s.bg = (s.bg === undefined ? 11 : s.bg) - dt; if (s.bg <= 0 && !CRASH && !P.wm && !P.under && !P.swim && s.next < .4) { s.bg = rnd(13, 20); const len = crashYell(null, 0, .8); if (len) s.next = Math.max(s.next, len * .55); } if (s.next <= 0 && !CRASH && !P.wm && !P.under && !P.swim) { const l = s.who.filter(m => m.pos && m.st !== "WIPE" && Math.hypot(m.x - P.x, m.z - P.z) < 14); if (l.length) { const nx = l.filter(q => q !== s.last), pool = nx.length ? nx : l, m = pool.includes(s.who[0]) && Math.random() < .6 ? s.who[0] : pool[Math.floor(Math.random() * pool.length)], len = yell(m, m === s.who[0] ? "hit" : "pal") || 1; m.burst = len + .3; s.last = m; s.next = len + rnd(.35, 1.3); /* one after the other */ for (const o of crowd) if (!o.mad && calm(o) && Math.hypot(o.x - P.x, o.z - P.z) < 45) o.gl = Math.max(o.gl || 0, rnd(1.5, 4)); /* everybody else looks over */ } else s.next = .5; }
 }
 /* arms thrown up, pointing, palms turned out: a different mix for everyone, stronger while he shouts */
 function madPose(n, pose) {
@@ -150,14 +158,14 @@ function passCheers() {
 /* turned head and raised back hand, seen from his own body */
 function sorryPose(n, pose, at) { const k = ss(.25, .6, n.hs) * ss(2.7, 2.2, n.hs); if (k <= 0) return pose; const d = V.norm(V.sub(at, n.pos)), l = [V.dot(d, n.X), V.dot(d, n.Y), V.dot(d, n.Z)], up = [n.X[1], n.Y[1], n.Z[1]], b = V.norm(V.sub(pose.haR, pose.che)), t = Object.assign({}, pose, { look: V.norm(V.lerp(pose.look, l, .8)), haR: V.add(V.add(pose.che, V.mul(up, .52)), V.mul(b, .16 + .03 * Math.sin(n.t * 9))), elR: V.add(V.mul(up, -1), V.mul(b, .6)) }); return blendPose(pose, t, k); }
 function updateCrowd(dt) {
-  if (!crowd.length) { SCENE = null; return; } updateScene(dt); updateTalks(dt); updateChat(dt); passCheers(); for (const w of waves) if (w.m > .8 && !w.ask && !w.broken && crestZ(w, P.x) > LINEUP_Z - 135) chooseTaker(w);
+  if (!crowd.length) { SCENE = CRASH = null; return; } updateCrash(dt); updateScene(dt); updateTalks(dt); updateChat(dt); passCheers(); for (const w of waves) if (w.m > .8 && !w.ask && !w.broken && crestZ(w, P.x) > LINEUP_Z - 135) chooseTaker(w);
   for (const n of crowd) { n.t += dt; if (n.stu) updateStudent(n, dt); else if (n.st === "RIDE") crowdRide(n, dt); else if (n.st === "WIPE") crowdWipe(n, dt); else crowdPaddle(n, dt); }
   for (let i = 0; i < crowd.length; i++) for (let j = 0; j < i; j++) { const a = crowd[i], b = crowd[j]; if (a.st === "RIDE" || b.st === "RIDE" || a.st === "WIPE" || b.st === "WIPE" || a.stu && a.st !== "SIT" && a.st !== "OUT" || b.stu && b.st !== "SIT" && b.st !== "OUT") continue; const dx = a.x - b.x, dz = a.z - b.z, d = Math.hypot(dx, dz) || 1; if (d < 2.6) { const k = (2.6 - d) / d * .5 * Math.min(1, dt * 4); a.x += dx * k; a.z += dz * k; b.x -= dx * k; b.z -= dz * k; } }
   // the ones paddling out: once outside and out of sight they start again from the beach side, so there is always somebody on the way
   for (const n of crowd) { if (!isOut(n) || n.mad) continue; n.gz = undefined; if (!R) n.late = undefined; else if (n.late === undefined) n.late = Math.random() < .45; if (R && !R.air) { const a = ahead(n); if (a > 5 && a < 125) n.gz = crestZ(R.w, n.x) + D.c * a / Math.max(4.5, D.Vp) + 3.5; } // on your line when you come down the wave
     if (n.st === "SIT" && n.t > 6 && n.pos) { const d = V.sub(n.pos, cam.eye), L = V.len(d); if (L > 130 || -V.dot(d, cam.Z) < L * .35) { const h = crowdSpot(n.i); n.home = h; n.x = h.x; n.z = -rnd(22, 85); n.st = "OUT"; n.sit = 0; n.psi = 0; n.v = 1; } } }
   // you ride into somebody
-  if (G.state === "RIDE" && !R.air) for (const n of crowd) { if (n.st === "WIPE" || n.under > .45 || !n.pos || R.t < 1.2) continue; const d = V.sub(n.pos, actor.pos); if (Math.hypot(d[0], d[1] * .8, d[2]) < .95) { const same = n.w === R.w, dp = ahead(n) < 0; if (n.stu) studentHit(n); else { fallOff(n); endScene(); startScene(n); } const yl = crashYell(n, .35); if (SCENE && yl) SCENE.next = Math.max(SCENE.next, yl + .5); wipe("Collision", same && dp ? "He had priority" : same ? "Shout with F when somebody is in front of you" : "Steer around the others"); return; } }
+  if (G.state === "RIDE" && !R.air) for (const n of crowd) { if (n.st === "WIPE" || n.under > .45 || !n.pos || R.t < 1.2) continue; const d = V.sub(n.pos, actor.pos); if (Math.hypot(d[0], d[1] * .8, d[2]) < .95) { const same = n.w === R.w, dp = ahead(n) < 0; if (n.stu) studentHit(n); else { fallOff(n); endScene(); startScene(n); } CRASH = { n, t: 0, r: 0, w: 0 }; wipe("Collision", same && dp ? "He had priority" : same ? "Shout with F when somebody is in front of you" : "Steer around the others"); return; } }
 }
 function crowdPaddle(n, dt) {
   // next danger: white water, or a steep wave about to break here
