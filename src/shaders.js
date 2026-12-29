@@ -148,7 +148,7 @@ void main(){vec3 n=normalize(vN),V=normalize(uCam-vW);if(uTer<.5&&dot(n,V)<0.)n=
  vec3 c=alb*(uSunC*mix(vec3(d*1.05),vec3(mix(d,dw,.75),mix(d,dw,.35),d),skn)+amb)*uShade;vec3 hv=normalize(uSun+V);
  c+=uSunC*gloss*(pow(max(dot(n,hv),0.),46.)*.55)+gloss*skyc(reflect(-V,n))*(.03+.45*pow(1.-max(dot(n,V),0.),4.));
  c+=(uTer<.5?1.:0.)*uSunC*.10*pow(1.-max(dot(n,V),0.),3.)*max(dot(-V,uSun),0.);
- float sd=uPl.x+uPl.y*vW.x+uPl.z*vW.z-vW.y,se=0.;if(uSee>0.&&uTer<.5&&sd>0.){float pl=sd*(1.+.35/max(normalize(uCam-vW).y,.18));se=uSee*exp(-pl*.42);c=mix(c,uScat*.55+uDeep*.8,(.30+.45*(1.-exp(-pl*.6)))*min(1.,uSee*1.1));}o=vec4(tone(fog(c,vW)),se);}`);
+ float sd=uPl.x+uPl.y*vW.x+uPl.z*vW.z-vW.y,se=0.;if(uSee>0.&&uTer<.5&&sd>0.){float pl=sd*(1.+.35/max(normalize(uCam-vW).y,.18));se=uSee*exp(-pl*.42);c=mix(c,uScat*.55+uDeep*.8,(.30+.45*(1.-exp(-pl*.6)))*min(1.,uSee*1.1)*step(.1,uShade));}o=vec4(tone(fog(c,vW)),se);}`);
 
 /* spray, mist, bubbles: camera-facing instanced quads */
 const pPuff = program(COMMON + `layout(location=0) in vec2 aQ;layout(location=1) in vec4 aP;layout(location=2) in vec4 aD;/* pos,size | alpha,kind,seed,stretch */

@@ -78,7 +78,7 @@ function render() {
   gl.viewport(0, 0, RW, RH); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, TEX_A); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, TEX_B);
   gl.useProgram(pObj); common(pObj); const I = M4.basis([1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, 0]);
   gl.uniformMatrix4fv(pObj.u("uM"), false, I); gl.uniform1f(pObj.u("uTer"), 1); gl.uniform1f(pObj.u("uShade"), 1); gl.bindVertexArray(terrain.vao); gl.drawElements(gl.TRIANGLES, terrain.n, gl.UNSIGNED_INT, 0); drawObj(props, props.n, I, 0);
-  drawActors(); drawCrowd(); seeThrough(null);
+  drawActors(); drawCrowd(); seeThrough(null); drawBirds();
   // sea
   gl.useProgram(pSea); common(pSea); const A = [], B = [], WC = [], WF = []; let foc = null, fd = 1e9; const px = actor.pos[0], pz = actor.pos[2];
   const near = waves.length > NW ? waves.slice().sort((a, b) => Math.abs(crestZ(a, px) - pz) - Math.abs(crestZ(b, px) - pz)).slice(0, NW) : waves; for (let i = 0; i < NW; i++) { const w = near[i]; if (!w) { A.push(0, 0, 0, -1); B.push(0, 0, 0, 0); WC.push(0, 0, 0, 0); WF.push(0); continue; } const sc = w.sc; if (sc) { WC.push(sc.x, sc.hw, SEC_STEEP(sc.t) * sc.fade, (.13 * SEC_STEEP(sc.t) + .87 * SEC_LIP(sc)) * sc.fade); WF.push(SEC_FOAM(sc) * sc.fade); } else { WC.push(0, 0, 0, 0); WF.push(0); } A.push(w.z, w.H, w.xb, w.bm); B.push(w.grow, w.on, D.lip, w.wd); const d = Math.abs(crestZ(w, px) - pz) - (w.ridden ? 50 : 0) - (w === sea.foc ? 8 : 0); if (d < fd) { fd = d; foc = w; } }

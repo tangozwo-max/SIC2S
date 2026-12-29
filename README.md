@@ -18,6 +18,7 @@ Open `index.html` in a browser (needs WebGL 2). No build step, no libraries, no 
 | `src/voices.js` | Recorded shouts, conversations, cheers, breathing and coughing (mp3 as text). Which clip is used when: `SAY`, `TEMPER` (angry, by language) and `CHEER` in `src/audio.js`. Open `sounds.html` to listen to every clip |
 | `src/music.js`, `music/` | Background music (made with Suno). Tracks are listed in `TRACKS`, loudness in `MUSIC_VOL` |
 | `src/student.js` | The surf student on the yellow foam board: about one in five of the others, at most four |
+| `src/birds.js` | Brown pelicans: 2 to 5 of them glide in front of a wave until it breaks, then turn away to the next one |
 | `src/audio.js`, `src/ui.js` | Sound, menus and HUD |
 
 Easy or Real is chosen on the title screen. Most balance numbers are in `DIFF` at the top of `src/swim.js`.
