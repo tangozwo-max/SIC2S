@@ -96,10 +96,11 @@ function sandCloud(n, z) { for (let i = 0; i < n; i++) { const g = landH(P.x, z)
 /* paddling out and the wave you want is already there: back arrow = stop, sit back on the tail, nose out of the water, spin round with left or right and leap straight into paddling for the beach. All in about two seconds, sitting up first takes twice as long */
 function quickTurn(dt) {
   const hit = inp.d && !P.dnP; P.dnP = inp.d; const q = P.pv, out = Math.cos(P.psi);
-  if (!q) { if (hit && P.sit < .12 && P.leap < 0 && (P.pad > .3 || P.v > 1) && out > -.2 && !busy() && !P.foamW && P.push <= 0 && P.held <= 0 && P.cob <= 0 && P.popT < 0 && depthAt(P.x, P.z) > .95) { P.pv = { t: 0, a: 0, lp: P.psi, off: 0 }; P.idle = 1.2; spend(.012); sfx.splash(.3); } return; }
+  if (!q) { if (hit && P.sit < .12 && P.leap < 0 && (P.pad > .3 || P.v > 1) && !busy() && !P.foamW && P.push <= 0 && P.held <= 0 && P.cob <= 0 && P.popT < 0 && depthAt(P.x, P.z) > .95) { P.pv = { br: out <= -.2, t: 0, a: 0, lp: P.psi, off: 0 }; P.idle = 1.2; spend(.012); sfx.splash(.3); } return; }
   if (busy() || P.foamW || P.push > 0 || P.held > 0 || P.popT >= 0) { P.pv = null; return; }
   q.t += dt; P.idle = Math.max(P.idle, 1.2); q.a += wrapPi(P.psi - q.lp); const t = inp.r - inp.l, e = wrapPi(Math.PI - P.psi), was = q.e; q.e = e; if (t) q.d = t; q.lp = P.psi;
   const there = q.d && Math.abs(q.a) > .5 && (Math.abs(e) < .10 || was !== undefined && Math.abs(e) < .6 && Math.sign(was) !== Math.sign(e)); q.off = t || inp.d ? 0 : q.off + dt;
+  if (q.br) { if (q.off > .25) P.pv = null; return; } // somebody else's wave: S = brake, sit back, nose up, let it roll through
   if (there || q.off > .12 && out < -.45 && Math.abs(q.a) > .5) { if (there) P.psi = Math.PI; P.pv = null; P.sit = 1; P.leap = LEAP_T * .30; P.toB = 1; return; } // round: frog leap to the beach
   if (q.off > .25) P.pv = null; // let go before she was round: she just stays sitting
 }
@@ -166,7 +167,7 @@ function updatePaddle(dt) {
   if (P.next && P.held <= 0 && !busy() && !P.foamW) {
     const { w, s } = P.next, c = section(w, P.x), beach = Math.cos(P.psi) < -.45, m = 1 - s / faceW(c), ld = P.cob > 0 || P.cobQ > 0, need = (ld ? .68 : .9) * (c.st > .90 ? 1.6 : lerp(4.6, 2.2, ss(.50, .90, c.st)));
     if (beach && c.a > .38 && m > .30 && c.b < .4) { wipe("Over the falls", "Too far inside – take off further out", true); return; } // under the lip: pitched head first
-    if (m > .16 && s > 0 && c.H > .5) { if (beach && c.st > .5 && P.v > need && c.b < .1) { takeWave(w, clamp(m, .30, .86)); return; } if (P.missW !== w && m > .85) { P.missW = w; if (beach && c.st > .5) UI.say("Missed it", P.v < 2 ? "Paddle before it reaches you" : "Sprint to catch it this far out"); else if (beach && P.v > 2 && w.m > .8) UI.say("Not steep enough here", "Get closer to the bump in the wave"); } }
+    if (m > .16 && s > 0 && c.H > .5) { if (beach && !P.pv && c.st > .5 && P.v > need && c.b < .1) { takeWave(w, clamp(m, .30, .86)); return; } if (P.missW !== w && m > .85) { P.missW = w; if (beach && c.st > .5) UI.say("Missed it", P.v < 2 ? "Paddle before it reaches you" : "Sprint to catch it this far out"); else if (beach && P.v > 2 && w.m > .8) UI.say("Not steep enough here", "Get closer to the bump in the wave"); } }
   }
   posePaddle(dt); watchPeak(dt);
   // shallow enough: get off and carry the board

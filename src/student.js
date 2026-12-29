@@ -29,8 +29,8 @@ const poseUnder = t => Object.assign(poseProne(0, 0), { che: [0, .20, .24], sp: 
 
 let stuPair = false; // two of them stick together
 function makeStudent(k) {
-  const bud = k === 1 && stuPair ? crowd.find(n => n.i === 100) : null, sitter = k % 4 === 0 || !!bud, x = bud ? bud.home.x + 2.7 : sitter ? peakX() + D.dir * rnd(13, 17) : peakX() + D.dir * ([2, -16, 16, -32][k % 4] + rnd(-4, 4));
-  const me = { i: 100 + k * 3, stu: 1, bud, wr: rnd(25, 60), look: 7 + k % 2, sty: STYLES[0], ag: 0, brd: FOAMY, sitter, home: { x, z: bud ? bud.home.z + .3 : sitter ? LINEUP_Z - rnd(5, 9) : rnd(-116, -80) }, x, z: sitter ? LINEUP_Z - 6 : [-62, -40, -90, -56][k % 4] - rnd(0, 10), st: sitter ? "SIT" : "OUT", psi: 0, v: .6, ph: rnd(6), sit: 0, t: rnd(4), sp: rnd(.95, 1.3), dv: -1, ld: -1, hs: -1, under: 0, fr: k, tip: rnd(50, 160), wait: rnd(4, 12), side: k % 2 ? 1 : -1, vao: Object.assign(makeVAO(new Float32Array(15000 * 10), [3, 3, 4], gl.DYNAMIC_DRAW), { n: 0 }) };
+  const bud = k === 1 && stuPair ? crowd.find(n => n.i === 100) : null, co = crowd.find(n => n.coach) || null, sitter = !!co && k < 3 || k % 4 === 0 || !!bud, x = co && k < 3 ? co.x + [-2.9, 2.8, 5.6][k] : bud ? bud.home.x + 2.7 : sitter ? peakX() + D.dir * rnd(13, 17) : peakX() + D.dir * ([2, -16, 16, -32][k % 4] + rnd(-4, 4));
+  const me = { i: 100 + k * 3, stu: 1, bud, wr: rnd(25, 60), look: 7 + k % 2, sty: STYLES[0], ag: 0, brd: FOAMY, sitter, home: { x, z: co && k < 3 ? co.z + [.6, -.5, .8][k] : bud ? bud.home.z + .3 : sitter ? LINEUP_Z - rnd(5, 9) : rnd(-116, -80) }, x, z: sitter ? LINEUP_Z - 6 : [-62, -40, -90, -56][k % 4] - rnd(0, 10), st: sitter ? "SIT" : "OUT", psi: 0, v: .6, ph: rnd(6), sit: 0, t: rnd(4), sp: rnd(.95, 1.3), dv: -1, ld: -1, hs: -1, under: 0, fr: k, tip: rnd(50, 160), wait: rnd(4, 12), side: k % 2 ? 1 : -1, vao: Object.assign(makeVAO(new Float32Array(15000 * 10), [3, 3, 4], gl.DYNAMIC_DRAW), { n: 0 }) };
   if (bud) bud.bud = me; return me;
 }
 const near = (n, r = 9) => { const d = Math.hypot(n.x - actor.pos[0], n.z - actor.pos[2]); return 1 / (1 + d * d / (r * r)); };
@@ -58,9 +58,28 @@ const rides = (w, x) => { const c = section(w, x); return c.H > .55 && (c.b > .4
 /* the wave gets him: board gone, a few turns under water. duck = the board was pushed down and jumps out */
 function stuEaten(n, w, duck) { if (n.tk2 && n.tk2 !== CHAT) endTalk(n.tk2); stuSplash(n, 1.2); n.ate = (n.ate || 0) + 1; freeBoard(n); n.bd.t = 0; n.bd.vz = D.c * (duck ? 1.25 : 1.0); n.bd.hop = duck ? .9 : .35; n.sit = 0; n.pad = 0; n.v = 0; n.dep = .8; n.w0 = w; n.under = 1; n.want = null; if (Math.random() < .4) crowdLaugh(n); stuSpot(n, Math.random() < .45); stuGo(n, "WATER"); }
 /* where he (and his friend) wait: next to the others, or right where the waves break */
-function stuSpot(n, wrong) { if (!n.sitter) return; const h = { x: peakX() + D.dir * (wrong ? rnd(-20, 6) : rnd(13, 17)), z: wrong ? LINEUP_Z + rnd(9, 24) : LINEUP_Z - rnd(5, 9) }; n.home = h; n.wr = wrong ? rnd(30, 60) : rnd(25, 60); n.wrong = wrong; if (n.bud) { n.bud.home = { x: h.x + (n.bud.x > n.x ? 2.7 : -2.7), z: h.z + .3 }; n.bud.wr = n.wr + 60; n.bud.wrong = wrong; if (n.bud.st === "SIT") { n.bud.drift = 1; stuGo(n.bud, "OUT"); } } }
+function stuSpot(n, wrong) { if (!n.sitter) return; const co = crowd.find(q => q.coach), sl = (n.i - 100) / 3; const h = co && !wrong ? { x: co.home.x + ([-2.9, 2.8, 5.6][sl] || 0), z: co.home.z + rnd(-.5, .8) } : { x: peakX() + D.dir * (wrong ? rnd(-20, 6) : rnd(13, 17)), z: wrong ? LINEUP_Z + rnd(9, 24) : LINEUP_Z - rnd(5, 9) }; n.home = h; n.wr = wrong ? rnd(30, 60) : rnd(25, 60); n.wrong = wrong; if (n.bud) { n.bud.home = { x: h.x + (n.bud.x > n.x ? 2.7 : -2.7), z: h.z + .3 }; n.bud.wr = n.wr + 60; n.bud.wrong = wrong; if (n.bud.st === "SIT") { n.bud.drift = 1; stuGo(n.bud, "OUT"); } } }
 function stuGo(n, st) { n.st = st; n.t = 0; }
 /* you ran into him */
+/* flat on the board, arms locked round the rails, shoulders up to the ears, head up and staring down the wave */
+function posePanic(t) { const s = .008 * Math.sin(t * 40), p = poseFlat(0, 0); return Object.assign({}, p, { che: [0, .30 + s, .16], sp: [0, -.02, 0], head: [0, .47 + s, .34], look: [0, -.30, 1], haL: [.285, .03, .30], haR: [-.285, .03, .30], elL: [1, .5, -.5], elR: [-1, .5, -.5], ftL: [.24, .11 + s, -1.05], ftR: [-.24, .11 - s, -1.05] }); }
+/* ---------------- the coach ----------------
+   When there are two or more students there is often a coach: red lycra, cap, small narrow board. Sits between his students in the line-up, never takes a wave himself, shouts when one of them paddles for a wave and suffers when it goes wrong.
+   Only speech bubbles so far. As soon as voices.js has clips with these names they are played too */
+const COACH = { go: [["Go, go, go!", "co_go1"], ["Paddle, paddle, paddle!", "co_go2"]], no: [["Oh no…", "co_no1"], ["Oh, not again!", "co_no2"]] };
+function makeCoach() { const x = peakX() + D.dir * rnd(14, 17), z = LINEUP_Z - rnd(6, 9); return { i: 91, coach: 1, look: 9, sty: STYLES[2], ag: 0, brd: MYBOARDS.expert.mesh, home: { x, z }, x, z, st: "SIT", psi: 0, v: 0, ph: rnd(6), sit: 1, t: rnd(4), sp: 2.4, dv: -1, ld: -1, hs: -1, under: 0, fr: 3, say: 0, sad: 0, go: 0, kn: 0, km: 0, vao: Object.assign(makeVAO(new Float32Array(15000 * 10), [3, 3, 4], gl.DYNAMIC_DRAW), { n: 0 }) }; }
+function coachSay(c, kind) {
+  const L = COACH[kind], q = L[(kind === "go" ? c.kn++ : c.km++) % L.length], d = Math.hypot(c.x - actor.pos[0], c.z - actor.pos[2]); if (d > 60 || c.under > .3) return; UI.speak(q[0], c); if (VOICES[q[1]]) clip(q[1], .85 / (1 + Math.pow(d / 11, 2)), 1, 0, clamp(d / 90, 0, 1), panOf(c.pos));
+}
+function updateCoach(c, dt) {
+  c.say -= dt; c.sad = Math.max(0, c.sad - dt); let pad = null; for (const s of crowd) { if (!s.stu || Math.abs(s.x - c.x) > 45) continue; const was = s.cs; s.cs = s.st; if (s.st === "GO" || s.st === "SURF" && s.t < 1) pad = s; if (was !== s.st && (s.st === "FLY" || s.st === "TIP" || s.st === "WATER" && was !== "FLY" && was !== "DITCH" && was !== "MOUNT")) { c.oh = s; c.ohT = .7; } } // what are they doing?
+  if (c.ohT > 0 && (c.ohT -= dt) <= 0) { c.sad = 3.4; c.say = 1.9; c.km = 0; coachSay(c, "no"); c.at = c.oh; c.ohs = 1; } else if (c.ohs && c.say <= 0) { c.ohs = 0; c.say = 2; coachSay(c, "no"); } else if (pad && c.say <= 0 && c.sad <= 0) { c.say = 1.5; c.at = pad; coachSay(c, "go"); }
+  c.go = damp(c.go, pad && c.sad <= 0 ? 1 : 0, 5, dt); if (!c.pose || !c.X || c.sit < .9 || c.ld >= 0 || c.dv >= 0) return; const up = [c.X[1], c.Y[1], c.Z[1]], C = c.pose.che, t = c.t; let p = c.pose;
+  if (c.at && c.at.pos && (pad || c.sad > 0)) p = glance(c, p, 1, [c.at.pos[0], c.at.pos[1] + .3, c.at.pos[2]]);
+  if (c.go > .02) p = blendPose(p, Object.assign({}, p, { haR: V.add(C, V.add([-.22, 0, .42 + .12 * Math.sin(t * 11)], V.mul(up, .22 + .16 * Math.sin(t * 11)))), elR: [-1, -.4, -.2], haL: V.add(C, V.add([.10, 0, .24], V.mul(up, .20))), elL: [1, -.6, 0] }), c.go); // waves them on, one hand at the mouth
+  const q = ss(0, .5, c.sad) * ss(3.4, 2.9, c.sad); if (q > .01) { const l = V.norm(V.add(V.mul(up, -.55), [.25 * Math.sin(t * 5), 0, .8])); p = blendPose(p, Object.assign({}, p, { head: V.add(p.head, V.add([0, 0, .04], V.mul(up, -.03))), look: l, haR: V.add(p.head, V.add([-.05, 0, .16], V.mul(up, -.02))), elR: [-.6, -1, .2] }), q); } // hand to the face, shakes his head
+  c.pose = p;
+}
 function studentHit(n) { stuSplash(n, 1); freeBoard(n); n.bd.vz = 3; n.under = 1; stuGo(n, "WATER"); n.dep = 1; setTimeout(() => { if (crowd.includes(n)) yell(n, "sorry"); }, 3800); }
 /* put him on his board: pos = board, body a little higher because the board is thick */
 function onBoard(n, pos, F, N, pose) { setCrowd(n, pos, F, N, pose); n.M = M4.basis(n.X, n.Y, n.Z, V.mad(pos, n.Y, DECK)); }
@@ -102,7 +121,7 @@ function updateStudent(n, dt) {
     if (out > .9) { n.x += n.side * c * .62; n.z += n.side * s * .62; n.up = 0; n.dep = .1; stuGo(n, "WATER"); stuSplash(n, .3); } return;
   }
   if (n.st === "FLY") { // over the nose
-    n.fv[1] -= 9.8 * dt; n.fp = V.mad(n.fp, n.fv, dt); n.x = n.fp[0]; n.z = n.fp[2]; const a = 1.0 + n.t * 5.2, F = [0, -Math.sin(a), Math.cos(a)], N = [0, Math.cos(a), Math.sin(a)], B = n.B; setCrowd(n, n.fp, F, N, poseTumble(n.t * 2 + n.i)); n.B = B; n.under = 0; if (n.t > .25 && n.fp[1] < seaY(n.x, n.z)) { stuSplash(n, 1); n.dep = 1.1; stuGo(n, "WATER"); } return;
+    n.fv[1] -= 9.8 * dt; n.fp = V.mad(n.fp, n.fv, dt); n.x = n.fp[0]; n.z = n.fp[2]; const a = 1.0 + n.t * 5.2, F = [0, -Math.sin(a), Math.cos(a)], N = [0, Math.cos(a), Math.sin(a)], B = n.B; setCrowd(n, n.fp, F, N, poseTumble(n.t * 2 + n.i)); n.B = B; n.under = 0; if (n.t > .25 && n.fp[1] < seaY(n.x, n.z)) { n.pan = 0; stuSplash(n, 1); n.dep = 1.1; stuGo(n, "WATER"); } return;
   }
   if (n.st === "WATER") {
     const f = foamAt(n.x, n.z), inF = f && f.f < .4 && f.f > -4; if (inF) { n.dep = damp(n.dep, 1.0, 3, dt); n.z += D.c * .35 * dt; n.t = Math.min(n.t, .9); } else n.dep = damp(n.dep, 0, 2.2, dt); n.dep = Math.min(n.dep, Math.max(0, dep - 1.1)); n.under = n.dep;
@@ -116,6 +135,13 @@ function updateStudent(n, dt) {
   if (n.st === "SURF") {
     const w = n.want; if (!w || !waves.includes(w)) { n.want = null; stuGo(n, "OUT"); n.psi = Math.PI; return; } const q = section(w, n.x), fw = faceW(q), ff = foamFront(w, n.x), white = q.b > .4; n.psi = wrapPi(n.psi + clamp(wrapPi(Math.PI - n.psi) * 2, -2, 2) * dt); n.sit = 0; n.under = 0;
     n.m -= (n.m > -.35 ? 1.05 : 0) * dt; const zf = crestZ(w, n.x) + (1 - n.m) * fw; n.z = damp(n.z, white ? Math.max(zf, ff + .15) : zf, 16, dt); if (n.z < zf - 1.5) n.z = zf - 1.5; const qf = n.z - crestZ(w, n.x), y = Math.max(faceY(q, qf), seaY(n.x, n.z)), sl = Math.atan2(faceY(q, qf - .7) - faceY(q, qf + .7), 1.4);
+    if (n.pan === 1 && white && n.t < n.tp && n.t < .3) { n.pan = 0; n.dive = false; n.green = false; }
+    if (n.pan === 1 && (white || q.a > .45)) n.tp = Math.min(n.tp, Math.max(.35, n.t)); // the lip has him
+    if (n.pan) { // panic: does not stand up, does not steer, only clamps on to the rails with a scared face, until the lip takes board and all over the falls
+      n.m = Math.max(n.m, .62); const u = Math.max(0, n.t - n.tp), pt = -sl * .55 - 1.55 * ss(0, .42, u), sh = .05 * Math.sin(n.t * 31), rl = .10 * Math.sin(n.t * 5) + sh * .5, F = [0, Math.sin(pt), Math.cos(pt)], N = V.norm([Math.sin(rl), Math.cos(pt) * Math.cos(rl), -Math.sin(pt) * Math.cos(rl)]); if (u > 0) { n.pz = (n.pz || 0) + (1.2 + 3.2 * u) * dt; n.py = (n.py || 0) - 9.8 * u * dt; } else n.pz = n.py = 0; n.pyy = (n.pyy || 0); if (u <= 0) n.pyy = 0; else n.pyy += n.py * dt;
+      const zz = n.z + n.pz, yy = Math.max(y + .06 + n.pyy, seaY(n.x, zz) - .1); onBoard(n, [n.x, yy, zz], F, N, posePanic(n.t)); if (u > 0 && Math.random() < dt * 60) emit(0, [n.x + rnd(-.5, .5), yy, zz - .6], [rnd(-1, 1), rnd(0, 1.5), D.c], rnd(.12, .3), .6, .7, .5, 6);
+      if (u > .58) { n.pan = 2; stuSplash(n, 1, n.x, zz); n.z = zz; freeBoard(n); n.bd.t = 0; n.bd.vz = D.c * .5; n.bd.hop = .8; n.bd.psi = Math.PI; n.fp = [n.x, yy + .3, zz + .3]; n.fv = [rnd(-.6, .6), .6, D.c + 1.4]; n.want = null; if (n.dist() < 45) crowdLaugh(n); stuGo(n, "FLY"); } return;
+    }
     if (n.green && n.dive && n.m < .22) { // the nose digs in
       n.nd = (n.nd || 0) + dt; const pt = -sl * .8 - 1.15 * ss(0, .32, n.nd), F = [0, Math.sin(pt), Math.cos(pt)], N = [0, Math.cos(pt), -Math.sin(pt)]; onBoard(n, [n.x, y + .10 - .1 * n.nd, n.z], F, N, blendPose(n.pose, poseTumble(1), ss(.1, .4, n.nd) * .5)); if (n.nd < dt * 1.5) stuSplash(n, .7, n.x, n.z + 1.1); if (n.nd > .34) { freeBoard(n); n.bd.t = 0; n.bd.vz = D.c * .5; n.bd.hop = .7; n.bd.psi = Math.PI; n.fp = V.add(n.pos, [0, .5, .5]); n.fv = [rnd(-.6, .6), 2.5, D.c + 2.3]; n.want = null; if (n.dist() < 45) crowdLaugh(n); stuGo(n, "FLY"); } return;
     }
@@ -127,7 +153,7 @@ function updateStudent(n, dt) {
   }
 }
 /* starts a ride: a green wave ends with the nose in the water most of the time */
-function stuSurf(n, w, green) { n.want = w; n.green = green; n.dive = green && Math.random() < .68; n.nd = 0; n.poo = n.pooN = ((n.pooN === undefined ? Math.floor(n.i / 3) : n.pooN) + 1) % 4; n.m = clamp(1 - (n.z - crestZ(w, n.x)) / faceW(section(w, n.x)), -.35, .8); n.tUp = rnd(.7, 1.3); n.tFall = Math.random() < .3 ? n.tUp + rnd(.9, 1.6) : n.tUp + rnd(5, 10); n.wait = rnd(6, 14); n.dist = () => Math.hypot(n.x - actor.pos[0], n.z - actor.pos[2]); stuGo(n, "SURF"); stuSplash(n, .3); }
+function stuSurf(n, w, green) { n.want = w; n.green = green; n.dive = green && (n.scare || Math.random() < .68); n.nd = 0; n.scare = 0; n.pan = n.dive ? 1 : 0; if (n.pan) { n.tp = rnd(.75, 1.15); if (Math.random() < .5) setTimeout(() => { if (n.pan) yell(n, "nono"); }, 350); } n.poo = n.pooN = ((n.pooN === undefined ? Math.floor(n.i / 3) : n.pooN) + 1) % 4; n.m = clamp(1 - (n.z - crestZ(w, n.x)) / faceW(section(w, n.x)), -.35, .8); n.tUp = rnd(.7, 1.3); n.tFall = Math.random() < .3 ? n.tUp + rnd(.9, 1.6) : n.tUp + rnd(5, 10); n.wait = rnd(6, 14); n.dist = () => Math.hypot(n.x - actor.pos[0], n.z - actor.pos[2]); stuGo(n, "SURF"); stuSplash(n, .3); }
 /* those next to him look over */
 function crowdLaugh(n) { for (const m of crowd) if (m !== n && !m.stu && m.pos && m.st === "SIT" && Math.hypot(m.x - n.x, m.z - n.z) < 40) m.gl = rnd(1, 2.4); }
 /* lying or sitting on the water. nose = nose up (he lies too far back), roll = wobble, tip = 0..1 falling off */
