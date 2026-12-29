@@ -89,6 +89,31 @@ function poseStand(u, c, tw, arms, tube, t, o = {}) {
   return { pel, hipAx: left(.55 + hip * .42), che, shAx: V.norm(V.add(cL, V.mul(u, -.06 + .10 * tw))), head, look: V.norm(V.add(V.mul(u, -.10), face(1.50 + lead * .75))), haL: arm(1, aF, eF, o.rF || .50), haR: arm(-1, aB, eB, o.rB || .47), ftL, ftR,
     knL: V.add(V.mul(hF, 1), V.mul(f3, .55)), knR: V.add(V.mul(hF, .85), V.mul(f3, .62)), elL: V.add(V.mul(u, -1), V.mul(cF, -.35)), elR: V.add(V.mul(u, -1), V.mul(f3, -.5)), toL: [-.93, 0, .36], toR: [-1, 0, 0] };
 }
+/* Backside bottom turn, taken from a photo: sitting back over the heels, chest open to the beach, front arm straight down to the water next to the nose, back arm bent up with the hand at the forehead, eyes down the line.
+   Laid over the riding stance, so the feet stay where they are. b = the riding pose */
+function poseBackBottom(u, b, t) {
+  const f = V.norm(V.sub([0, 0, 1], V.mul(u, u[2]))), l = V.cross(u, f), at = (o, x, y, z) => V.add(o, V.add(V.add(V.mul(l, x), V.mul(u, y)), V.mul(f, z))), br = .012 * Math.sin(t * 2.3); // x = to the heels (wave side), y = up, z = to the nose
+  const pel = at([0, .07, -.36], .17, .43, 0), che = V.mad(pel, V.norm(at([0, 0, 0], -.12, .88, .40)), .47), cL = V.norm(at([0, 0, 0], .30, -.34, .90)), sL = V.mad(che, cL, .175), head = at(che, -.03, .185, .05);
+  return Object.assign({}, b, { pel, hipAx: V.norm(at([0, 0, 0], .45, 0, .90)), che, shAx: cL, sp: O3, head, look: V.norm(at([0, 0, 0], .12, .02, 1)),
+    haL: V.mad(sL, V.norm(at([0, 0, 0], .20, -.90, .30 + br)), .565), elL: V.norm(at([0, 0, 0], .4, 0, -1)), haR: at(head, -.17, .09 + br, -.13), elR: V.norm(at([0, 0, 0], -.15, .55, -1)),
+    knL: at([0, 0, 0], -.80, .25, .75), knR: at([0, 0, 0], -.75, .1, .60) });
+}
+/* Backside off the lip, also from photos: tucked up low over the tail, chest turned to the nose, front arm thrown up high on the heel side, back arm stretched out to where the turn goes, and the eyes go there first */
+function poseBackTop(u, b, t) {
+  const f = V.norm(V.sub([0, 0, 1], V.mul(u, u[2]))), l = V.cross(u, f), at = (o, x, y, z) => V.add(o, V.add(V.add(V.mul(l, x), V.mul(u, y)), V.mul(f, z)));
+  const pel = at([0, .07, -.44], .16, .36, 0), che = V.mad(pel, V.norm(at([0, 0, 0], -.16, .80, .48)), .46), cL = V.norm(at([0, 0, 0], .90, .28, .22)), sL = V.mad(che, cL, .175), sR = V.mad(che, cL, -.175);
+  return Object.assign({}, b, { pel, hipAx: V.norm(at([0, 0, 0], .55, 0, .80)), che, shAx: cL, sp: V.mul(V.norm(at([0, 0, 0], .1, .5, -.8)), .045), head: at(che, -.05, .165, .09), look: V.norm(at([0, 0, 0], -.80, -.22, .55)),
+    haL: V.mad(sL, V.norm(at([0, 0, 0], .42, .88, -.12)), .56), elL: V.norm(at([0, 0, 0], .6, -.2, -1)), haR: V.mad(sR, V.norm(at([0, 0, 0], -.86, -.28, .30)), .55), elR: V.norm(at([0, 0, 0], 0, -.4, -1)),
+    knL: at([0, 0, 0], -.65, .3, .80), knR: at([0, 0, 0], -.85, .2, .45) });
+}
+/* The end of the backside snap (photo): nose straight down the face, folded low at the hips with the chest out over the toe side, both arms hanging, head turned back to the white water and the spray. eye = where to look, in board space */
+function poseBackSnap(u, b, eye, w) { // w(back, up, out) = direction in board space from: back towards the curl, up, out to the beach. The upper body follows the real vertical, only the legs follow the board
+  const f = V.norm(V.sub([0, 0, 1], V.mul(u, u[2]))), l = V.cross(u, f), at = (o, x, y, z) => V.add(o, V.add(V.add(V.mul(l, x), V.mul(u, y)), V.mul(f, z)));
+  const pel = V.mad(at([0, .07, -.42], .07, .42, 0), w(0, 1, 0), .06), che = V.mad(pel, w(.74, .30, .50), .47), cL = w(-.30, -.22, .85), sL = V.mad(che, cL, .175), sR = V.mad(che, cL, -.175);
+  return Object.assign({}, b, { pel, hipAx: V.norm(at([0, 0, 0], .50, 0, .85)), che, shAx: cL, sp: V.mul(w(0, 1, 0), .045), head: V.mad(che, w(.52, .76, .30), .19), look: eye,
+    haL: V.mad(sL, w(.10, -.95, .30), .53), elL: w(-.7, 0, .5), haR: V.mad(sR, w(.62, -.74, -.10), .53), elR: w(.2, .5, -.8),
+    knL: at([0, 0, 0], -.70, .2, .80), knR: at([0, 0, 0], -.80, .1, .50) });
+}
 /* On the nose of a longboard, origin = where the feet are. k = 0 hang five (one foot at the tip) .. 1 hang ten (both), standing tall, slightly arched, arms low and quiet */
 function poseNose(k, t) {
   const s = .03 * Math.sin(t * 1.3), b = .025 * Math.sin(t * 1.9 + 1), bk = lerp(-.40, -.02, k); return { pel: [s, .845 - .05 * (1 - k), lerp(-.21, -.10, k)], hipAx: V.norm([1, 0, lerp(-.55, -.08, k)]), che: [s * 1.6, 1.30 - .05 * (1 - k), lerp(-.25, -.17, k)], shAx: V.norm([1, 0, lerp(-.35, -.05, k)]), sp: [0, 0, .035], head: [s * 1.8, 1.49 - .05 * (1 - k), lerp(-.20, -.12, k)], look: [0, -.12, 1],
