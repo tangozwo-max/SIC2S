@@ -135,6 +135,9 @@ const MENU = {
     const sl = this.slide, a = this.spin * .75 + sl * 3.2, bx = .42 + sl * .9, s = Math.sin(a), c = Math.cos(a), o = -b.tail + .05, m = clamp(1 - Math.abs(sl) * 1.1, .02, 1); drawObj(this.podium, this.podium.n, M4.basis([1, 0, 0], [0, 1, 0], [0, 0, 1], [.42, 0, 0]), 0, 1);
     drawObj(b.mesh, b.mesh.n, M4.basis([-c * m, 0, s * m], [s * m, 0, c * m], [0, m, 0], [bx, o * m, 0]), 0, 1);
     const t = this.spin, w = poseWalk(0, 0), z = .012 * Math.sin(t * 1.7), p = Object.assign(w, { pel: [.03, .935, 0], che: [.01, 1.405 + z, .02], shAx: V.norm([1, -.05, -.10]), head: [.015, 1.60 + z, .055], look: V.norm([.55 + .35 * Math.sin(t * .37), -.02 + .1 * Math.sin(t * .53), 1]), haL: [.40, 1.12 + z, .20], elL: [.5, -1, -.4], haR: [-.27, .90, .06], elR: [-.6, 0, -1], ftL: [.15, .02, .06], ftR: [-.11, .02, -.02], toL: V.norm([.45, 0, 1]), toR: V.norm([-.25, 0, 1]) });
+    { // she listens to the menu music: a small nod down on every beat, the front foot taps
+      const B = menuBeat(), n = B.a * (Math.pow(.5 + .5 * Math.cos(B.p * 6.2832), 1.6) * lerp(B.k, B.k1, ss(.4, .6, B.p))), f = B.a * ss(.25, .62, B.p) * (1 - ss(.80, .99, B.p)); p.head = V.add(p.head, [0, -.010 * n, .014 * n]); p.look = V.norm(V.add(p.look, [0, -.17 * n + .03 * B.a, 0])); p.che = V.add(p.che, [0, -.005 * n, .003 * n]); p.pel = V.add(p.pel, [.004 * B.a * Math.sin(B.p * 3.1416), -.003 * n, 0]); p.toL = V.norm([.45, .30 * f, 1]);
+    }
     drawSurfer(M4.basis(V.norm([1, 0, -.28]), [0, 1, 0], V.norm([.28, 0, 1]), [-.50, 0, .05]), p, 1); VP = vp; cam.eye = eye; cam.under = un; gl.viewport(0, 0, RW, RH);
   }
 };

@@ -16,7 +16,7 @@ Open `index.html` in a browser (needs WebGL 2). No build step, no libraries, no 
 | `src/moves.js` | Sections that close out ahead (`planSection`), riding out over the back (`kick`), bailing (`bail`), lip hits (`lipContact`), broken board and snapped leash (`boardFate`), chicken dive |
 | `src/crowd.js` | The other surfers: line-up, two or three on one wave (`squabble`), getting out of the way (`dodge`, `jumpOff`), trouble after a collision, conversations in the line-up (`updateTalks`), cheering (`crowdCheers`). How each one surfs: `STYLES` |
 | `src/voices.js` | Recorded shouts, conversations, cheers, breathing and coughing (mp3 as text). Which clip is used when: `SAY`, `TEMPER` (angry, by language) and `CHEER` in `src/audio.js`. Open `sounds.html` to listen to every clip |
-| `src/music.js`, `music/` | Background music (made with Suno). Tracks are listed in `TRACKS`, loudness in `MUSIC_VOL` |
+| `src/music.js`, `music/` | Background music (made with Suno). Tracks are listed in `TRACKS`, loudness in `MUSIC_VOL`. The menu has its own music, `MENU_TRACK` (120 bpm, she nods to it) |
 | `src/student.js` | The surf student on the yellow foam board: about one in five of the others, at most four |
 | `src/seabed.js` | Graphics quality (`GFX`, in the settings, `?gfx=0..2`), rocks and boulder path at The Point (`SHARPS`, `PATHB`), stones, sea grass and fish under water |
 | `src/student.js` (coach) | `makeCoach`, `updateCoach`: red lycra, sits with the students. `co_go1`, `co_go2` = he cheers on a student who takes a wave (texts of the bubbles in `COACH`), `co_chat` = he explains something in the pauses (`coachLesson`) |
