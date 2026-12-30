@@ -74,11 +74,11 @@ suitV=np.where(arm,ss(CA+.03,CA-.03,tA),np.where(leg,ss(CL+.03,CL-.03,tL),ss(.00
 SV=V.copy();tors=suitV*ss(.3,.7,W[:,0])
 brw=np.zeros(N0)
 for q in 'LR': i,k=np.array(w['breast.'+q])[:,0].astype(int),np.array(w['breast.'+q])[:,1];brw[i]=np.maximum(brw[i],ss(.0,.12,k))
-Nv=vnorm(V,T)
+for _ in range(18): SV[used]=(SV+(tors[:,None]*.5)*(Ad@SV-SV))[used]
+Nv=vnorm(SV,T)
 for sgn in(1,-1): # round the chest: heights from a smooth cap fitted to the ring around it
-    q=used[(brw[used]>.3)&(V[used,0]*sgn>0)];tip=q[V[q,2].argmax()];r0=.024 if not al else .018;n_=nz(Nv[used][np.linalg.norm(V[used]-V[tip],axis=1)<r0*1.6].mean(0));e1=nz(np.cross([0,1,0],n_));e2=np.cross(n_,e1);d_=V[used]-V[tip];x_,y_,h_=d_@e1,d_@e2,d_@n_;rr=np.hypot(x_,y_);near=abs(h_)<.05
-    f_=lambda x,y:np.c_[np.ones_like(x),x,y,x*x,x*y,y*y];m_=near&(rr>r0*.75)&(rr<r0*2.1);co,*_=np.linalg.lstsq(f_(x_[m_],y_[m_]),h_[m_],rcond=None);k_=ss(r0*1.5,r0*.7,rr)*near;SV[used]+=n_*((f_(x_,y_)@co-h_-(0 if al else .007*gau(rr,.034)))*(k_ if al else np.maximum(k_,near*ss(.09,.05,rr)*0+k_)))[:,None]
-for _ in range(10): SV[used]=(SV+(tors[:,None]*.5)*(Ad@SV-SV))[used]
+    q=used[(brw[used]>.5)&(V[used,0]*sgn>0)];q=q[vnorm(V,T)[q,2]>.3];kt=cKDTree(V[q]);tip=q[np.array([len(z) for z in kt.query_ball_point(V[q],.012)]).argmax()];r0=.030 if not al else .018;n_=nz(Nv[used][np.linalg.norm(SV[used]-SV[tip],axis=1)<r0*1.6].mean(0));e1=nz(np.cross([0,1,0],n_));e2=np.cross(n_,e1);d_=SV[used]-SV[tip];x_,y_,h_=d_@e1,d_@e2,d_@n_;rr=np.hypot(x_,y_);near=abs(h_)<.05
+    f_=lambda x,y:np.c_[np.ones_like(x),x,y,x*x,x*y,y*y];m_=near&(rr>r0*.75)&(rr<r0*2.1);co,*_=np.linalg.lstsq(f_(x_[m_],y_[m_]),h_[m_],rcond=None);k_=ss(r0*2.0,r0*.6,rr)*near;SV[used]+=n_*((f_(x_,y_)@co-h_-(0 if al else .006*gau(rr,.050)))*k_)[:,None]
 if not al:
     pass
 B=V.copy();B[used]=SV[used];N=vnorm(B,T);B=B+N*(suitV*.0032)[:,None]
