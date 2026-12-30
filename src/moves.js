@@ -120,7 +120,7 @@ function lipHit(kind) { const w = R.w, v = R.v, tb = R.tube > .25; wipe(kind ===
 
 /* ---------------- what happens to the board in heavy water ---------------- */
 const mkPart = lo => BT[lo ? "mT" : "mN"] || (BT[lo ? "mT" : "mN"] = mkBoard(Object.assign({}, BT, { cut: lo ? -1 : 1 })));
-function newBoard() { pickBoard(myBoard()); P.fateT = 0; P.brk = P.loose = P.noB = P.noLeash = P.ding = P.bru = 0; P.nose = null; }
+function newBoard() { pickBoard(myBoard()); P.fateT = 0; P.brk = P.loose = P.noB = P.ding = P.bru = 0; P.noLeash = BT.nol ? 1 : 0; P.nose = null; }
 /* damage from a hit: n dings, p = chance that it snaps at once (Simulation). From 4 dings on it takes water: slower, and only a new one from the beach helps. In Arcade dings are only scars */
 const hurt = () => G.xp && !P.brk && P.ding >= 4 ? lerp(.88, .70, clamp((P.ding - 4) / 5, 0, 1)) : 1;
 function damage(n, p) {
@@ -140,7 +140,7 @@ const FATE = { brk: ["Board broken in two", "You only have the tail half – get
 function driftBoards(dt) {
   const push = (o, x, z) => { let v = foamPull(o[x], o[z], .8) / Math.max(DF().drag, .3); // a board weighs nothing: white water keeps it in front of itself for a very long way, a steep blue wave slides it along for a while
     for (const w of waves) { const c = section(w, o[x]), s = o[z] - crestZ(w, o[x]); if (c.b > .4 && c.H > .3 && s > -1.5 && s < boreH(c.H, c.q) * 1.2 + 2) v = Math.max(v, D.c * lerp(.93, .995, ss(.3, 1.1, boreH(c.H, c.q)))); else if (c.b < .4 && c.H > .6 && c.st > .4 && s > 0 && s < faceW(c) * .8) v = Math.max(v, D.c * lerp(.55, .93, ss(.4, .95, c.st))); } o[z] = Math.min(o[z] + v * dt, 3.5); return v; };
-  if (P.nose) { const v = push(P.nose, "x", "z"); P.nose.a += v * dt * .5; } if (P.loose) { const v = push(P, "bx", "bz"); P.ba += v * dt * .4; }
+  if (P.nose) { const v = push(P.nose, "x", "z"); P.nose.a += v * dt * .5; } if (P.loose) { const v = push(P, "bx", "bz"); if (BT.nol && depthAt(P.bx, P.bz) > .5) P.bz += 1.15 * dt; /* the big gun does not wait for you: it goes all the way to the shore */ P.ba += v * dt * .4; }
 }
 function drawBoardBits() { if (!P.nose || G.title) return; const o = P.nose, g = landH(o.x, o.z), y = Math.max(seaY(o.x, o.z), g + .02), n = g > -.05 ? [0, 1, 0] : seaN(o.x, o.z), F = [Math.sin(o.a), 0, -Math.cos(o.a)]; drawObj(mkPart(false), mkPart(false).n, bodyFrame([o.x, y - .02, o.z], V.norm(V.sub(F, V.mul(n, V.dot(F, n)))), n), 0, 1); }
 
