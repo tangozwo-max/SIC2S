@@ -26,6 +26,8 @@ Open `index.html` in a browser (needs WebGL 2). No build step, no libraries, no 
 | `src/multi.js` | Surfing with a friend: the room (`create`, `join`), the direct connection between the two browsers (WebRTC), one clock and one ocean for both (`sea`, `ocean`, `rng`), the friend (`FR`). Raise `ver` when the messages change |
 | `api/room.mjs`, `vercel.json`, `package.json` | Vercel function that introduces the two browsers to each other (offer and answer lie in the Runtime Cache of one region for 90 s, rooms for 4 h). The only part with a dependency; without it the game runs, but only for one |
 | `icons/` | Browser logo (`icon.svg`, png versions for phones) and the preview picture that chats show for the link (`preview.jpg`, 1200 x 630) |
+| `src/beach.js` | The loudspeakers on the beach during a heat: moderator, contest music, main theme, carried over by the wind (`PA_VOL`) |
+| `src/heat.js` | A heat: opponent, priority, interference, judges, table, horn. `HEAT_SOUND` at the top takes your own recordings |
 | `src/tutor.js` | The tutorial behind "How to play": a list of steps (`TUT.S`), the game stands still at every step until the right key is pressed |
 | `src/audio.js`, `src/ui.js` | Sound, menus and HUD |
 

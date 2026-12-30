@@ -6,7 +6,7 @@ const MENU = {
   STEPS: ["level", "spot", "cond", "set"], // the pages of the setup, in this order. set = the sliders behind "Change it yourself"
   ROWS: ["ft", "per", "wind", "crowd", "look", "go"], LEVELS: ["easy", "mid", "real", "expert"], TIMES: ["morning", "midday", "sunset"],
   multi: false, // setting up a session with a friend, see multi.js
-  LOCK: ["ft", "per", "wind", "crowd"], locked(k) { return !G.real && this.LOCK.includes(k) || k === "crowd" && this.multi; }, // beginner: the sea is given
+  LOCK: ["ft", "per", "wind", "crowd"], locked(k) { return !G.real && this.LOCK.includes(k) || k === "crowd" && (this.multi || this.mode === "heat"); }, // beginner: the sea is given
   level: () => !G.real ? 0 : G.xp ? 3 : G.mid ? 1 : 2,
   /* ready-made conditions: height in ft, period in s, wind -1 strong offshore .. 1 strong onshore, surfers, light */
   PRE: [
@@ -51,7 +51,7 @@ const MENU = {
   knock() { if (MP.on && !MP.host) { MP.leave(); this.lobby(); return; } audioInit(); this.saveName(); $("jCode").blur(); MP.join($("jCode").value); this.lobby(); },
   saveName() { MP.name = MP.clean($("mName").value); try { localStorage.setItem("surfgame.name", MP.name); } catch (e) { } },
   // ---- setup rows
-  val(k) { return k === "level" ? ["Beginner", "Intermediate", "Advanced", "Expert"][this.level()] : k === "crowd" ? this.multi ? "You two" : G.real ? String(crowdN() || "Nobody") : BEG.n + " + coach" : k === "look" ? look.name : k === "gfx" ? GFX[G.gfx] : k === "ft" ? $("vFt").textContent : k === "wind" ? $("vWi").textContent : k === "spot" ? SPOTS[SW.spot].name : $("vPer").textContent; },
+  val(k) { return k === "level" ? ["Beginner", "Intermediate", "Advanced", "Expert"][this.level()] : k === "crowd" ? this.mode === "heat" && !this.multi ? "1 opponent" : this.multi ? "You two" : G.real ? String(crowdN() || "Nobody") : BEG.n + " + coach" : k === "look" ? look.name : k === "gfx" ? GFX[G.gfx] : k === "ft" ? $("vFt").textContent : k === "wind" ? $("vWi").textContent : k === "spot" ? SPOTS[SW.spot].name : $("vPer").textContent; },
   part(k) { return k === "level" ? (this.level() + 1) / 4 : k === "ft" ? (SW.ft - 1) / 19 : k === "per" ? (SW.per - 6) / 12 : k === "wind" ? (SW.wind * 2 + 3) / 5 : k === "spot" ? (SW.spot + 1) / SPOTS.length : k === "crowd" ? crowdN() / 24 : k === "gfx" ? (G.gfx + 1) / 3 : (this.TIMES.findIndex(q => LOOKS[q] === look) + 1) / 3; },
   set(k, v) { if (this.locked(k)) return; // v = position 0..1 on the bar
     if (k === "level") this.setLevel(clamp(Math.floor(v * 4), 0, 3)); else if (k === "wind") { G.wnd = clamp(Math.floor(v * 5), 0, 4) / 2 - 1; settings(); } else if (k === "spot") { SW.spot = clamp(Math.floor(v * SPOTS.length), 0, SPOTS.length - 1); settings(); } else if (k === "gfx") setGfx(clamp(Math.floor(v * 3), 0, 2)); else if (k === "look") look = LOOKS[this.TIMES[clamp(Math.floor(v * 3), 0, 2)]]; else { const [id, a, b] = { ft: ["sFt", 1, 20], per: ["sPer", 6, 18], crowd: ["sCr", 0, 24] }[k]; let q = Math.round(lerp(a, b, clamp(v, 0, 1))); $(id).value = k === "ft" ? Math.min(q, MAXFT()) : q; this.apply(k); } this.changed(); this.show();
@@ -70,7 +70,7 @@ const MENU = {
     else if (p === "set") e.textContent = k === "crowd" ? $("cDesc").textContent : k === "wind" ? WINDS[Math.round(SW.wind * 2) + 2][1] : k === "ft" && G.mid && SW.ft >= 8 ? "Bigger waves only in Advanced and Expert" : k === "ft" && !G.xp && SW.ft >= 15 ? "Bigger waves only in Expert" : k === "ft" && SW.ft >= 20 ? "20 ft: you get the 9'0 gun" : k === "look" ? "Where the sun stands" : this.where() + ". " + $("sDesc").textContent;
     else e.textContent = "";
   },
-  sum: (ft, per, w, n, l) => MENU.multi ? ft + " ft · " + per + " s · " + WINDS[Math.round(w * 2) + 2][0].toLowerCase() + " · " + l : ft + " ft · " + per + " s · " + WINDS[Math.round(w * 2) + 2][0].toLowerCase() + " · " + (n ? n + (n === 1 ? " surfer" : " surfers") : "nobody") + " · " + l,
+  sum: (ft, per, w, n, l) => MENU.multi || MENU.mode === "heat" ? ft + " ft · " + per + " s · " + WINDS[Math.round(w * 2) + 2][0].toLowerCase() + " · " + l : ft + " ft · " + per + " s · " + WINDS[Math.round(w * 2) + 2][0].toLowerCase() + " · " + (n ? n + (n === 1 ? " surfer" : " surfers") : "nobody") + " · " + l,
   lists: { main: "#mMain button", single: "#mOne button", multi: "#mTwo button", join: "#mJoin button", lobby: "#mLobby button", keys: "#mKeys button", level: "#mLevel .pick", spot: "#mSpot .pick", cond: "#mCond .pick", set: "#mSet [data-row]" },
   show() {
     const p = this.page, L = [...document.querySelectorAll(this.lists[p])], step = this.STEPS.indexOf(p); this.sel = clamp(this.sel, 0, Math.max(L.length - 1, 0));
@@ -122,7 +122,7 @@ const MENU = {
     /* the lists: first click selects, a click on the selected one goes on */
     const mk = (box, L) => { for (const [i, [a, b]] of L.entries()) { const e = document.createElement("button"), x = document.createElement("b"), y = document.createElement("span"); e.className = "pick"; x.textContent = a; y.textContent = b; e.append(x, y); e.addEventListener("click", v => { v.currentTarget.blur(); this.idle = 0; if (this.sel === i) this.next(); else if (this.pick(i) && this.page === "cond" && i === 5) this.open("set"); }); $(box).append(e); } };
     mk("mLevel", [["Beginner", "8'0 softboard · Shorebreak, 2 ft, with a coach"], ["Intermediate", "7'6 funboard · The Reef, The Point, up to 8 ft"], ["Advanced", "5'8 hybrid · also The Wedge, up to 15 ft"], ["Expert", "5'8 shortboard · all breaks, up to 20 ft, no help"]]); mk("mSpot", SPOTS.map(s => [s.name, s.tag])); mk("mCond", [...this.PRE.map(p => [p.name, ""]), ["Custom", ""]]);
-    $("setB").onclick = e => { e.currentTarget.blur(); audioInit(); this.optOpen(!this.optOn); }; $("oX").onclick = () => this.optOpen(false); $("pOpt").onclick = () => this.optOpen(true); $("opts").addEventListener("pointerdown", e => { if (e.target === $("opts")) this.optOpen(false); });
+    $("oX").onclick = () => this.optOpen(false); $("pOpt").onclick = () => this.optOpen(true); $("opts").addEventListener("pointerdown", e => { if (e.target === $("opts")) this.optOpen(false); });
     this.bars("#opts [data-row]", (k, v) => this.optSet(k, v), (k, d) => this.optStep(k, d), i => { this.optSel = i; this.optShow(); }); this.optShow();
     for (const pg of this.FLAT) document.querySelectorAll(this.lists[pg]).forEach((e, i) => e.addEventListener("pointermove", v => { if (this.sel !== i && (v.movementX || v.movementY)) { this.sel = i; this.show(); } }));
     this.bars("#mSet [data-row]", (k, v) => this.set(k, v), (k, d) => this.step(k, d), i => { this.sel = i; this.show(); });

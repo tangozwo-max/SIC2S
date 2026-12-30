@@ -16,8 +16,9 @@ const crowdSpot = i => i < PACK ? { x: peakX() + D.dir * (PACK_X[i % 11] + rnd(-
 const allCrowd = () => { SPOTS[D.si].crowd = crowd; return SPOTS.flatMap(s => s.crowd); };
 /* most of them surf where you are, the others are spread over the bay (nobody at the closeouts) */
 function seedCrowd() {
+  if (HT.solo && HT.opp && crowd.includes(HT.opp)) return; // a heat: the opponent stays where he is
   allCrowd().forEach(n => { gl.deleteBuffer(n.vao.buf); gl.deleteVertexArray(n.vao.vao); }); endTalks(); talkT = 14; SCENE = CRASH = null; crowd = []; for (const s of SPOTS) { s.crowd = []; s.PACK = s.LANES = 0; } if (G.title && !G.menu || MENU.multi || MP.on) return; // with a friend you are alone in the water
-  if (!G.real) { seedSpot(BEG.n, true); return; }
+  if (HT.solo) { HT.seed(); return; } if (!G.real) { seedSpot(BEG.n, true); return; }
   const all = crowdN(), me = D.si, L = SPOTS.filter(s => s.i !== me && s.v < 2).sort((a, b) => Math.abs(a.x - SPOTS[me].x) - Math.abs(b.x - SPOTS[me].x)), here = all < 5 ? all : Math.round(all * .62), n = L.map(() => 0); for (let k = 0; k < all - here; k++) n[k % L.length]++;
   seedSpot(here, true); L.forEach((s, k) => { if (n[k]) inSpot(s.i, 0, () => seedSpot(n[k], false)); });
 }
@@ -48,7 +49,7 @@ const DLG = { m: ["dlg1", "dlg2", "dlg3"], f: ["fem1", "fem2"] }; // recorded co
 /* ---------------- you talk to somebody (F next to him) ----------------
    These are recorded conversations, line by line, one after the other: three with a man, two with a woman. It stops as soon as you paddle away, he goes for a wave or a wave comes in. F again ends it too */
 let CHAT = null; const ME = { me: 1, i: 0, tkA: 0, tkP: 0, get pos() { return actor.pos; }, get x() { return P.x; }, get z() { return P.z; }, get X() { return actor.X; }, get Y() { return actor.Y; }, get Z() { return actor.Z; }, get t() { return G.t; } };
-const canChat = () => G.state === "PADDLE" && !P.wm && !P.under && !P.swim && !P.foamW && !SCENE && !busy() && P.leap < 0 && P.popT < 0 && P.cob <= 0 && !(P.pad > .5);
+const canChat = () => !HT.on && G.state === "PADDLE" && !P.wm && !P.under && !P.swim && !P.foamW && !SCENE && !busy() && P.leap < 0 && P.popT < 0 && P.cob <= 0 && !(P.pad > .5);
 function chatMate() { if (!canChat() || CHAT) return null; let b = null, bd = 5.5; for (const n of crowd) { if (!calm(n) || n.sit < .9 || n.mad) continue; const d = Math.hypot(n.x - P.x, n.z - P.z); if (d < bd && setIn(n) > 2.2) { bd = d; b = n; } } return b; }
 let chatN = Math.floor(Math.random() * 3);
 function startChat(n) { for (const k of TALKS.slice()) endTalk(k); talkT = Math.max(talkT, 20); /* only one conversation can be heard at a time */ n.home = { x: n.x, z: n.z }; n.tk2 = ME.tk2 = CHAT = { a: n, b: ME, who: 1, gap: .05, left: 0, src: null, pd: 0, L: DLG[isMan(n) ? "m" : "f"], d: chatN++, i: 0, n: 0 }; }
@@ -89,6 +90,7 @@ function talkPose(n, pose) {
 function cheerPose(n, pose) { const k = ss(0, .35, n.chr) * ss(0, .3, 2.3 - n.chr), t = n.t * 8, C = pose.che, up = [n.X[1], n.Y[1], n.Z[1]], h = (s, q) => V.add(C, V.add([s * (.24 + .05 * Math.sin(t + q)), 0, .06], V.mul(up, .60 + .05 * Math.sin(t * 1.3 + q)))), q = Object.assign({}, pose, { haR: h(-1, 0), elR: [-1, .1, .1] }, n.sit > .5 ? { haL: h(1, 1.4), elL: [1, .1, .1] } : {}); return glance(n, blendPose(pose, q, k), k, n.chAt ? n.chAt() : undefined); }
 /* who takes this set wave? The peak forms near the group and he has to paddle over to it */
 function chooseTaker(w) {
+  if (HT.solo) { HT.choose(w); return; }
   w.ask = 1; const wait = G.state === "PADDLE" && P.lineup && D.si === PSI && D.dir === PD; seedCrowd.k = (seedCrowd.k || 0) + 1; const c = crowd.filter(n => n.st === "SIT" && isPack(n) && n.dir === D.dir && !n.w && !n.mad && !(CHAT && CHAT.a === n) && Math.abs(n.x - P.x) > 2.5); if (!c.length) return; const near = x => c.filter(q => !q.w && !q.mad && Math.abs(q.x - x) < 42).sort((a, b) => Math.abs(a.x - x) - Math.abs(b.x - x))[0], join = q => { q.w = w; q.two = 1; q.said = 0; };
   const battle = (x, first) => { const more = clamp(.22 + .075 * PACK, .3, .85), third = clamp((PACK - 3) * .10, 0, .55); let r = first; for (const k of [more, third]) { if (Math.random() > k) break; const q = near(x + D.dir * (r + 1) * 3); if (!q) break; join(q); q.rk = ++r; } if (r === first) { const q = near(x + D.dir * 10); if (q && Math.random() < .5) { join(q); q.rk = r + 1; q.nope = 1; } } }; // two or three paddle for the same wave; or one more just tries and pulls back
   if (wait ? seedCrowd.k % 3 !== 0 : Math.random() < .25) { if (wait && Math.random() < .5) battle(P.x, 0); return; } // your wave, but others next to you may go for it as well
@@ -99,7 +101,7 @@ function chooseTaker(w) {
    You count too: if you are the deepest you can shout with F, if somebody is deeper than you he shouts at you */
 const mePaddles = w => G.state === "PADDLE" && !P.wm && !P.under && !P.swim && !P.foamW && Math.cos(P.psi) < -.5 && P.pad > .4 && P.next && P.next.w === w && P.next.T < 4;
 function contest(w, dt) {
-  if (w.broken || w.ridden) return; const L = crowd.filter(n => n.dir === D.dir && (n.w === w && n.st === "GO" || n.stu && n.want === w && n.st === "GO")), me = D.si === PSI && D.dir === PD && mePaddles(w); if (L.length + (me ? 1 : 0) < 2) return; L.sort((a, b) => D.dir * (a.x - b.x)); const inn = L[0], I = me && D.dir * (P.x - inn.x) < 0; const T = (inn.z - crestZ(w, inn.x)) / D.c; w.fight = 1; if (I || inn.stu) return;
+  if (HT.solo || w.broken || w.ridden) return; const L = crowd.filter(n => n.dir === D.dir && (n.w === w && n.st === "GO" || n.stu && n.want === w && n.st === "GO")), me = D.si === PSI && D.dir === PD && mePaddles(w); if (L.length + (me ? 1 : 0) < 2) return; L.sort((a, b) => D.dir * (a.x - b.x)); const inn = L[0], I = me && D.dir * (P.x - inn.x) < 0; const T = (inn.z - crestZ(w, inn.x)) / D.c; w.fight = 1; if (I || inn.stu) return;
   if (!w.call1 && T < 3.1) { w.call1 = G.t; yell(inn, "mine"); inn.gl = 1.2; if (w.tk !== inn) { if (w.tk) w.tk.two = 1; w.tk = inn; inn.two = 0; } for (const q of L) if (q !== inn) hearsCall(q, inn); }
   else if (w.call1 && !w.call2 && G.t - w.call1 > 1.5 && T > .3 && (L.some(q => q !== inn && !q.pbT) || me) && Math.random() < dt * 2) { w.call2 = 1; yell(inn, "mine"); }
 }

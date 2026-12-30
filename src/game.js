@@ -37,7 +37,7 @@ const press = () => { inp.act = 1; inp.actT = 0; onAct(); }, release = () => { i
 const isPlay = () => G.state !== "TITLE" && G.state !== "END";
 addEventListener("keydown", e => {
   const k = e.key.toLowerCase(); audioInit(); if (MENU.key(e)) return; if (G.title && k !== "m" && k !== "n" && k !== "escape" && k !== "g" && k !== "b") return;
-  if (TUT.hold && !G.paused) { if (!e.repeat) TUT.fresh = true; if ((k === " " || k === "enter") && !e.repeat) TUT.goOn(); if (k === "enter") e.preventDefault(); if (e.repeat || "eclhtgb".includes(k)) { if (e.code === "Space" || k.startsWith("arrow")) e.preventDefault(); return; } }
+  if (TUT.hold && !G.paused) { if (!e.repeat) TUT.fresh = true; if (k !== "escape" && k !== "p" && k !== "m" && !e.ctrlKey && !e.metaKey && !e.altKey && k !== "tab") { if (e.repeat ? !TUT.S[TUT.i].in : TUT.goOn()) { e.preventDefault(); return; } } if (k === "enter") e.preventDefault(); if (e.repeat || "eclhtgb".includes(k)) { if (e.code === "Space" || k.startsWith("arrow")) e.preventDefault(); return; } }
   if (k === "f" && TUT.can("f")) shout();
   if (k === "e" && !e.repeat && !G.paused && G.state === "PADDLE" && !P.held && !P.under && !P.swim) chickenDive();
   if (e.code === "Space") { e.preventDefault(); if (!e.repeat) { if (UI.studyOpen()) return; if (G.title) return; if (G.state === "END") UI.again(); else press(); } return; }
@@ -67,7 +67,7 @@ const TRIM = .070, trimY = () => BT.float || TRIM; // how deep the board lies in
 function resetP(o) { Object.assign(P, { psi: 0, v: 0, chg: -1, dive: -1, stuck: null, held: 0, push: 0, grace: 1, catchW: null, diveQ: "", jump: -1, sit: 0, idle: 0, wm: null, under: null, swim: null, drag: 0, popT: -1, foamW: null, fst: -1, cob: 0, cobQ: 0, lean: 0, leap: -1, pv: null, tr: null, tug: null, puff: false, hit: null, missW: null, foam: null, next: null }, o); R = W = null; K = B = null; trail = []; actor.leash = null; G.state = "PADDLE"; }
 /* carry on from where the surfer is */
 function resume(x, z) { resetP({ x, z: clamp(z, -330, -14), sit: G.state === "CARD" && W && W.clean ? 0 : 0 }); }
-function toLineup() { newBoard(); const eta = nextWaveIn(P.x, LINEUP_IDEAL); resetP({ x: SPOTS[D.si].x + MP.beside(), z: LINEUP_IDEAL, sit: 1, idle: 9 }); P.stam = Math.max(P.stam, .7); actor.pos = [P.x, 0, P.z]; seedSea(clamp(eta, 7, 14)); seedCrowd(); cam.cut = true; UI.say("Line-up", "Turn to the beach and sprint when the wave comes"); }
+function toLineup() { if (HT.on && G.scores.length + HT.used && !HT.fresh && G.clock > 0) { G.clock = Math.max(1, G.clock - 15); HT.say("Jet ski: 15 seconds", 4); } newBoard(); const eta = nextWaveIn(P.x, LINEUP_IDEAL); resetP({ x: SPOTS[D.si].x + MP.beside(), z: LINEUP_IDEAL, sit: 1, idle: 9 }); P.stam = Math.max(P.stam, .7); actor.pos = [P.x, 0, P.z]; seedSea(clamp(eta, 7, 14)); seedCrowd(); cam.cut = true; UI.say("Line-up", "Turn to the beach and sprint when the wave comes"); }
 function toBeach() { newBoard(); const S = SPOTS[D.si]; resetP(S.run ? { x: 866, z: coast(866) + 7 + MP.beside(), psi: .75 } : { x: (S.point ? -392 : S.x) + MP.beside(), z: 5, psi: S.point ? -.22 : 0 }); /* Rocks is a cliff: start on the sand next to it. The Point: walk out along the rocks towards the cliff and jump in there */ actor.pos = [P.x, 0, P.z]; G.state = "WALK"; P.wk = 9; P.gait = P.stride = 0; seedSea(24); seedCrowd(); cam.cut = true; }
 const foamFront = (w, x) => { const c = section(w, x), l = crestZ(w, x), f = l + boreH(c.H, c.q) * 1.15 + .5; return c.b < .4 ? l + c.H * 1.35 * c.a : f; };
 const foamH = w => { const c = section(w, P.x); return boreH(c.H, c.q) * Math.max(c.b, c.a * .9); };
@@ -122,13 +122,19 @@ function bigFoam(w, fh, dep, need) {
   const s = fh * Math.sqrt(D.pow) * lerp(.55, 1, ss(-45, -115, P.z - coast(P.x))) * clamp(need / dep, .6, 1.1), r = Math.random(); if (r > ss(.55, 1.0, s)) return false; const lose = Math.random() < .8 * ss(.95, 1.7, s);
   washed("", "", w, lose ? .7 : .5, { lost: lose, k: .5, grip: !lose, pitch: lose && dep < .8 && Math.random() < .35 }); spend(.02 + .02 * s); return true;
 }
-/* surfer sits where a set wave is about to break: he knows what is coming */
+/* she panics out loud: only when a wave of 6 ft or more is about to break within 10 m of her. Where the curl will be when the wave gets here: it starts at the peak and runs along the wave */
+const UHOH = ["no1", "no2", "no3", "no4", "no5", "no6"]; // clips in voices.js, never the same one twice
 function impactCheck(dt) {
-  P.uhT -= dt; if (P.uhT > 0 || P.held > 0 || busy() || P.foamW) return; for (const w of waves) { if (w.m < .8 || w.broken) continue; const T = (P.z - crestZ(w, P.x)) / D.c; if (T > 2.2 && T < 9 && P.z > w.bz + 6 && P.z < w.bz + 6 + D.c * 4.2) { P.uhT = 22; UI.speak("Uh-oh…"); sfx.uhoh(P.uhN++); return; } }
+  P.uhT -= dt; if (P.uhT > 0 || P.held > 0 || busy() || P.foamW) return; const S = SPOTS[D.si];
+  for (const w of waves) {
+    if (w.broken || w.base * w.dec / D.H * SW.ft < 6 || P.z < w.bz + 1) continue; const T = (P.z - crestZ(w, P.x)) / D.c; if (T < 1.6 || T > 6) continue; const px = w.px === undefined ? S.x : w.px, Tb = (w.bz - crestZ(w, px)) / D.c, run = Math.max(0, T - Tb) * D.Vp, off = Math.min(Math.abs(Math.abs(P.x - px) - run), Math.abs(P.x - px) < 10 && Math.abs(T - Tb) * D.c < 10 ? 0 : 99);
+    if (off < 10 && T > Tb - 10 / D.c) { P.uhT = 22; P.uhN = (P.uhN + 1 + Math.floor(Math.random() * (UHOH.length - 1))) % UHOH.length; const n = UHOH[P.uhN]; UI.speak(VOICES[n].t); clip(n, .9); return; }
+  }
 }
 /* out of breath: heavy breathing until recovered */
+const stopPant = () => { if (P.panS) { P.panS.stop(); P.panS = null; } };
 function breathing(dt) { P.hv = damp(P.hv || 0, P.puff && P.dive < 0 && P.chg < 0 && !P.swim ? (P.brN % 2 ? .011 : -.005) : 0, 3.2, dt); // chest rises with the in-breath, sinks with the out-breath
-  if (P.stam < .22) P.puff = true; if (P.stam > .5) P.puff = false; if (!P.puff || P.held > 0 || P.dive >= 0) { P.brT = .1; return; } P.brT -= dt; if (P.brT <= 0) { P.brN++; { const o = P.brN % 2 === 0, tired = ss(.5, .05, P.stam), len = sfx.pant(o, lerp(.12, .34, tired)); if (len) { P.brT = len + (o ? lerp(.40, .16, tired) : lerp(1.15, .42, tired)); return; } } const out = P.brN % 2 === 0; sfx.breath(out, lerp(1.15, .45, P.stam)); P.brT = lerp(.52, .85, P.stam) * (out ? 1.15 : .9); } }
+  if (P.stam < .22) P.puff = true; if (P.stam > .5) P.puff = false; if (!P.puff || P.held > 0 || P.dive >= 0) { stopPant(); P.brT = .1; return; } P.brT -= dt; if (P.brT <= 0) { P.brN++; if (P.stam < .3 && P.brN % 2 && !P.panL) { P.panN = (P.panN || 0) + 1; const n = "pan" + (1 + P.panN % 2); if (P.panS = talkClip(n, 0, VOICES[n].s)) { P.panS.set(.55, 0, 0); P.panL = 5; P.brT = VOICES[n].s; return; } } /* a long stretch of panting, then single breaths again */ if (P.panL) P.panL--; { const o = P.brN % 2 === 0, tired = ss(.5, .05, P.stam), len = sfx.pant(o, lerp(.12, .34, tired)); if (len) { P.brT = len + (o ? lerp(.40, .16, tired) : lerp(1.15, .42, tired)); return; } } const out = P.brN % 2 === 0; sfx.breath(out, lerp(1.15, .45, P.stam)); P.brT = lerp(.52, .85, P.stam) * (out ? 1.15 : .9); } }
 function sandCloud(n, z) { for (let i = 0; i < n; i++) { const g = landH(P.x, z); emit(3, [P.x + rnd(-.35, .35), g + rnd(.02, .15), z + rnd(-.3, .3)], [rnd(-.5, .5), rnd(.15, .6), rnd(-.3, .5)], rnd(.10, .28), rnd(1, 2), .5, .28, .25, 1.4); } }
 /* paddling out and the wave you want is already there: back arrow = stop, sit back on the tail, nose out of the water, spin round with left or right and leap straight into paddling for the beach. All in about two seconds, sitting up first takes twice as long */
 function quickTurn(dt) {
@@ -180,11 +186,11 @@ function updatePaddle(dt) {
     P.hit = foam.w; const w = foam.w, fh = foamH(w), impact = w.brT < 2.7 && w.H > 1.15 && P.z > w.bz, dep = P.dive >= 0 ? (P.stuck ? P.stuck.depth : diveKey(P.dive, P.dq).depth) * BT.duck : 0, need = needDepth(w), beach = Math.cos(P.psi) < -.7 && !busy(), kick = foamKick(fh, P.z), rip = kick > .80 || w.brT < 4 && kick > .55; /* rip: a wave that has only just broken, or the white water of a big set: nobody stays on the board */ if (P.grace > 0) { }
     else if (P.tr && P.tr.r > .7) { if (turtleHit(w, fh, kick, impact)) return; }
     // the lip lands on the surfer: nothing helps
-    else if (impact && !beach) { washed("Impact zone", dep >= need ? "It broke right on you – no dive helps here" : "The lip landed on you – E chicken dive goes deeper", w, dep >= need ? 1.2 : 1.6, { deep: w.base > 1.7, lost: true, k: 1.4, pitch: dep < .95 && w.base > 1.7 && Math.random() < (P.dive >= 0 || P.chg >= 0 ? .7 : .4) }); return; }
+    else if (impact && !beach) { washed("Impact zone", dep >= need ? "It broke right on you – no dive helps here" : "The lip landed on you – " + (TOUCH ? "JUMP" : "E") + " and dive goes deeper", w, dep >= need ? 1.2 : 1.6, { deep: w.base > 1.7, lost: true, k: 1.4, pitch: dep < .95 && w.base > 1.7 && Math.random() < (P.dive >= 0 || P.chg >= 0 ? .7 : .4) }); return; }
     // white water: turbulent all the way down. A deep dive keeps the loss small, but there is no clean way through
     else if (G.real && dep >= need && bigFoam(w, fh, dep, need)) return;
     else if (dep >= need) { P.pullK = clamp(need / dep, .45, 1.1); spend(.010 * fh); P.diveQ = ""; cam.shake = .35 + .25 * fh; sfx.rumble(); }
-    else if (rip && (beach || dep < .12 || dep > need * .55)) { washed("Thrown off the board", beach ? "Too much white water to ride it lying down" : dep >= .12 ? "The dive was too shallow for this one" : !BT.duck ? "Turtle roll before it reaches you" : w.brT < 4 ? "The wave has just broken – dive deep or roll off" : "Big set – dive deep or roll off", w, beach ? .9 : 1, { lost: true, deep: impact && w.base > 1.7, k: .8 }); return; }
+    else if (rip && (beach || dep < .12 || dep > need * .55)) { washed("Thrown off the board", beach ? "Too much white water to ride it lying down" : dep >= .12 ? "The dive was too shallow for this one" : !BT.duck ? "Turtle roll before it reaches you" : w.brT < 4 ? "The wave has just broken – dive deep or jump off" : "Big set – dive deep or jump off", w, beach ? .9 : 1, { lost: true, deep: impact && w.base > 1.7, k: .8 }); return; }
     else if (beach) { if (section(w, P.x).b < .4) { wipe("Over the falls", "Too far inside – the lip landed on you", true); return; } P.foamW = w; P.fst = -1; cam.shake = .5; sfx.splash(.8); UI.say("White water ride", "Space stand up · S let it go"); }
     else if (P.dive >= 0 && dep > need * .55) { const fk = clamp(foamKick(fh, P.z), .2, 1.3); P.push = (.25 + .75 * fk) * lerp(.5, 1, DF().drag); P.pushV = .5 + .3 * fk; P.dive = -1; P.stuck = null; cam.shake = .7; spend(.03); UI.say("Too shallow", "Load longer for bigger foam", "bad"); sfx.splash(.8); }
     else if (foamKick(fh, P.z) < .62) { P.push = .22 + .55 * foamKick(fh, P.z); P.pushV = .45 + .35 * foamKick(fh, P.z); } // small, close to the beach or short period: a nudge, no washing machine
@@ -547,7 +553,8 @@ function heal() { if (bad3(actor.pos) || !isFinite(P.x + P.z)) { console.warn("i
 function step(dt) {
   G.t += dt; inp.actT += dt; dialStep(); if (G.auto) autopilot(); followSpot(); rocks(dt); current(dt); if (MP.on) { if (G.paused) for (const k in inp) if (k !== "actT") inp[k] = 0; } updateWaves(dt); if (MP.on) MP.step(dt); updateCrowd(dt); updateBirds(dt); updateDolphins(dt); paddleWake(dt); for (const q of trail) { q.age += dt; q.m += D.c / Math.max(2.4, D.H * 2) * .55 * dt; } trail = trail.filter(q => q.age < 3.1);
   if (G.state === "PADDLE") updatePaddle(dt); else if (G.state === "WALK") updateWalk(dt); else if (G.state === "RIDE") updateRide(dt); else if (G.state === "WIPE") updateWipe(dt); else if (G.state === "CARD") updateCard(dt); else if (G.state === "KICK") updateKick(dt); else if (G.state === "BAIL") updateBail(dt); if (CLAIM) claimStep(dt); cardTimer(dt); driftBoards(dt);
-  if (G.mode === "heat" && !G.auto && isPlay() && G.clock > 0) { G.clock -= dt; if (G.clock <= 0) { G.clock = 0; UI.say("Heat over", G.state === "RIDE" ? "This wave still counts" : ""); if (G.state === "PADDLE" || G.state === "WALK") setTimeout(() => UI.end(), 1200); } }
+  if (G.mode === "heat" && !G.auto && isPlay() && G.clock > 0 && !HT.stop) { G.clock -= dt; if (G.clock <= 0) { G.clock = 0; UI.say("Heat over", G.state === "RIDE" ? "This wave still counts" : ""); if (G.state === "PADDLE" || G.state === "WALK") setTimeout(() => UI.end(), 1200); } }
+  HT.step(dt); if (P.panS && (G.state !== "PADDLE" || P.wm || P.under)) stopPant();
   if (CHAT) chatPose(); waveSpray(dt); updateParts(dt); if (G.menu) MENU.view(dt); else updateCamera(dt); if (G.auto && !G.title) G.auto = false;
 }
 function frame(now) {

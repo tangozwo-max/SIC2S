@@ -179,8 +179,26 @@ function turtlePose() {
   setBoard([P.x, y + lerp(-trimY(), .015, T.r) - .10 * side * side, P.z], F, rotAx(N0, F, T.a + wob)); actor.pose = blendPose(poseProne(0, P.ph), poseTurtle(T.t, T.k), ss(.02, .9, T.r)); actor.shA = 0; actor.shade = 1;
 }
 
-/* ---------------- chicken dive ----------------
-   push the board away, roll off, two strokes down. Deeper is safer, the board takes the hit */
+/* ---------------- jump off (chicken dive) ----------------
+   up on straight arms, shove the board away to one side with both hands, head first into the water on the other side, the legs last. Deeper is safer, the board takes the hit.
+   To the left with the left key held, otherwise to the right */
 function chickenDive() {
-  if (busy() || P.foamW || P.popT >= 0 || P.push > 0 || P.stam < .02 || depthAt(P.x, P.z) < 1.5) return; const M = actor.bodyM, pose = actor.pose, s = Math.sin(P.psi), c = Math.cos(P.psi), psi = P.psi; P.bx = P.x + c * .75; P.bz = P.z + s * .75 + .3; P.ba = P.psi; P.sit = 0; P.leap = -1; spend(.02); startSwim("", ""); P.psi = psi; Object.assign(P.swim, { t: 1, chick: 1, hold: .7, M0: M, pose0: pose, c: 0 }); P.grace = 0; sfx.splash(.35);
+  if (busy() || P.foamW || P.popT >= 0 || P.push > 0 || P.stam < .02 || depthAt(P.x, P.z) < 1.5) return; const M = actor.bodyM, bd = actor.board, pose = actor.pose, s = Math.sin(P.psi), c = Math.cos(P.psi), psi = P.psi, sd = inp.l > inp.r ? -1 : 1; P.sit = 0; P.leap = -1; spend(.02); startSwim("", ""); P.psi = P.ba = psi; P.bx = P.x; P.bz = P.z; Object.assign(P.swim, { t: 1, chick: 1, hold: .7, M0: M, B0: bd, pose0: pose, c: 0, sd, q: [P.x, P.z], s, k0: c }); P.grace = 0; sfx.splash(.15);
+}
+const CHICK_K = 1.36, CHICK_T = 1.02 / CHICK_K; // quick, or the lip gets her
+/* the key poses, m = side of the board seen from her (body space: +x = her left) */
+function chickPose(t, m) {
+  const b = poseProne(0, 0), K = (o, x) => Object.assign({}, b, { sp: [0, 0, 0] }, o);
+  const up = K({ pel: [.05 * m, .24, -.42], che: [.04 * m, .50, .02], head: [.03 * m, .73, .13], look: V.norm([-.35 * m, -.25, 1]), haL: [.21, .08, .20], haR: [-.21, .08, .20], elL: [1, .1, -.6], elR: [-1, .1, -.6], ftL: [.16, .06, -1.24], ftR: [-.16, .06, -1.24], knL: [.1, -1, .2], knR: [-.1, -1, .2] }),
+    shove = K({ pel: [.50 * m, .12, -.40], che: [.42 * m, .30, .06], head: [.36 * m, .47, .24], shAx: V.norm([1, .30 * m, .10 * m]), look: V.norm([-.8 * m, -.25, .6]), haL: [(m > 0 ? -.14 : .10 - .24) * m, .17, m > 0 ? .30 : .10], haR: [-.14 * m, .15, m > 0 ? .06 : .32], elL: [.3, .8, -.4], elR: [-.3, .8, -.4], ftL: [.50 * m + .13, -.06, -1.22], ftR: [.50 * m - .13, -.10, -1.18], knL: [.2, -1, .2], knR: [-.2, -1, .2] }),
+    pike = K({ pel: [.56 * m, .34, -.10], che: [.55 * m, .06, .26], head: [.55 * m, -.17, .37], shAx: [1, 0, 0], look: [0, -.9, .35], haL: [.55 * m + .10, -.44, .50], haR: [.55 * m - .10, -.44, .50], elL: [.8, .2, .4], elR: [-.8, .2, .4], ftL: [.56 * m + .10, .30, -.98], ftR: [.56 * m - .10, .20, -.94], knL: [.1, -.6, .9], knR: [-.1, -.6, .9], toL: [0, .1, -1], toR: [0, .1, -1] });
+  return t < .24 ? [up, 0, t / .24] : t < .50 ? [blendPose(up, shove, ss(.24, .50, t))] : [blendPose(shove, pike, ss(.50, .74, t))];
+}
+/* runs over the normal swimming picture (F1, pose1) for the first second */
+function chickStep(S, y, F1, pose1) {
+  const t = S.c * CHICK_K, m = S.sd, s = S.s, c = S.k0, rt = [c * m, s * m], flat = bodyFrame([S.q[0], y, S.q[1]], [s, 0, -c], [0, 1, 0]), k = chickPose(t, m), e = ss(.66, 1.02, t);
+  let M = mixM(S.M0, flat, ss(0, .2, t)), p = k.length > 1 ? blendPose(S.pose0, k[0], ss(0, 1, k[2])) : k[0]; if (e > 0) { M = mixM(M, F1, e); p = blendPose(p, pose1, e); } actor.bodyM = M; actor.pose = p;
+  const roll = m * (.10 * ss(0, .24, t) * (1 - ss(.24, .34, t)) - .55 * ss(.28, .46, t) * (1 - ss(.55, .95, t))), lift = .10 * ss(.28, .45, t) * (1 - ss(.5, .8, t)), yb = seaY(P.bx, P.bz), bf = bodyFrame([P.bx, yb - .03 + lift, P.bz], [Math.sin(P.ba), 0, -Math.cos(P.ba)], V.norm([-c * roll, 1, -s * roll])); actor.board = S.B0 ? mixM(S.B0, bf, ss(0, .18, t)) : bf;
+  const at = (q, f) => t >= q && S.cp < q && f(); at(.30, () => { sfx.splash(.4); const x = P.bx + rt[0] * .3, z = P.bz + rt[1] * .3; for (let i = 0; i < 22; i++) emit(i % 4 ? 1 : 0, [x + s * rnd(-.9, .9), yb + .05, z - c * rnd(-.9, .9)], [rt[0] * rnd(.6, 2.4) + rnd(-.4, .4), rnd(.5, 2), rt[1] * rnd(.6, 2.4) + rnd(-.4, .4)], i % 4 ? rnd(.014, .035) : rnd(.10, .2), .6, .85, i % 4 ? 0 : .5, i % 4 ? 9.8 : 5); });
+  at(.62, () => { sfx.splash(.6); sfx.dive(); const x = S.q[0] - rt[0] * .55 + s * .5, z = S.q[1] - rt[1] * .55 - c * .5; for (let i = 0; i < 34; i++) emit(i % 4 ? 1 : 0, [x + rnd(-.22, .22), y + .05, z + rnd(-.22, .22)], [rnd(-1.5, 1.5), rnd(1, 3.4), rnd(-1.5, 1.5)], i % 4 ? rnd(.015, .04) : rnd(.12, .28), rnd(.5, .9), .85, i % 4 ? 0 : .5, i % 4 ? 9.8 : 5); }); S.cp = t;
 }

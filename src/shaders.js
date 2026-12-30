@@ -8,7 +8,7 @@ vec3 tone(vec3 c){c*=1.18;c=(c*(2.51*c+0.03))/(c*(2.43*c+0.59)+0.14);return pow(
 vec3 skyc(vec3 d){float y=max(d.y,0.);vec3 c=mix(uHor,uZen,1.-exp(-y*5.2));float s=max(dot(d,uSun),0.);
  c+=uSunC*(0.055*pow(s,8.)+0.20*pow(s,60.));return c;}
 const vec3 UW=vec3(0.012,0.17,0.235);
-vec3 fog(vec3 c,vec3 w){float d=length(w-uCam);if(uUnder>.5){vec3 k=exp(-d*vec3(.26,.150,.135)*(1.+2.6*uMurk));return mix(UW*(1.+.10*(1.-uMurk)*(w.y-uCam.y))*(1.-.62*uMurk),c,k);}
+vec3 fog(vec3 c,vec3 w){float d=length(w-uCam);if(uUnder>.5){vec3 k=exp(-d*vec3(.26,.150,.135)*(1.+4.2*uMurk));return mix(UW*(1.+.10*(1.-uMurk)*(w.y-uCam.y))*(1.-.62*uMurk),c,k);}
  vec3 v=(w-uCam)/max(d,.01);return mix(c,skyc(vec3(v.x,max(v.y,.0)+.015,v.z)),1.-exp(-d*d*.0000011-d*.00022));}
 `;
 const NS = 6; // breaks in the bay

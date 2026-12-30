@@ -8,7 +8,7 @@
    - The surfer is sent 20 times a second as the finished pose. On a wave the place is given relative to curl and crest, otherwise relative to the water, so he always sits right on the water of the other screen.
    There are no other surfers in the water, they would have to be shared as well. */
 const MP = {
-  on: false, host: false, up: false, auth: false, epoch: 0, code: "", key: "", seed: 0, seeded: false, name: "", rtt: .06, err: 0, at: "", gone: false, tries: 0, ver: 1,
+  on: false, host: false, up: false, auth: false, epoch: 0, code: "", key: "", seed: 0, seeded: false, name: "", rtt: .06, err: 0, at: "", gone: false, tries: 0, ver: 2,
   BASE: location.protocol === "file:" || location.hostname.endsWith("usercontent.com") ? "https://sic2s.vercel.app" : location.origin,
   ICE: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun.cloudflare.com:3478" }],
   live() { return this.on && !G.title; }, clean: s => String(s || "").replace(/[^\p{L}\p{N} ._-]/gu, "").trim().slice(0, 12),
@@ -60,7 +60,7 @@ const MP = {
   use(o) { const lv = clamp(Math.round(o.lv), 0, 3); G.real = lv > 0; G.mid = lv === 1; G.xp = lv === 3; $("sFt").value = clamp(o.ft, 1, 20); $("sPer").value = clamp(o.per, 6, 18); G.wnd = clamp(Math.round(o.wind * 2) / 2, -1, 1); SW.spot = clamp(Math.round(o.spot), 0, SPOTS.length - 1); look = LOOKS[MENU.TIMES[clamp(Math.round(o.look), 0, 2)]]; settings(); },
   /* host: into the water, with or without the friend */
   begin() { this.seeded = false; this.seed = Math.random() * 4294967296 >>> 0; this.auth = true; this.epoch++; waveId = 0; FR.sc = []; MENU.on = 0; UI.start(this.mode); this.seeded = true; if (this.up) this.full(); },
-  full(res) { this.ev({ k: "F", res: res ? 1 : 0, set: this.settings(), mode: G.mode, clock: G.clock, seed: this.seed, w: this.sea(SPOTS.map(s => s.i)) }); },
+  full(res) { this.ev({ k: "F", res: res ? 1 : 0, set: this.settings(), mode: G.mode, clock: G.clock, seed: this.seed, w: this.sea(SPOTS.map(s => s.i)) }); if (HT.on) HT.sync(); },
   again() { if (this.host) this.begin(); else if (this.up) { this.ev({ k: "again" }); $("eAgain").textContent = "Asking…"; } else UI.title(); },
   event(d) {
     if (d.k === "hi") { if (d.v !== this.ver) { UI.toast("Both of you must reload the page"); this.say("Different versions of the game. Reload the page, both of you"); return; } FR.name = this.clean(d.name) || "Friend"; if (this.host) { this.epoch = Math.max(this.epoch, +d.ep || 0) + 1; this.auth = true; if (!this.live() || G.state === "END") this.begin(); else this.full(d.seed === this.seed); UI.toast(FR.name + " is here"); } else this.say("Connected to " + FR.name); }
@@ -69,14 +69,15 @@ const MP = {
       this.auth = false; this.epoch = 0; this.ocean(d.w, true); G.clock = clamp(d.clock, 0, 300); if (!res) { foamSeed(); }
     }
     else if (d.k === "say" && VOICES[d.n] && FR.pos && !G.title) { const r = Math.hypot(FR.pos[0] - actor.pos[0], FR.pos[2] - actor.pos[2]); if (r < 90) { UI.speak(VOICES[d.n].t, FR); clip(d.n, 1 / (1 + Math.pow(r / 12, 2)), .93, 0, clamp(r / 90, 0, 1), panOf(FR.pos)); } }
-    else if (d.k === "score") { FR.sc.push(clamp(+d.s, 0, 10)); if (isPlay() && G.state !== "RIDE") UI.toast(FR.name + " " + clamp(+d.s, 0, 10).toFixed(2)); this.result(); }
+    else if (d.k === "score") { FR.sc.push(clamp(+d.s, 0, 10)); if (!HT.on && isPlay() && G.state !== "RIDE") UI.toast(FR.name + " " + clamp(+d.s, 0, 10).toFixed(2)); this.result(); }
+    else if (d.k === "heat") HT.event(d);
     else if (d.k === "again" && this.host && G.state === "END") this.begin();
     else if (d.k === "away") { FR.away = 1; if (!document.hidden) this.take(); } else if (d.k === "back") FR.away = 0;
     else if (d.k === "bye") { if (!this.host) this.gone = true; const pc = this.pc; this.pc = null; this.up = false; if (pc) pc.close(); this.auth = true; this.epoch++; FR.off(); if (!G.title) UI.toast(FR.name + " has left"); this.say(this.host ? "Waiting for your friend…" : "Your friend has left"); }
   },
   take() { if (!this.auth) { this.auth = true; this.epoch++; } },
   result() { // end of a heat: both results
-    if (G.state !== "END" || !this.on) return; const top = L => { const s = L.slice().sort((a, b) => b - a); return (s[0] || 0) + (s[1] || 0); }, a = top(G.scores), b = top(FR.sc); $("eAgain").textContent = "Surf again"; if (!FR.name) return; $("endT").textContent = Math.abs(a - b) < .005 ? "A draw" : a > b ? "You win" : FR.name + " wins"; $("endN").textContent = "You " + a.toFixed(2) + " · " + FR.name + " " + b.toFixed(2);
+    if (G.state === "END" && this.on && HT.on) HT.finish();
   },
   // ================= clock and sea =================
   n3: v => Math.round(v * 1000) / 1000,
