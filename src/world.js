@@ -20,7 +20,7 @@ const BOULD = (() => {
   for (let i = 0; i < 900 && o.length < 84; i++) { const x = lerp(-600, -372, hash2(i, 101)), z = lerp(-40, -192, hash2(i, 102)), r = .8 + 2.6 * hash2(i, 103) * hash2(i, 104); if (z < line(x) + 34 || Math.abs(z - lerp(-20, -225, (x + 392) / -156)) < 7 + r || o.some(q => Math.hypot(q[0] - x, q[1] - z) < q[2] + r + 1.2)) continue; o.push([x, z, r, hash2(i, 105) < .3 ? -.1 - .4 * hash2(i, 106) : .2 + r * .4 * hash2(i, 106)]); } // more of them inside, the way out from the beach stays open
   return o;
 })();
-/* the boulders and the swell: where the curl of this swell runs, the way is free (they lie deep under the surface), except for one that sticks out and has to be avoided. Bigger swell breaks further out, over other stones.
+/* the boulders and the swell: where the curl of this swell runs, the way is free (they lie about a metre under the surface: one rides over them, but whoever falls or dives there gets hurt), except for one that sticks out and has to be avoided. Bigger swell breaks further out, over other stones.
    Under 6 ft it is the other way round: the waves break in the middle of them */
 for (const b of BOULD) b[4] = b[3];
 function fitRocks() {
@@ -28,7 +28,7 @@ function fitRocks() {
   const at = bx => { let p = path[0]; for (const q of path) if (Math.abs(q[0] - bx) < Math.abs(p[0] - bx)) p = q; return p; }; let one = null, best = 1e9; BOULD.forEach((b, i) => {
     if (S.crash) { const q = b[1] - wrapZ(b[0]) + wrapZ(S.x) - S.lu; if (b[0] > -575 && b[0] < -385 && q > 1 && q < 46 && b[2] > .9) b[3] = Math.max(b[4], .35 + .75 * hash2(i, 131)); else b[3] = b[4]; return; }
     const p = at(b[0]), near = b[0] > p[0] - 14 && b[0] < p[0] + 14, d = b[1] - p[1]; b[3] = b[4]; if (!near || d < -26) return; // d = metres on the beach side of the curl
-    if (d < 32) { b[3] = Math.min(b[4], -.95 - .35 * hash2(i, 132)); const q = Math.abs(b[0] + 470) + 6 * Math.abs(d - 5); if (d > 0 && d < 14 && b[2] > 1.4 && q < best) { best = q; one = b; } } else if (d < 62 && hash2(i, 133) < .6) b[3] = Math.min(b[4], -.55);
+    if (d < 32) { b[3] = clamp(b[4], -.86 - .07 * D.H - .04, -.62 - .07 * D.H - .20 * hash2(i, 132)); /* just under the surface: enough water to ride over it, not enough to dive there */ const q = Math.abs(b[0] + 470) + 6 * Math.abs(d - 5); if (d > 0 && d < 14 && b[2] > 1.4 && q < best) { best = q; one = b; } } else if (d < 62 && hash2(i, 133) < .6) b[3] = Math.min(b[4], -.55);
   }); if (one) one[3] = .55; fitRocks.one = one;
 }
 function bouldTop(x, z) { let y = -99; if (x > -330 || x < -606 || z > -20 || z < -280) return y; for (const b of BOULD) { const r = Math.hypot(x - b[0], z - b[1]) / b[2]; if (r < 1) y = Math.max(y, b[3] - .75 * b[2] * (1 - Math.sqrt(1 - r * r))); } return y; }
