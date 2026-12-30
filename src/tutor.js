@@ -1,5 +1,5 @@
 "use strict";
-/* tutor.js - the tutorial behind "How to play".
+/* tutor.js - the tutorial (menu: Single, Tutorial).
    Average waves at The Reef, one other surfer. The game stands still at every new thing (TUT.hold), says which key to press, goes on when it is pressed and stands still again when it was done.
    Keys that are still held from the step before only count after a moment (fresh), so that nobody rushes past a card.
    A step: t = title, b = text, k = keys (see cap), set = prepare the scene, when = run until this is true, then stop, in = what makes it go on (without in: a button "Go on"), ok = done, bad = went wrong (then back to step "re" with a note), mark = place in the bay that gets a marker */

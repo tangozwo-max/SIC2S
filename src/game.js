@@ -46,7 +46,7 @@ function dialStep(dt = STEP) {
 const press = () => { inp.act = 1; inp.actT = 0; onAct(); }, release = () => { inp.act = 0; };
 const isPlay = () => G.state !== "TITLE" && G.state !== "END";
 addEventListener("keydown", e => {
-  const k = e.key.toLowerCase(); audioInit(); if (MENU.key(e)) return; if (G.title && k !== "m" && k !== "n" && k !== "escape" && k !== "g" && k !== "b") return;
+  const k = e.key.toLowerCase(); audioInit(); if (UI.helpOn) { if (k === "?" || k === "escape" || k === "enter" || e.code === "Space") { e.preventDefault(); UI.help(false); } return; } if (k === "?" && !/INPUT/.test(e.target.tagName) && !TUT.hold) { UI.help(true); return; } if (MENU.key(e)) return; if (G.title && k !== "m" && k !== "n" && k !== "escape" && k !== "g" && k !== "b") return;
   if (TUT.hold && !G.paused) { if (!e.repeat) TUT.fresh = true; if (k !== "escape" && k !== "p" && k !== "m" && !e.ctrlKey && !e.metaKey && !e.altKey && k !== "tab") { if (e.repeat ? !TUT.S[TUT.i].in : TUT.goOn()) { e.preventDefault(); return; } } if (k === "enter") e.preventDefault(); if (e.repeat || "eclhtgb".includes(k)) { if (e.code === "Space" || k.startsWith("arrow")) e.preventDefault(); return; } }
   if (k === "f" && TUT.can("f")) shout();
   if (k === "e" && !e.repeat && !G.paused && G.state === "PADDLE" && !P.held && !P.under && !P.swim) chickenDive();

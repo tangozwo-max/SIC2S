@@ -111,6 +111,8 @@ const MENU = {
   },
   next() { const p = this.page; if (p === "level") this.open("spot"); else if (p === "spot") { if (!this.spotLocked(SW.spot)) this.open("cond"); } else if (p === "cond" && this.sel === 5 && G.real) this.open("set"); else this.go(); },
   FLAT: ["main", "single", "multi", "join", "lobby"], // pages that are only a list of buttons
+  /* Surf now: no questions. 6 ft, light offshore, Advanced, any break at any time of the day, already sitting in the line-up. The own settings come back with the menu (MP.leave) */
+  now() { const L = SPOTS.map((s, i) => i).filter(i => i !== this.last), i = this.last = L[Math.floor(Math.random() * L.length)], l = Math.floor(Math.random() * 3); MP.leave(); this.multi = false; this.mode = "free"; MP.keep = MP.settings(); MP.use({ lv: 2, ft: 6, per: 12, wind: -.5, spot: i, look: l }); this.on = 0; UI.start("free"); toLineup(); UI.say(SPOTS[i].name, "6 ft · light offshore · " + this.TIMES[l]); },
   back1() { const i = this.STEPS.indexOf(this.page), p = this.page; if (p === "lobby" || p === "join") { MP.leave(); this.open("multi"); } else if (i === 0) this.open(this.multi ? "multi" : "single"); else if (i > 0) this.open(this.STEPS[i - 1]); else if (this.page !== "main") this.open("main"); },
   // ---- settings, top right: music, sound, graphics. In the game too, then it pauses
   optOn: false, optSel: 0, OPTS: ["music", "sound", "gfx", "feel"], CTLS: ["Dial, with the wave", "Arrows", "Dial, fixed"],
@@ -133,7 +135,7 @@ const MENU = {
   init() {
     this.OPTS = TOUCH ? ["ctl", "feel", "music", "sound", "gfx", "voc"] : ["feel", "music", "sound", "gfx"];
     addEventListener("pointermove", () => { if (!this.kiosk) this.idle = 0; }); addEventListener("pointerdown", () => { if (!this.kiosk) this.idle = 0; }, true); $("kio").onclick = () => { audioInit(); this.nav("ok"); };
-    $("bHeat").onclick = () => this.open("level", "heat"); $("bFree").onclick = () => this.open("level", "free"); $("bKeys").onclick = () => TUT.start(); $("bOne").onclick = () => this.open("single"); $("bTwo").onclick = () => this.open("multi");
+    $("bHeat").onclick = () => this.open("level", "heat"); $("bFree").onclick = () => this.open("level", "free"); $("bKeys").onclick = () => TUT.start(); $("bNow").onclick = () => this.now(); $("bOne").onclick = () => this.open("single"); $("bTwo").onclick = () => this.open("multi");
     $("tFree").onclick = () => { this.saveName(); this.multi = true; this.open("level", "free"); }; $("tHeat").onclick = () => { this.saveName(); this.multi = true; this.open("level", "heat"); }; $("tJoin").onclick = () => { this.saveName(); MP.at = ""; this.open("join"); if (!TOUCH) $("jCode").focus(); };
     $("jGo").onclick = () => this.knock(); $("jCode").oninput = e => { e.target.value = e.target.value.toUpperCase().replace(/[^A-Z]/g, "").slice(0, 5); }; $("mName").onchange = () => this.saveName(); $("lInv").onclick = $("pInv").onclick = e => this.invite(e.currentTarget); $("lGo").onclick = () => MP.begin(); for (const i of ["oBack", "tBack", "jBack", "lBack"]) $(i).onclick = () => this.back1(); $("kBack").onclick = $("sBack").onclick = () => this.back1(); $("bGo").onclick = () => { if (this.page === "cond") this.go(); else this.next(); }; $("bOwn").onclick = () => this.open("set");
     /* the lists: first click selects, a click on the selected one goes on */
