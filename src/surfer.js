@@ -200,12 +200,17 @@ function poseFrontSnap(u, b, k) {
 }
 /* The frontside snap, after Alessandro's stills, on top of the pose above. a = THE position of the snap, his still 7, held for more than .6 s while the tail slides: chest and hips stay behind, wound up against the board, the back leg long, the front knee deep, both arms up with bent elbows, eyes down to the tail.
    w = then the weight sits back over the tail. r = the way out: low, the front arm down in front of her, the back foot moves up, eyes and chest go where the board goes. s = seconds in the position (she keeps working in it, never frozen). Board axes */
+/* The wind-up before the kick (stills 1 to 4): no big swing of the arms. She gets lower, the chest turns back against the turn that comes, the back hand stays bent next to the head, the front hand low in front. k = how much, g 0..1 = from the climb into the turn */
+function poseSnapWind(p, k, g) {
+  const o = Object.assign({}, p), sp = V.norm(V.sub(p.che, p.pel)), tr = -lerp(.25, .85, g), mv = [0, -.14 * g, -.04 * g], C = V.add(p.che, mv); o.pel = V.add(p.pel, mv); o.che = C; o.head = V.add(p.head, mv); o.shAx = rotAx(p.shAx, sp, tr); o.hipAx = rotAx(p.hipAx, [0, 1, 0], -.10 * g);
+  o.haR = V.add(C, V.lerp([-.42, .30, -.16], [-.27, .10, .02], g)); o.haL = V.add(C, [.30, -.36, .42]); o.elR = V.norm([-.5, -.5, -.7]); o.elL = V.norm([.6, -.7, -.2]); return blendPose(p, o, k);
+}
 function poseSnapPhases(p, a, w, r, s) {
   const U = [0, 1, 0], o = Object.assign({}, p), sp = V.norm(V.sub(p.che, p.pel)), tr = .36 * r, mv = [.03 * r, -.02 * w - .12 * r, -.13 * w - .15 * r], C = V.add(p.che, V.add(mv, [.05 * r, 0, 0])), sw = q => V.add(C, rotAx(V.sub(p[q], p.che), sp, tr));
   o.pel = V.add(p.pel, mv); o.che = C; o.head = sw("head"); o.hipAx = rotAx(p.hipAx, U, .40 * r); o.shAx = rotAx(p.shAx, sp, tr); o.elL = rotAx(p.elL, sp, tr); o.elR = rotAx(p.elR, sp, tr); o.knL = rotAx(p.knL, U, .10 * r); o.knR = V.norm(V.lerp(p.knR, [-.95, .20, .14], .5 * r));
-  o.haL = V.add(sw("haL"), V.mul([-.10, -.30, .12], r)); o.haR = V.add(sw("haR"), V.mul([-.06, .04, .06], r)); o.ftR = V.add(p.ftR, [0, 0, .09 * r]); o.look = V.norm(V.lerp(p.look, [-.42, -.30, .86], r)); if (a < .004) return o;
-  const g = ss(0, .6, s), y = -.035 * g + .008 * Math.sin(s * 11), K = { pel: [.14, .43 + y, .19], che: [.05, .85 + y, .04 - .02 * g], hipAx: V.norm([-.45, .01, .89]), shAx: V.norm([-.87, -.17 - .05 * g, .34]), sp: p.sp, head: [.03, 1.02 + y, -.05 - .02 * g], look: V.norm([-.30, -.51, -.73]), haL: [-.54, 1.02 + 2 * y, .02], haR: [.53, 1.02 + 1.5 * y, -.37], elL: rotAx(p.elL, sp, -1.2), elR: rotAx(p.elR, sp, -1.2), ftL: [-.01, p.ftL[1], .19], ftR: p.ftR, knL: V.norm([-.92, .40, .08]), knR: V.norm([-.95, .17, .14]), toL: [-.99, 0, .14], toR: [-.98, 0, .19] };
-  return blendPose(o, K, a);
+  o.haL = V.lerp([-.30, .64, -.10], [-.09, .63, .24], r); o.elL = V.norm(V.lerp([.55, -.70, .20], [.75, -.60, 0], r)); o.haR = V.add(sw("haR"), V.mul([-.06, .04, .06], r)); o.ftR = V.add(p.ftR, [0, 0, .09 * r]); o.look = V.norm(V.lerp(p.look, [-.42, -.30, .86], r)); if (a < .004) return o;
+  const g = ss(0, .6, s), y = -.035 * g + .008 * Math.sin(s * 11), K = { pel: [.14, .43 + y, .19], che: [.05, .85 + y, .04 - .02 * g], hipAx: V.norm([-.45, .01, .89]), shAx: V.norm([-.87, -.17 - .05 * g, .34]), sp: p.sp, head: [.03, 1.02 + y, -.05 - .02 * g], look: V.norm([-.30, -.51, -.73]), haL: [-.49, .97 + 1.5 * y, -.15], haR: [.54, 1.19 + 2 * y, -.34], elL: rotAx(p.elL, sp, -1.2), elR: rotAx(p.elR, sp, -1.2), ftL: [-.01, p.ftL[1], .19], ftR: p.ftR, knL: V.norm([-.92, .40, .08]), knR: V.norm([-.95, .17, .14]), toL: [-.99, 0, .14], toR: [-.98, 0, .19] };
+  const q = blendPose(o, K, a), b = s < .05 ? .10 * 4 * a * (1 - a) : 0; if (b > .002) for (const k of ["pel", "che", "head", "haL", "haR"]) q[k] = V.add(q[k], [b, 0, 0]); return q; // on the way there the hips swing out to the heel side
 }
 /* The backside snap while the tail slides (photo): legs only half bent, folded far forward over the toes, the front elbow high and the hand hanging, the back hand reaches down in front of the knees, eyes down past the front foot */
 function poseBackSit(u, b) {
