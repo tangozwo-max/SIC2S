@@ -1,7 +1,7 @@
 "use strict";
 /* music.js - the music of the menu. It loops there; in the water one only hears the sea, the people and, in a heat, the loudspeakers on the beach (beach.js).
    bpm and first = beats per minute and time of the first beat: the surfer in the showroom nods and taps her foot to it */
-const MENU_TRACK = { src: "music/menu.mp3", vol: .17, bpm: 120, first: .04 };
+const MENU_TRACK = { src: "music/menu.mp3", vol: .42, bpm: 120, first: .04 };
 const MU = { on: 1, woke: false, menu: null, mvol: 0, bt: 0 };
 try { const s = localStorage.getItem("surfgame.music"); if (s !== null && +s < 0) MU.on = 0; } catch (e) { }
 const plays = (e, on) => { if (!e) return; if (on && e.paused) { const p = e.play(); if (p) p.catch(() => { }); } else if (!on && !e.paused) e.pause(); };
