@@ -27,6 +27,6 @@ function musicTick(dt) {
   const on = m && soundOn && !MU.menu.paused && MU.menu.currentTime > 0; MU.beat = damp(MU.beat || 0, on ? 1 : 0, 3, dt); if (on) { const c = MU.menu.currentTime; MU.bt += dt; MU.bt = Math.abs(c - MU.bt) > .15 ? c : MU.bt + (c - MU.bt) * .12; } // smooth clock that follows the playback
 }
 /* where we are in the beat: p 0..1 (0 = on the beat), k = accent (every second beat), a = how much she moves */
-const menuBeat = () => { const b = (MU.bt - MENU_TRACK.first) * MENU_TRACK.bpm / 60, n = Math.floor(b); return { p: b - n, k: n & 1 ? 1 : .75, k1: n & 1 ? .75 : 1, a: MU.beat || 0 }; };
+const menuBeat = () => { const b = (MU.bt - MENU_TRACK.first) * MENU_TRACK.bpm / 60, n = Math.floor(b); return { b, p: b - n, k: n & 1 ? 1 : .75, k1: n & 1 ? .75 : 1, a: MU.beat || 0 }; };
 addEventListener("pointerdown", musicWake, true); addEventListener("keydown", musicWake, true);
 document.addEventListener("visibilitychange", () => { if (document.hidden) { plays(MU.el, false); plays(MU.menu, false); } }); // comes back with musicTick

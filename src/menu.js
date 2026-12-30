@@ -134,23 +134,20 @@ const MENU = {
       e.querySelectorAll("button").forEach((b, j) => { let t = 0; const d = j ? 1 : -1, stop = () => clearTimeout(t), rep = () => { step(k, d); t = setTimeout(rep, 90); }; b.addEventListener("pointerdown", () => { stop(); step(k, d); if (k === "ft" || k === "per" || k === "crowd") t = setTimeout(rep, 420); }); for (const n of ["pointerup", "pointercancel", "pointerleave"]) b.addEventListener(n, stop); b.addEventListener("click", v => { if (!v.detail) step(k, d); }); }); // click without a pointer = screen reader or keyboard
     });
   },
-  // ---- showroom: the board stands on a small podium and turns, she stands next to it
-  podium: null,
-  mkPodium() {
-    const v = [], N = 48, q = (r, y, i) => { const a = i / N * 2 * Math.PI; return [r * Math.cos(a), y, r * Math.sin(a)]; }, put = (p, n, c, g) => v.push(...p, ...n, ...c, g), C = [.07, .22, .25], E = [1, .70, .24];
-    for (let i = 0; i < N; i++) { const up = [0, 1, 0]; for (const p of [[0, 0, 0], q(.50, 0, i + 1), q(.50, 0, i)]) put(p, up, C, .5); for (const [r, y0, y1, c] of [[.50, 0, 0, E], [.54, 0, -.09, E]]) { const r0 = y0 === y1 ? .50 : .54, r1 = .54, a = q(r0, y0, i), b = q(r0, y0, i + 1), d = q(r1, y1, i), e = q(r1, y1, i + 1), n = y0 === y1 ? up : q(1, 0, i + .5); for (const p of [a, b, d, b, e, d]) put(p, n, c, .3); } }
-    this.podium = makeVAO(new Float32Array(v), [3, 3, 4]); this.podium.n = v.length / 10;
-  },
+  // ---- showroom: the board turns, she stands next to it and moves a little to the music
   draw() {
-    const r = $("show").getBoundingClientRect(); if (r.width < 40 || r.height < 60 || !$("show").offsetParent) return; if (!this.podium) this.mkPodium(); const k = RW / innerWidth, S = V.norm([-.45, .62, .70]), vp = VP, eye = cam.eye, un = cam.under, b = MYBOARDS[myBoard()], asp = r.width / r.height;
+    const r = $("show").getBoundingClientRect(); if (r.width < 40 || r.height < 60 || !$("show").offsetParent) return; const k = RW / innerWidth, S = V.norm([-.45, .62, .70]), vp = VP, eye = cam.eye, un = cam.under, b = MYBOARDS[myBoard()], asp = r.width / r.height;
     const h = 2.62 + .34 * ss(2.35, 2.75, b.len), d = Math.max(h / 2, 1.06 / asp) / Math.tan(.19), E = [0, 1.45, d], L = M4.look(E, [0, 1.13 + .17 * ss(2.35, 2.75, b.len), 0], 0); VP = M4.mul(M4.persp(.38, asp, .5, 60), L.m); cam.eye = E; cam.under = false; gl.viewport(Math.round(r.left * k), Math.round(RH - r.bottom * k), Math.round(r.width * k), Math.round(r.height * k)); gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
     gl.useProgram(pObj); common(pObj); gl.uniform3fv(pObj.u("uSun"), S); gl.uniform3fv(pObj.u("uSunC"), [1.55, 1.42, 1.22]); gl.uniform1f(pObj.u("uSee"), 0);
-    const sl = this.slide, a = this.spin * .75 + sl * 3.2, bx = .42 + sl * .9, s = Math.sin(a), c = Math.cos(a), o = -b.tail + .05, m = clamp(1 - Math.abs(sl) * 1.1, .02, 1); drawObj(this.podium, this.podium.n, M4.basis([1, 0, 0], [0, 1, 0], [0, 0, 1], [.42, 0, 0]), 0, 1);
+    const sl = this.slide, a = this.spin * .75 + sl * 3.2, bx = .42 + sl * .9, s = Math.sin(a), c = Math.cos(a), o = -b.tail + .05, m = clamp(1 - Math.abs(sl) * 1.1, .02, 1);
     drawObj(b.mesh, b.mesh.n, M4.basis([-c * m, 0, s * m], [s * m, 0, c * m], [0, m, 0], [bx, o * m, 0]), 0, 1);
-    const t = this.spin, w = poseWalk(0, 0), z = .012 * Math.sin(t * 1.7), p = Object.assign(w, { pel: [.03, .935, 0], che: [.01, 1.405 + z, .02], shAx: V.norm([1, -.05, -.10]), head: [.015, 1.60 + z, .055], look: V.norm([.55 + .35 * Math.sin(t * .37), -.02 + .1 * Math.sin(t * .53), 1]), haL: [.40, 1.12 + z, .20], elL: [.5, -1, -.4], haR: [-.27, .90, .06], elR: [-.6, 0, -1], ftL: [.15, .02, .06], ftR: [-.11, .02, -.02], toL: V.norm([.45, 0, 1]), toR: V.norm([-.25, 0, 1]) });
-    { // she listens to the menu music: a small nod down on every beat, the front foot taps
-      const B = menuBeat(), n = B.a * (Math.pow(.5 + .5 * Math.cos(B.p * 6.2832), 1.6) * lerp(B.k, B.k1, ss(.4, .6, B.p))), f = B.a * ss(.25, .62, B.p) * (1 - ss(.80, .99, B.p)); p.head = V.add(p.head, [0, -.010 * n, .014 * n]); p.look = V.norm(V.add(p.look, [0, -.17 * n + .03 * B.a, 0])); p.che = V.add(p.che, [0, -.005 * n, .003 * n]); p.pel = V.add(p.pel, [.004 * B.a * Math.sin(B.p * 3.1416), -.003 * n, 0]); p.toL = V.norm([.45, .30 * f, 1]);
-    }
+    /* She listens to the menu music (120 bpm). On every beat a small nod and a tap of the front foot; over two beats the hips go from side to side, the shoulders a little against them, and the loose arms follow late. All of it only a few centimetres */
+    const p = (() => { const t = this.spin, B = menuBeat(), A = B.a, n = A * Math.pow(.5 + .5 * Math.cos(B.p * 6.2832), 1.6) * lerp(B.k, B.k1, ss(.4, .6, B.p)), tap = A * ss(.25, .62, B.p) * (1 - ss(.80, .99, B.p)), sw = q => A * Math.sin((B.b - q) * Math.PI), h = sw(0), l = sw(.32), l2 = sw(.55), br = .010 * Math.sin(t * 1.7), y = br - .004 * n;
+    return Object.assign(poseWalk(0, 0), { pel: [.012 + .017 * h, .932 - .004 * n, 0], hipAx: V.norm([1, -.045 - .05 * h, .05 * h]), che: [.006 + .003 * h, 1.402 + y, .015 + .003 * n], shAx: V.norm([1, .02 + .035 * h, -.10 - .045 * l]), sp: [-.006 * h, 0, .008],
+      head: [.012 - .006 * h, 1.60 + y - .008 * n, .052 + .013 * n], look: V.norm([.50 + .32 * Math.sin(t * .37) + .03 * h, -.01 + .07 * Math.sin(t * .53) - .15 * n, 1]),
+      haL: [.262 + .012 * l, .872 + y + .014 * Math.abs(l), .115 + .042 * l], elL: [.22, 0, -1], haR: [-.250 + .012 * l, .848 + y + .012 * Math.abs(l), .065 - .036 * l], elR: [-.25, 0, -1],
+      back: [[[1, .1, .30 + .10 * l2], [-.04, .02, .16 + .10 * l2]], [[-1, .1, .34 - .10 * l2], [.05, .02, .13 - .10 * l2]]], // back of the hand, and how much the hand bends at the wrist: it trails behind the arm
+      ftL: [.15, .02, .06], ftR: [-.11, .02, -.02], knL: [.10 + .05 * h, 0, 1], knR: [-.08 + .05 * h, 0, 1], toL: V.norm([.45, .30 * tap, 1]), toR: V.norm([-.25, 0, 1]) }); })();
     drawSurfer(M4.basis(V.norm([1, 0, -.28]), [0, 1, 0], V.norm([.28, 0, 1]), [-.50, 0, .05]), p, 1); VP = vp; cam.eye = eye; cam.under = un; gl.viewport(0, 0, RW, RH);
   }
 };
