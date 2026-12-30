@@ -8,7 +8,7 @@
    - The surfer is sent 20 times a second as the finished pose. On a wave the place is given relative to curl and crest, otherwise relative to the water, so he always sits right on the water of the other screen.
    There are no other surfers in the water, they would have to be shared as well. */
 const MP = {
-  on: false, host: false, up: false, auth: false, epoch: 0, code: "", key: "", seed: 0, seeded: false, name: "", rtt: .06, err: 0, at: "", gone: false, tries: 0, ver: 2,
+  on: false, host: false, up: false, auth: false, epoch: 0, code: "", key: "", seed: 0, seeded: false, name: "", rtt: .06, err: 0, at: "", gone: false, tries: 0, ver: 3,
   BASE: location.protocol === "file:" || location.hostname.endsWith("usercontent.com") ? "https://sic2s.vercel.app" : location.origin,
   ICE: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun.cloudflare.com:3478" }],
   live() { return this.on && !G.title; }, clean: s => String(s || "").replace(/[^\p{L}\p{N} ._-]/gu, "").trim().slice(0, 12),

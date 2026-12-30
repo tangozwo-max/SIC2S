@@ -112,7 +112,7 @@ function rideSpace(dt) { if (TOUCH || R.prone || R.air || R.pop < .7) { R.bh = 0
 function lipContact(w) {
   if (!actor.pose || !actor.bodyM) return ""; const c0 = section(w, R.x); if (c0.b > .4 || (R.sn > 0 || R.post > 0) && c0.a < .62) return ""; // a snap against a lip that is only just feathering is a manoeuvre
   /* the lip as it is drawn: a sheet from the crest over to its edge. How far is a point from it? */
-  const hit = (p, r) => { const c = section(w, p[0]), a = c.a; if (a < .30) return false; const T = c.H * (1.12 + .40 * a), t = (p[2] - crestZ(w, p[0])) / T; if (t < .25 || t > a) return false; const s = 2 * c.H * t / T, y = c.H * (1 - t * t) + .05 * c.H * a * Math.sin(Math.PI * Math.min(t / a * a * 1.6, 1)), d = (y - p[1]) / Math.sqrt(1 + s * s); return d > -r && d < .12 * c.H * (1 - .8 * t / a) + r; };
+  const hit = (p, r) => { const c = section(w, p[0]), a = c.a; if (a < .30) return false; const T = throwW(c), t = (p[2] - crestZ(w, p[0])) / T; if (t < .25 || t > a) return false; const s = 2 * c.H * t / T, y = c.H * (1 - t * t) + .05 * c.H * a * Math.sin(Math.PI * Math.min(t / a * a * 1.6, 1)), d = (y - p[1]) / Math.sqrt(1 + s * s); return d > -r && d < .12 * c.H * (1 - .8 * t / a) + r; };
   const q = actor.pose, M = actor.bodyM; if (hit(M4.pt(M, V.add(q.head, [0, .03, 0])), .07)) return "head"; if (hit(M4.pt(M, q.che), .06) || hit(M4.pt(M, q.pel), .06)) return "body";
   for (const k of [-.45, 0, .45]) if (hit(V.mad(actor.pos, actor.Z, k), .03)) return "board"; return "";
 }

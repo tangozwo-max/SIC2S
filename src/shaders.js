@@ -19,10 +19,11 @@ uniform vec4 uWC[${NW}];/* closing section: centre x, half width, steepness, lip
 uniform vec2 uWF[${NW}];/* its foam, at which break */
 uniform vec4 uS1[${NS}],uS2[${NS}],uS3[${NS}];/* wall to -x, wall to +x, length of the throwing lip, length of the tube | from, to, bump, lip | centre, extra height of the peak, its width */
 uniform vec2 uSB;/* where the whole wall closes out near the beach */
+uniform float uFw,uFx,uMs,uTb[${NS}];/* width and curve of the face, onshore crumble, size of the tubes: all from the wind */
 uniform float uSw,uChop,uOn,uShr,uBs,uFm,uFl,uFb,uFz;/* uSw = width of the unbroken swell */uniform int uFoc;/* only the nearest wave gets the fine lip rows */
 const float LS=3.0;
 float wr(float x){return -34.*(1.-smoothstep(-640.,-360.,x))-24.*smoothstep(640.,940.,x);}
-struct Sec{float H,st,a,b,p,q;};
+struct Sec{float H,st,a,b,p,q,tb;};
 float sm(float a,float b,float x){return smoothstep(a,b,x);}
 int spot(float x){for(int j=0;j<${NS - 1};j++)if(x<uS2[j].y)return j;return ${NS - 1};}
 Sec section(int i,float x){int j=spot(x);vec4 A=uWA[i],B=uWB[j*${NW}+i],P=uS1[j],Q=uS2[j],U=uS3[j];Sec s;bool up=x>=(B.x+B.y)*.5;s.p=up?x-B.x:B.y-x;
@@ -30,17 +31,17 @@ Sec section(int i,float x){int j=spot(x);vec4 A=uWA[i],B=uWB[j*${NW}+i],P=uS1[j]
  float k=exp(-pow(max(s.p-2.,0.)/((up?P.y:P.x)*(1.-.42*uShr)*(1.-.55*ml)),1.6))*B.w*(1.-.16*ml-.26*sml),bump=.34*A.z*Q.z*exp(-(s.p+1.)*(s.p+1.)/130.)*(1.-k)+.10*Q.z*B.w*exp(-(s.p-3.5)*(s.p-3.5)/22.),hg=U.y*exp(-ux*ux)*(.45*A.z+.55*B.w)*(1.-bE);
  vec4 C=uWC[i];bool sc=C.y>.1&&int(uWF[i].y)==j;float dx=abs(x-C.x),g=1.-sm(C.y*.55,C.y,dx);if(sc)k=max(k,(1.-sm(C.y*.8,C.y*1.7,dx))*C.z);
  float rg=.045*sin(x*1.3+uT*.9)+.035*sin(x*2.9-uT*1.6)+.018*sin(x*5.3+uT*2.2);if(A.y>2.8){float q=2.8/A.y;rg=q*q*rg+(1.-q)*(.030*sin(x*.55+uT*.6)+.018*sin(x*1.1-uT*.9));}s.a=min(1.,B.z*1.7)*Q.w*(1.-.60*ml)*clamp(1.-s.p/P.z+rg*sm(P.z*1.05,P.z*.6,s.p),0.,1.);s.b=sm(.45,1.,B.z)*sm(0.,1.,(-s.p-P.w)/(A.y*1.3+2.));if(sc){s.a=max(s.a,clamp(g+rg*g*(1.-g)*4.,0.,1.)*C.w*Q.w);s.b=max(s.b,g*uWF[i].x);}
- if((up?P.y:P.x)<9.)s.a*=sm(1.,-5.,s.p);s.q=mix(-60.,s.p,e);k=mix(bE,k,e);s.a=max(s.a*e,.02*k);s.b=mix(bE,s.b,e);s.H=A.y*(1.+uShr*(.24*sin(x*.075+A.w-1.)+.20*sin(x*.171+A.w*2.-2.)))*(uBs+(1.-uBs)*k+(bump+hg)*e)*(1.-sm(1110.,1210.,x))*(1.-sm(640.,720.,-x));s.st=.06+.94*k;return s;}
+ if((up?P.y:P.x)<9.)s.a*=sm(1.,-5.,s.p);s.q=mix(-60.,s.p,e);k=mix(bE,k,e);s.a=max(s.a*e,.02*k);s.b=mix(bE,s.b,e);s.H=A.y*(1.+uShr*(.24*sin(x*.075+A.w-1.)+.20*sin(x*.171+A.w*2.-2.)))*(uBs+(1.-uBs)*k+(bump+hg)*e)*(1.-sm(1110.,1210.,x))*(1.-sm(640.,720.,-x));s.st=.06+.94*k;s.tb=uTb[j];return s;}
 /* cross-section: arc parameter s (0 = crest, LS = start of the face) to (distance in front of the crest, height) */
 vec2 profile(Sec c,float s,float x,bool lip){
- float H=c.H,fw=mix(uSw,H*1.55,c.st),T=H*(1.12+.40*c.a),th0=.12*H*sm(0.,.15,c.a);vec2 r;
+ float H=c.H,fw=mix(uSw,H*uFw,c.st),T=H*(1.12+.40*c.a)*(1.+.38*c.tb),th0=.12*H*sm(0.,.15,c.a);vec2 r;
  if(s<0.){float bw=mix(uSw*1.1,H*2.+1.5,c.st);r=vec2(s,H*exp(-s*s/(bw*bw)));}
  else if(lip&&s<LS){float o=LS*.6,e=s<o?s/o:1.-(s-o)/(LS-o),t=e*c.a;vec2 q=vec2(T*t,H*(1.-t*t)+.05*H*c.a*sin(3.1416*min(t*1.6,1.)));
   if(s>=o){vec2 tn=normalize(vec2(T,-2.*H*t));q+=vec2(tn.y,-tn.x)*th0*(1.-.8*e);}r=q;}
- else{float sh=lip?LS:0.;float f=s-sh,t=clamp(f/fw,0.,1.),sw=.5+.5*cos(3.1416*t),br=pow(1.-t,2.35+.5*c.a);
+ else{float sh=lip?LS:0.;float f=s-sh,t=clamp(f/fw,0.,1.),sw=.5+.5*cos(3.1416*t),br=pow(1.-t,uFx+.5*c.a);
   r=vec2(s-sh*(1.-sm(fw,fw+14.,f)),mix(sw,br,c.st)*(H-th0)-.07*H*c.st*sin(3.1416*clamp((t-.45)/.8,0.,1.)));if(t>=1.)r.y=-.07*H*c.st*sin(3.1416*clamp((f/fw-.45)/.8,0.,1.));}
- if(c.b>.001){float hb=H*uFm*(c.q<0.?exp(c.q/uFl):1.),wb=hb*1.05+.4;vec2 g;
-  if(s<0.)g=vec2(s,hb*exp(-s*s/((14.+hb*6.)*uFb)));else{float t=clamp(s/wb,0.,1.);g=vec2(min(s,wb)*(1.+.22*sin(3.1416*t))+max(s-wb,0.),hb*sqrt(max(1.-t*t,0.)));}
+ if(c.b>.001){float hb=H*uFm*(c.q<0.?exp(c.q/uFl):1.),wb=hb*(1.05+2.1*uMs)+.4;vec2 g;
+  if(s<0.)g=vec2(s,hb*exp(-s*s/((14.+hb*6.)*uFb)));else{float t=clamp(s/wb,0.,1.);g=vec2(min(s,wb)*(1.+.22*sin(3.1416*t))+max(s-wb,0.),hb*pow(max(1.-t*t,0.),.5+1.1*uMs));}
   float env=max(sm(-5.,-.5,s),.45*sm(-uFz*.8,-2.,s))*sm(wb+1.2,wb*.7,s);
   float n1=sin(x*1.15+uT*1.7+s*1.3)*sin(s*1.6-uT*3.1+x*.45),n2=sin(x*2.7-uT*2.3+s*.8)*sin(s*3.3-uT*4.7+x*1.2),n3=sin(x*5.1+uT*2.9)*sin(s*6.1-uT*6.+x*2.3);
   float n=.55*n1+.32*n2+.16*n3+.35*sin(x*.37+uT*.6);g+=vec2(.20*hb*n1+.10*hb*n2,.20*hb*n)*env;
@@ -66,11 +67,11 @@ layout(location=0) in vec2 aG;uniform vec2 uG;out vec3 vW,vN,vX;out vec2 vR;out 
 void main(){float x=aG.x+uG.x,r=aG.y+uG.y;vr=r;vec3 p=surface(x,r);vec3 px=surface(x+.12,r)-p,ps=surface(x,r+.05)-p;vec3 n=cross(ps,px);
  float l=length(n);n=l<1e-5?vec3(0.,1.,0.):n/l;vW=p;vN=n;vX=normalize(px);float sh=0.;
  float best=1e9;vS=vec4(60.,60.,0.,0.);vQ=vec4(1.,0.,0.,0.);
- for(int i=0;i<${NW};i++){if(uWA[i].w<-.5)continue;float s=r-uWA[i].x;if(abs(s)<best){best=abs(s);Sec c=section(i,x);vS=vec4(s,c.p,c.a,c.b);vQ=vec4(c.H,c.st,1.,p.y/max(c.H,.3));if(i==uFoc&&s>0.){float fw=mix(uSw,c.H*1.55,c.st);sh=s<LS?s:LS*(1.-sm(fw,fw+14.,s-LS));sh*=1.-c.b;}}}
+ for(int i=0;i<${NW};i++){if(uWA[i].w<-.5)continue;float s=r-uWA[i].x;if(abs(s)<best){best=abs(s);Sec c=section(i,x);vS=vec4(s,c.p,c.a,c.b);vQ=vec4(c.H,c.st,1.,p.y/max(c.H,.3));if(i==uFoc&&s>0.){float fw=mix(uSw,c.H*uFw,c.st);sh=s<LS?s:LS*(1.-sm(fw,fw+14.,s-LS));sh*=1.-c.b;}}}
  if(uFoc>=0){float s=r-uWA[uFoc].x;if(s>=0.&&s<LS){float a=section(uFoc,x).a;if(a<.12){float r0=uWA[uFoc].x+LS+.06;vec3 q0=surface(x,r0),m=normalize(cross(surface(x,r0+.08)-q0,surface(x+.12,r0)-q0));vN=normalize(mix(m,vN,sm(.05,.12,a)));}}}/* no lip yet: use the normal of the face */
  vR=vec2(x,r+wr(x)-sh);/* water keeps its place while the lip rows are inserted */
  gl_Position=uVP*vec4(p,1.);}`,
-  COMMON + `in vec3 vW,vN,vX;in vec2 vR;in vec4 vS,vQ;in float vr;out vec4 o;uniform vec4 uSh,uRf[6];uniform float uCalm,uFm,uFz,uOn,uShr;uniform sampler2D uRes;uniform vec4 uRg;
+  COMMON + `in vec3 vW,vN,vX;in vec2 vR;in vec4 vS,vQ;in float vr;out vec4 o;uniform vec4 uSh,uRf[6];uniform float uCalm,uFm,uFz,uOn,uShr,uMs,uFw;uniform sampler2D uRes;uniform vec4 uRg;
 const float LS=3.0;
 vec2 rip(vec2 p){return texture(uA,p).rg*2.-1.;}
 void main(){
@@ -79,10 +80,10 @@ void main(){
  if(jmp>.5){s=-60.;a=0.;b=0.;}/* the seam where one wave ends and the next one begins */
  float lod=1./(1.+dist*.022);
  vec2 g=rip(vR*.055+uT*vec2(.010,.016))*.55+rip(vR*vec2(.17,.15)-uT*vec2(.022,-.03))*.42+rip(vR.yx*.47+uT*.05)*.26*lod;
- float ff=s>LS&&s<LS+H*1.7?st:0.;g*=mix(1.,.62,ff)*(.35+.65*lod);
+ float ff=s>LS&&s<LS+H*max(1.7,uFw*1.05)?st:0.;g*=mix(1.,.62,ff)*(.35+.65*lod);
  vec3 n=normalize(N+(X*g.x+B*g.y)*.40*uCalm);
  /* --- foam coverage --- */
- float wb=H*uFm*1.05+.4,cov=0.,k1=texture(uA,vR*.021+.3).b,k2=texture(uB,vR*vec2(.09,.05)).g;
+ float wb=H*uFm*(1.05+2.1*uMs)+.4,cov=0.,k1=texture(uA,vR*.021+.3).b,k2=texture(uB,vR*vec2(.09,.05)).g;
  float body=smoothstep(wb+1.4,wb+.2,s)*(s>-1.5?1.:mix(1.,.50+.42*k2,smoothstep(-1.5,-uFz*.55,s))*smoothstep(-uFz*1.25,-uFz*.45,s));
  cov=b*body*1.25;
  cov=max(cov,b*min(.95,.35+.55*uFm)*smoothstep(-30.-uFz*.4,-3.-5.*uFm,s)*step(s,0.)*(.45+.9*k1));                       /* carpet left behind */
@@ -93,6 +94,9 @@ void main(){
  cov=max(cov,smoothstep(-1.6,-.1,s)*step(s,LS*.35)*smoothstep(.03,.30,a)*(.35+.6*k2));    /* feathering crest */
  float land=exp(-pow((s-LS-H*1.5)/(.42*H+.3),2.))*smoothstep(.72,1.,a)*(1.-b);cov=max(cov,land*1.15);   /* where the lip lands */
  cov=max(cov,ff*(.17+.42*k1*k1+.20*smoothstep(9.,0.,p))*(.55+.45*hr)*(1.-inL)*.92);         /* streaks drawn up the face */
+ if(uMs>0.){float n1=texture(uB,vec2(vR.x*.11,vR.y*.05+uT*.10)).g,n2=texture(uA,vec2(vR.x*.031,.61+uT*.006)).b,n3=texture(uB,vec2(vR.x*.33,vR.y*.21+uT*.22)).g;
+  float near=exp(-max(p,0.)/16.),low=mix(.93,.42,near)+(n2-.5)*.55+(n1-.5)*.30,spill=smoothstep(low-.05,low+.13,hr)*smoothstep(-2.6,-.4,s)*st*smoothstep(.35,.9,H)*(1.-b);
+  cov=max(cov,uMs*spill*(.80+.55*n3+.25*near));cov=max(cov,uMs*ff*smoothstep(low-.42,low,hr)*(.34+.34*n3));}/* strong onshore: the top of the wave tumbles down its own slope as white water, furthest near the curl, with streaks of foam running ahead of it */
  cov=max(cov,.30*smoothstep(.55,.85,k1));                                                    /* old foam */
  if(uOn>0.){float wc=texture(uA,vR*vec2(.030,.052)+uT*vec2(.004,.012)).b*.6+texture(uB,vR*vec2(.06,.13)-uT*vec2(.01,.03)).g*.5;wc+=(texture(uA,vR.yx*vec2(.0041,.0067)+.13).b-.5)*.55+(texture(uB,mat2(.8,-.6,.6,.8)*vR*.017).g-.5)*.30;cov=max(cov,uOn*smoothstep(.66,.84,wc)*1.05*(1.-b));float cr=texture(uA,vec2(vR.x*.013,.37+uT*.004)).b;cov=max(cov,uOn*smoothstep(-5.,-.2,s)*smoothstep(LS+.5+H*.5,LS*.4,s)*smoothstep(.46-.10*uShr,.62,cr)*smoothstep(.35,.9,H)*(.75+.7*k2));cov=max(cov,uOn*smoothstep(.40,.75,k1)*(.34+.16*uShr)*smoothstep(-330.,-150.,vW.z));}/* onshore: white caps, crests crumble */
  {vec2 wob=(texture(uA,vW.xz*.013+uT*.002).rg-.5)*7.;float rs=texture(uRes,(vW.xz+wob-uRg.xy)*uRg.zw).r;float br=texture(uA,vR*.017+.6).b*.65+texture(uB,vR*vec2(.055,.075)).g*.45;cov=max(cov,(1.-.6*ff)*(.17*smoothstep(0.,.12,rs)+.25*rs+.50*pow(rs,6.))*(.45+1.15*br));}/* foam left where waves have broken: closed at first, then lace, then single strings, gone after a minute */

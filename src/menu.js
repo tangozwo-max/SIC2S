@@ -16,13 +16,13 @@ const MENU = {
     { name: "Expert paradise", ft: 12, per: 14, wind: -1, n: 4, look: "midday" },
     { name: "Nazaré", ft: 20, per: 15, wind: .5, n: 3, look: "morning" }],
   preNow() { return this.PRE.findIndex(p => p.ft === SW.ft && p.per === SW.per && p.wind === SW.wind && (this.multi || p.n === crowdN()) && LOOKS[p.look] === look); },
-  preLocked: p => !G.real || p.ft > MAXFT(),
+  preLocked: p => !G.real || p.ft > MAXFT() || SW.spot === 0 && p.ft < 6,
   usePre(i) { const p = this.PRE[i]; if (this.preLocked(p)) return; $("sFt").value = p.ft; $("sPer").value = p.per; G.wnd = p.wind; if (!this.multi) G.cnR = p.n; look = LOOKS[p.look]; settings(); this.changed(); },
   NEED: [3, 2, 0, 1, 3, 1], spotLocked(i) { return this.NEED[i] > this.level(); }, needT: n => n > 2 ? "Only for experts" : "From " + ["Beginner", "Intermediate", "Advanced"][n], // the level from which a break is open: Shorebreak for everybody, The Reef and The Point from Intermediate, The Wedge from Advanced, Rocks and The Wall for experts
   // ---- pages
   open(page, mode) {
     if (mode) this.mode = mode; if (page === "main" || page === "single" || page === "keys") this.multi = false; if (page === "multi" || page === "join") this.multi = true; $("mName").value = $("mName").value || MP.name; const fresh = !G.menu; this.page = page; if (page === "spot" && this.spotLocked(SW.spot)) { SW.spot = this.level() ? 3 : 2; settings(); this.changed(); }
-    if (page === "cond" && G.real && !this.chosen) { this.chosen = 1; if (!/[?&](ft|per|wind|crowd)=/.test(location.search)) this.usePre(2); } // the first time: good surf
+    if (page === "cond" && G.real && SW.spot === 0 && SW.ft < 6) this.usePre(2); if (page === "cond" && G.real && !this.chosen) { this.chosen = 1; if (!/[?&](ft|per|wind|crowd)=/.test(location.search)) this.usePre(2); } // the first time: good surf
     this.sel = page === "level" ? this.level() : page === "spot" ? SW.spot : page === "cond" ? G.real ? (this.preNow() + 6) % 6 : 5 : 0; this.idle = 0; this.kiosk = false; endTalks(); Object.assign(G, { title: true, menu: true, auto: false, paused: false, slow: 1, state: "TITLE", camMode: 0 }); UI.card(null); if (page !== "keys") this.back = page;
     document.body.className = "title " + page; this.lobby();  if (fresh) this.scene(true); this.show();
   },
@@ -62,7 +62,7 @@ const MENU = {
     if (k === "go" || this.locked(k)) return; if (k === "level") this.setLevel((this.level() + d + 4) % 4); else if (k === "wind") { G.wnd = clamp(G.wnd + d * .5, -1, 1); settings(); } else if (k === "spot") { SW.spot = (SW.spot + d + SPOTS.length) % SPOTS.length; settings(); } else if (k === "gfx") setGfx(clamp(G.gfx + d, 0, 2)); else if (k === "look") look = LOOKS[this.TIMES[(this.TIMES.findIndex(q => LOOKS[q] === look) + d + 3) % 3]];
     else { const e = $({ ft: "sFt", per: "sPer", crowd: "sCr" }[k]); e.value = k === "ft" ? clamp(SW.ft + d, 1, MAXFT()) : +e.value + d; this.apply(k); } this.changed(); this.show();
   },
-  where() { const S = SPOTS[SW.spot], d = S.run ? 34 * D.k : (S.i ? 0 : -60) - S.lu, h = S.run ? bedAt(168 * D.k) : bedAt(d * bedN(S.x)); return "Breaks about " + Math.round(d / 5) * 5 + " m " + (S.run ? "off the rocks" : "from the beach") + " in " + h.toFixed(1) + " m of water"; },
+  where() { if (SPOTS[SW.spot].crash) return "Under 6 ft Rocks cannot be surfed, the waves only crash into the boulders"; const S = SPOTS[SW.spot], d = S.run ? 34 * D.k : (S.i ? 0 : -60) - S.lu, h = S.run ? bedAt(168 * D.k) : bedAt(d * bedN(S.x)); return "Breaks about " + Math.round(d / 5) * 5 + " m " + (S.run ? "off the rocks" : "from the beach") + " in " + h.toFixed(1) + " m of water"; },
   info() { // the text under the list: about what is selected
     const p = this.page, k = this.ROWS[this.sel], e = $("mInfo"); if (p === "level") e.textContent = $("mDesc").textContent;
     else if (p === "spot") { const q = SPOTS[SW.spot], d = document.createElement("span"); d.className = "tags"; for (const [n, v] of q.info) { const e = document.createElement("span"), b = document.createElement("b"); e.textContent = n; b.textContent = v; e.append(b); d.append(e); } e.textContent = q.text; e.prepend(d); }
@@ -74,7 +74,7 @@ const MENU = {
   lists: { main: "#mMain button", single: "#mOne button", multi: "#mTwo button", join: "#mJoin button", lobby: "#mLobby button", keys: "#mKeys button", level: "#mLevel .pick", spot: "#mSpot .pick", cond: "#mCond .pick", set: "#mSet [data-row]" },
   show() {
     const p = this.page, L = [...document.querySelectorAll(this.lists[p])], step = this.STEPS.indexOf(p); this.sel = clamp(this.sel, 0, Math.max(L.length - 1, 0));
-    const cond = [...document.querySelectorAll("#mCond .pick")], own = cond[5]; cond.forEach((e, i) => { if (e === own) return; const q = this.PRE[i], no = G.real && this.preLocked(q); e.hidden = !G.real; e.classList.toggle("lock", no); e.setAttribute("aria-disabled", no); e.lastChild.textContent = no ? (q.ft > 15 ? "Only for experts" : "From Advanced") : this.sum(q.ft, q.per, q.wind, q.n, q.look); });
+    const cond = [...document.querySelectorAll("#mCond .pick")], own = cond[5]; cond.forEach((e, i) => { if (e === own) return; const q = this.PRE[i], no = G.real && this.preLocked(q); e.hidden = !G.real; e.classList.toggle("lock", no); e.setAttribute("aria-disabled", no); e.lastChild.textContent = no ? (q.ft < 6 && SW.spot === 0 ? "Too small for Rocks" : q.ft > 15 ? "Only for experts" : "From Advanced") : this.sum(q.ft, q.per, q.wind, q.n, q.look); });
     own.firstChild.textContent = G.real ? "Custom" : "Beginner sea"; own.lastChild.textContent = G.real && this.preNow() >= 0 ? "Set all parameters yourself" : this.sum(SW.ft, SW.per, SW.wind, crowdN(), look.name.toLowerCase());
     document.querySelectorAll("#mSpot .pick").forEach((e, i) => { const no = this.spotLocked(i); e.classList.toggle("lock", no); if (G.bests[i] && !no) e.dataset.best = G.bests[i].toFixed(2); else delete e.dataset.best; e.setAttribute("aria-disabled", no); e.lastChild.textContent = no ? this.needT(this.NEED[i]) : SPOTS[i].tag; });
     L.forEach((e, i) => e.classList.toggle("sel", i === this.sel));
