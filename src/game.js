@@ -10,10 +10,29 @@ try { G.best = +localStorage.getItem("surfgame.best") || 0; const s = JSON.parse
 // ---- input
 const inp = { l: 0, r: 0, u: 0, d: 0, q: 0, e: 0, act: 0, actT: 9 }, held = {};
 const KEYMAP = { arrowleft: "l", a: "l", arrowright: "r", d: "r", arrowup: "u", w: "u", arrowdown: "d", s: "d", shift: "q", e: "e" };
-/* keyboard: W = paddle, jog. Shift = sprint, run, and on the wave it gets you off the board (bailKey). Only the stick on a phone still knows the fast tap: held = normal, tapped fast (or tapped and then held) = sprint */
-const tapU = { on: 0, hold: 0, fast: 0, last: -9, sp: 0 };
-function upKey(dn) { const t = performance.now() / 1000; if (dn) { if (t - tapU.last < .42) { tapU.fast = 1; tapU.sp = 1; } tapU.last = t; tapU.on = 1; inp.u = 1; } else { tapU.on = 0; tapU.off = t; if (!tapU.fast) inp.u = 0; } }
-function tapStep() { if (!tapU.fast) return; const t = performance.now() / 1000; if (!tapU.on && t - tapU.last > .50) { tapU.fast = 0; inp.u = inp.q = 0; return; } inp.u = inp.q = 1; }
+/* keyboard: W = paddle, jog. Shift = sprint, run, and on the wave it gets you off the board (bailKey) */
+/* ---------------- the dial on a phone ----------------
+   Point where you want to go, as seen on the screen, all round. x right, y up, m = how far out (1 = the edge of the inner disc), ring = the thumb is in the outer ring: sprint, on the wave hard turns.
+   dialStep turns that into the same inputs that the keyboard gives, so everything behind it is the same game */
+const dial = { on: 0, x: 0, y: 0, m: 0, ring: 0, spin: 0, was: 0 }, dialAhead = () => ss(1.25, .45, Math.abs(Math.atan2(dial.x, dial.y))), /* the view only turns after her when she goes more or less into the picture, otherwise the direction under the thumb would run away */ camYaw = () => cam.Z ? Math.atan2(-cam.Z[0], cam.Z[2]) : 0;
+function dialStep() {
+  if (!TOUCH || G.auto || G.title) return; const o = dial; if (!o.on) { if (o.was) { o.was = o.spin = 0; inp.l = inp.r = inp.u = inp.d = inp.q = 0; } return; }
+  o.was = 1; inp.l = inp.r = inp.u = inp.d = inp.q = 0; if (o.m < .22) { o.spin = 0; return; }
+  if (G.state === "RIDE" && R) {
+    const st0 = v => { const st = clamp(v, -1, 1); if (st * D.dir > 0) inp.l = Math.abs(st); else inp.r = Math.abs(st); }; if (R.air || R.flo) { if (Math.abs(o.y) > .3) st0(o.y * 1.4); return; }
+    const a = Math.atan2(o.y, o.x * D.dir), back = Math.abs(a) > 2.35; if (R.prone) { const e = clamp(a, -1.2, 1.2) - R.th; if (Math.abs(e) > .08) st0(e * 1.6); if (Math.abs(a) < .8) inp.u = 1; return; } // a = 0 along the wave, + up the face, - down
+    if (Math.abs(a) < .6) { inp.u = 1; inp.q = o.ring; } if (back && (!o.ring || R.tube > .35)) { inp.d = 1; return; } // a little back: weight on the tail, she waits for the curl. All the way back: cutback
+    let th = R.th; if (th > 2.4) th -= 2 * Math.PI; const e = (a > 2.2 || a < -2.9 ? -2.9 : Math.min(a, 1.5)) - th; if (Math.abs(e) > .05) st0(e * 1.5); if (o.ring && Math.abs(e) > .5 && !(R.tube > .38)) inp.d = 1; // back to the curl always goes over the bottom side, that is a cutback
+    return;
+  }
+  if (G.state !== "PADDLE" && G.state !== "WALK") return; const s = Math.atan2(o.x, o.y), go = o.m > .5 ? 1 : 0; const turn = (e, k) => { const t = clamp(e * k, -1, 1); if (t > 0) inp.r = t; else inp.l = -t; };
+  if (P.wm) { inp.u = 1; return; } if (P.under) { const e = wrapPi(s - P.under.a); turn(e, 1.6); if (Math.abs(e) < 1.2) { inp.u = go; inp.q = o.ring; } return; } // under water you see her from the side
+  if (P.foamW) { turn(o.x, 1.2); if (o.y > .75 && go) inp.d = 1; return; }
+  const to = wrapPi(camYaw() + s), e = wrapPi(to - P.psi), E = Math.abs(e); o.to = to;
+  if (P.swim) { turn(e, 1.6); if (E < 1.2) { inp.u = go; inp.q = o.ring; } if (!P.loose && Math.abs(wrapPi(Math.atan2(P.bx - P.x, P.z - P.bz) - to)) < .7) inp.d = 1; return; } // towards the board: she pulls the leash as well
+  if (G.state === "WALK") { turn(e, 2.2); if (E < 1.6) { inp.u = go; inp.q = o.ring; } return; }
+  if (P.sit > .5 && E > .5 || E > 1.9 || o.spin && E > .35) { o.spin = 1; inp.d = 1; turn(e, 3); } else { o.spin = 0; if (E > .04) turn(e, 1.8); inp.u = go; inp.q = o.ring; } // far round: she sits back and spins the board
+}
 const press = () => { inp.act = 1; inp.actT = 0; onAct(); }, release = () => { inp.act = 0; };
 const isPlay = () => G.state !== "TITLE" && G.state !== "END";
 addEventListener("keydown", e => {
@@ -27,7 +46,7 @@ addEventListener("keydown", e => {
   if (k === "m") { UI.sound(); if (G.title || G.paused) MENU.optShow(); else UI.toast(soundOn ? "Sound on" : "Sound off"); } if (k === "n") { musicNext(); if (isPlay()) UI.toast(MU.n < 0 ? "Music off" : "Music " + (MU.n + 1) + "/" + TRACKS.length); } if (k === "h") UI.toggleKeys(); if (k === "l" && (G.state === "PADDLE" || G.state === "WALK" || G.state === "CARD")) { UI.card(null); card = null; toLineup(); } if (k === "t" && isPlay()) UI.pause(!G.paused); if (k === "g" || k === "b") UI.study(!UI.studyOpen());
 });
 addEventListener("keyup", e => { const k = e.key.toLowerCase(); if (e.code === "Space") release(); if (KEYMAP[k]) inp[KEYMAP[k]] = 0; });
-addEventListener("blur", () => { inp.l = inp.r = inp.u = inp.d = inp.q = inp.e = inp.act = tapU.on = tapU.fast = 0; if (isPlay() && !G.auto && !MP.on) UI.pause(true); });
+addEventListener("blur", () => { inp.l = inp.r = inp.u = inp.d = inp.q = inp.e = inp.act = dial.on = 0; if (isPlay() && !G.auto && !MP.on) UI.pause(true); });
 let padBtn = 0; function pollPad() { const p = navigator.getGamepads && [...navigator.getGamepads()].find(q => q); if (!p) return; const x = p.axes[0] || 0, y = p.axes[1] || 0, b = i => p.buttons[i] && p.buttons[i].pressed; if (Math.abs(x) > .25 || Math.abs(y) > .35 || b(2) || pollPad.on) { inp.l = x < -.25 ? -x : 0; inp.r = x > .25 ? x : 0; inp.u = y < -.35 || b(7) ? 1 : 0; inp.q = b(5) ? 1 : 0; inp.e = b(2) ? 1 : 0; inp.d = y > .35 || b(6) ? 1 : 0; pollPad.on = Math.abs(x) > .25 || Math.abs(y) > .35 || b(2) || b(6) || b(7); } if (G.title || MENU.optOn) { MENU.pad((b(15) ? 1 : b(14) ? -1 : x), (b(13) ? 1 : b(12) ? -1 : y), b(0) || b(9), b(1)); padBtn = b(0); return; } if (b(0) && !padBtn) { if (isPlay()) press(); else UI.again(); } if (!b(0) && padBtn) release(); padBtn = b(0); if (b(3) && !pollPad.y && isPlay()) shout(); pollPad.y = b(3); }
 
 // ---- what gets drawn as the surfer
@@ -75,7 +94,7 @@ function followSpot() {
   const T = SPOTS[D.si]; if (T.dirs.length > 1) { const n = P.next && P.next.w, d = P.x - (n && n.px !== undefined ? n.px : T.x); if (Math.abs(d) > 2 && Math.sign(d) !== D.dir) setDir(Math.sign(d)); }
 }
 function takeWave(w, m) {
-  if (SPOTS[D.si].dirs.length > 1 && !G.auto) { const k = inp.l - inp.r; if (k && k !== D.dir && Math.abs(P.x - (w.xb_L + w.xb_R) / 2) < 10) setDir(k); } // left or right held while the wave takes you: that way
+  if (SPOTS[D.si].dirs.length > 1 && !G.auto) { const k = dial.on ? Math.abs(dial.x) > .3 ? Math.sign(dial.x) : 0 : Math.sign(inp.l - inp.r); if (k && k !== D.dir && Math.abs(P.x - (w.xb_L + w.xb_R) / 2) < 10) setDir(k); } // left or right held while the wave takes you: that way
   P.popT = -1; P.drag = 0;
   const o = w.npc || w.tk, deep = o && D.dir * (o.x - P.x) < 0; if (deep) { UI.say("Dropped in", (o.mp ? o.name : "He") + " has priority – get out of " + (o.mp ? "the" : "his") + " way", "bad"); if (!o.mp) yell(o, "angry"); } w.ridden = true; w.amp = 1; if (!w.broken) w.on = Math.max(w.on, .12); if (!deep && !(o && o.mp)) { const p = D.dir * (P.x - w.xb); w.sh = D.dir * (p - clamp(p, G.real && section(w, P.x).a > .15 ? 2.5 : 5.5 + Math.max(0, w.H - 3) * .75, 14)); } /* the curl stays where the peak is, only pushed a little so that the take-off works */ trail = []; P.catchW = null; P.sit = 0;
   const O0 = actor.Y && actor.Z ? { Y: actor.Y.slice(), Z: actor.Z.slice(), pose: actor.pose } : null; // she goes on exactly from where and how she lies
@@ -288,7 +307,7 @@ function updateRide(dt) {
   const low = ss(.45, -.05, R.m), wmax = 1.45 + 1.60 * clamp(R.v / 9, .25, 1.2); let om;
   if (R.redir > 0) { R.redir -= dt; om = -5.2; }
   else if (Math.abs(st) > .05) { const out = st * R.th > 0 ? Math.abs(R.th) : 0, upw = st > 0, lim = upw ? (BT.snap ? 1 : .72) * lerp(.80, 1.34, Math.max(rad, ss(7.5, 11, R.v))) : .75, res = upw ? .96 * ss(lim, lim + .22, out) : rad ? 0 : .82 * ss(.75, 1.15, out) * (1 - ss(1.62, 1.85, out)); om = st * wmax * BT.turn * (1 + .55 * rad) * (1 - (FREE() ? 0 : res)); } // resists past a normal turn; keep holding for a cutback
-  else if (FREE() && !pr) om = 0; // advanced, expert: the board goes where it points, nobody brings it back to the middle of the face
+  else if ((FREE() || dial.on) && !pr) om = 0; // advanced, expert: the board goes where it points, nobody brings it back to the middle of the face
   else { const tgt = clamp((lerp(pr ? .34 : .44, .52, R.tube) - R.m) * 1.25, -.42, pr ? .25 : .50), e = wrapPi(tgt - R.th); om = clamp(e * 2.3, -1.9, 1.9); }
   // snap: heading up the face, then steering down again near the top throws the board round
   if (!pr && BT.snap && !(R.sn > 0) && st < -.05 && R.m > .56 && R.v > 5 && R.th > (rad ? .5 : .85)) { R.sn = .7; R.snR = rad; R.snP = 0; R.snH = R.th; R.snq = { v: Math.max(R.th, R.thUp || 0), rad }; R.snT = R.t; sfx.carve(1); cam.shake = Math.max(cam.shake, .35 + .3 * rad); }
@@ -431,16 +450,16 @@ function updateCamera(dt) {
   else if (G.state === "WIPE" || (G.state === "CARD" && W)) { const q = W.p || p; e = W.lip ? [q[0] + dir * 3.2, 1.9, q[2] + 7.5] : W.flip || W.dug ? [q[0] - dir * 6.5, 2.2, q[2] + 2.8] : W.clean ? [q[0] - dir * 5, 3.0, q[2] - 6.5] : [q[0] - dir * 4, 3.0, q[2] + 7]; a = [q[0], W.clean ? .9 : W.lip ? Math.max(.4, q[1]) : .4, q[2]]; k = W.lip ? 6 : 2.2; }
   else {
     const s = Math.sin(P.psi), c = Math.cos(P.psi); P.popC = P.popT >= 0 ? .7 : Math.max(0, (P.popC || 0) - dt); if (P.popC > 0 && G.state === "PADDLE" && !P.wm && !busy()) { const x = p[0] - dir * 4.2, z = P.z - 1.2; e = [x, Math.max(seaY(x, z), 0) + 1.3, z]; a = [p[0], p[1] + .3, P.z - .1]; k = 7; fov = .88; } // stays at the side while he comes out behind the wave
-    else if (G.state === "WALK") { const y = p[1]; e = [p[0] - s * 4.4 + c * .9, Math.max(y, 0) + 2.05, P.z + c * 4.4 + s * .9]; a = [p[0] + s * 2, Math.max(y, 0) + 1.05, P.z - c * 2]; k = 2.6; fov = .92; }
+    else if (G.state === "WALK") { if (!TOUCH || cam.cut || P.wy === undefined) P.wy = P.psi; else P.wy = wrapPi(P.wy + wrapPi(P.psi - P.wy) * (1 - Math.exp(-dt * (dial.on ? 1.4 * dialAhead() : 1.2)))); const s = Math.sin(P.wy), c = Math.cos(P.wy), y = p[1]; e = [p[0] - s * 4.4 + c * .9, Math.max(y, 0) + 2.05, P.z + c * 4.4 + s * .9]; a = [p[0] + s * 2, Math.max(y, 0) + 1.05, P.z - c * 2]; k = 2.6; fov = .92; }
     else if (busy()) { const u = P.cu = damp(P.cu || 0, diveCam(), 14, dt), sd = -dir; e = [p[0] + sd * lerp(4.0, 3.6, u), lerp(1.05, p[1] + .18, u), P.z - .9 + .6 * u]; a = [p[0], lerp(.55 + .2 * Math.max(P.chg, 0), p[1] + .30, u), P.z - .15]; k = P.chg >= 0 ? 4 : 9; fov = .86; }
         else if (P.wm && P.heldMax > 1) { const M = P.wm, q = M.e, r = q * .22; const lift = M.seq[M.i][0] === "lift"; e = lift ? [p[0] + dir * 3.4, Math.max(0, gyAt(p)) + 1.3, p[2] + 4.6] : [p[0] + 2.8 * Math.cos(r), Math.min(p[1] + .25, gyAt(p) - .5), p[2] + 2.8 * Math.sin(r)]; a = p.slice(); k = lift ? 5 : 7; fov = lift ? .95 : 1.05; roll = lift ? 0 : .26 * Math.sin(q * .9); }
     else if (P.under) { e = [p[0] + 3.3, p[1] + .1, p[2]]; a = p.slice(); k = 5; fov = 1.0; roll = P.under.roll; }
     else if (P.swim) { const S = P.swim, dp = ss(.45, .9, S.dep); e = [p[0] + dir * lerp(2.6, 3.2, dp), lerp(1.75, p[1] + .1, dp), P.z + lerp(4.4, .6, dp)]; a = [lerp((p[0] + P.bx) / 2, p[0], dp), lerp(.15, p[1], dp), lerp((P.z + P.bz) / 2 - .6, P.z, dp)]; k = 5; fov = .95; }
     else { // paddling or sitting: looks to where the surfer goes, but the incoming wave stays in the picture, towards the edge. Turning with left / right swings the view a bit further to that side
       const w = P.pk, fw = w ? clamp(Math.atan2(w[0] - p[0], Math.max(6, P.z - w[2])), -.55, .55) : 0, half = Math.atan(Math.tan(cam.fov / 2) * (portrait ? 1.35 : 1) * RW / RH), df = wrapPi(P.psi - fw), ad = Math.abs(df); if (!P.cs || ad < 2.5 && ad > .25) P.cs = ad < 2.5 && ad > .25 ? Math.sign(df) : D.dir;
-      const inp0 = busy() || P.foamW ? 0 : inp.r - inp.l; P.cp = damp(P.cp || 0, inp0, inp0 ? 2.2 : 1.5, dt); P.cw = damp(P.cw === undefined ? fw : P.cw, fw, 1.2, dt); P.co = damp(P.co || 0, P.cs * half * .74 * ss(.05, 1.25, ad), 1.5, dt); const f1 = P.cw + clamp(P.co + .38 * P.cp, -half * .74 - .24, half * .74 + .24), wv = P.next && P.next.w.m > .75 && P.next.T < 7 && c < -.2;
+      const inp0 = busy() || P.foamW || TOUCH ? 0 : inp.r - inp.l; P.cp = damp(P.cp || 0, inp0, inp0 ? 2.2 : 1.5, dt); P.cw = damp(P.cw === undefined ? fw : P.cw, fw, 1.2, dt); P.co = damp(P.co || 0, P.cs * half * (TOUCH ? .30 : .74) * ss(.05, 1.25, ad), 1.5, dt); const f1 = P.cw + clamp(P.co + .38 * P.cp, -half * .74 - .24, half * .74 + .24), wv = P.next && P.next.w.m > .75 && P.next.T < 7 && c < -.2;
       /* the longer she paddles, the more the view turns to where she is going. When she stops it swings back to the waves; it also stays with a wave she is paddling for */
-      P.eb = damp(P.eb === undefined ? 1 : P.eb, eyeBack(), 1.6, dt); P.cd = damp(P.cd || 0, P.pad > .5 && P.v > .7 && !P.foamW && P.sit < .2 && !wv ? 1 : 0, .55, dt); const go = Math.max(ss(.06, .92, P.cd), 1 - P.eb), ft = f1 + wrapPi(P.psi - f1) * go; P.cf = P.cf === undefined || cam.cut ? ft : wrapPi(P.cf + wrapPi(ft - P.cf) * (1 - Math.exp(-2.4 * dt))); const f = P.cf, back = ss(.35, -.25, c) * (1 - go), F = [Math.sin(f), 0, -Math.cos(f)], r = lerp(5.9, 7.1, back);
+      P.eb = damp(P.eb === undefined ? 1 : P.eb, eyeBack(), 1.6, dt); P.cd = damp(P.cd || 0, P.pad > .5 && P.v > .7 && !P.foamW && P.sit < .2 && !wv ? 1 : 0, .55, dt); const go = TOUCH ? P.dg = damp(P.dg || 0, (dial.on ? dialAhead() : 1) * ss(.06, .92, P.cd), 1.2, dt) : Math.max(ss(.06, .92, P.cd), 1 - P.eb), ft = f1 + wrapPi(P.psi - f1) * go; P.cf = P.cf === undefined || cam.cut ? ft : wrapPi(P.cf + wrapPi(ft - P.cf) * (1 - Math.exp(-2.4 * dt))); const f = P.cf, back = ss(.35, -.25, c) * (1 - go), F = [Math.sin(f), 0, -Math.cos(f)], r = lerp(5.9, 7.1, back);
       e = [p[0] - F[0] * r, lerp(2.15, 2.35, back), P.z - F[2] * r]; a = [p[0] + F[0] * lerp(4.6, 3, back), lerp(.35, .95, back), P.z + F[2] * lerp(4.6, 3, back)]; k = 3.4; let up = 0; for (const t of [.25, .45, .65, .85]) up = Math.max(up, (seaY(lerp(p[0], e[0], t), lerp(P.z, e[2], t)) + .42 - lerp(p[1] + .3, e[1], t)) / t); if (up > 0) { e[1] += Math.min(up, 7); k = 4.5; } if (P.held > 0) { e[1] = 3; a = [p[0], .3, P.z]; } }
   }
   if (portrait) { const q = V.sub(e, a); if (!(R && R.tube > .4)) e = V.add(a, V.mul(q, 1.18)); }
@@ -499,7 +518,7 @@ function current(dt) {
 const bad3 = a => !isFinite(a[0] + a[1] + a[2]);
 function heal() { if (bad3(actor.pos) || !isFinite(P.x + P.z)) { console.warn("invalid position in " + G.state + ", back to the line-up"); R = null; trail = []; actor.pos = [SPOTS[D.si].x, 0, INSIDE_Z]; toLineup(); } if (bad3(cam.eye) || bad3(cam.at)) { cam.at = actor.pos.slice(); cam.eye = V.add(actor.pos, [0, 2.5, 5]); } if (!isFinite(cam.roll)) cam.roll = 0; if (!isFinite(cam.fov)) cam.fov = .9; }
 function step(dt) {
-  G.t += dt; inp.actT += dt; tapStep(); if (G.auto) autopilot(); followSpot(); rocks(dt); current(dt); if (MP.on) { if (G.paused) for (const k in inp) if (k !== "actT") inp[k] = 0; } updateWaves(dt); if (MP.on) MP.step(dt); updateCrowd(dt); updateBirds(dt); updateDolphins(dt); paddleWake(dt); for (const q of trail) { q.age += dt; q.m += D.c / Math.max(2.4, D.H * 2) * .55 * dt; } trail = trail.filter(q => q.age < 3.1);
+  G.t += dt; inp.actT += dt; dialStep(); if (G.auto) autopilot(); followSpot(); rocks(dt); current(dt); if (MP.on) { if (G.paused) for (const k in inp) if (k !== "actT") inp[k] = 0; } updateWaves(dt); if (MP.on) MP.step(dt); updateCrowd(dt); updateBirds(dt); updateDolphins(dt); paddleWake(dt); for (const q of trail) { q.age += dt; q.m += D.c / Math.max(2.4, D.H * 2) * .55 * dt; } trail = trail.filter(q => q.age < 3.1);
   if (G.state === "PADDLE") updatePaddle(dt); else if (G.state === "WALK") updateWalk(dt); else if (G.state === "RIDE") updateRide(dt); else if (G.state === "WIPE") updateWipe(dt); else if (G.state === "CARD") updateCard(dt); else if (G.state === "KICK") updateKick(dt); else if (G.state === "BAIL") updateBail(dt); cardTimer(dt); driftBoards(dt);
   if (G.mode === "heat" && !G.auto && isPlay() && G.clock > 0) { G.clock -= dt; if (G.clock <= 0) { G.clock = 0; UI.say("Heat over", G.state === "RIDE" ? "This wave still counts" : ""); if (G.state === "PADDLE" || G.state === "WALK") setTimeout(() => UI.end(), 1200); } }
   if (CHAT) chatPose(); waveSpray(dt); updateParts(dt); if (G.menu) MENU.view(dt); else updateCamera(dt); if (G.auto && !G.title) G.auto = false;

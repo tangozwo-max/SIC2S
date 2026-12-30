@@ -101,9 +101,10 @@ function updateBail(dt) {
   P.x = b.p[0]; P.z = b.p[2]; if (!P.loose) { P.bx += D.dir * .8 * dt * (1 - b.t * .5); P.bz += D.c * .55 * dt; } setBoard(b.p.slice(), F, N); const M = actor.bodyM, q = ss(0, .28, b.t); actor.bodyM = q < 1 ? mixM(b.M, M, q) : M; actor.pose = blendPose(b.pose, pose, q); actor.shA = 0; actor.shade = 1; looseBoard(b.t + 3, .35); leashLine(); if (V.len(V.sub([P.bx, 0, P.bz], [b.p[0], 0, b.p[2]])) > LEASH) dragBoard(0, 0);
 }
 /* Shift while riding: off the board. On the green wall she dives through the wave, down in front of it, in the white water or on the way out to the flat she jumps straight, feet first */
-function bailKey() { if (!R || R.prone || R.air || R.flo || R.pop < .7) return; const c = section(R.w, R.x); bail(c.b < .3 && c.st > .5 && !R.run && R.m > .12 && !(R.m < .4 && Math.sin(R.th) < -.3)); }
+function bailKey() { if (!R || R.prone || R.air || R.flo || R.pop < .7) return; const c = section(R.w, R.x); bail(intoWave(c)); }
+const intoWave = c => c.b < .3 && c.st > .5 && !R.run && R.m > .12 && !(R.m < .4 && Math.sin(R.th) < -.3);
 /* Space while riding: soon at the lip = air, otherwise get off the board */
-function rideSpace(dt) { if (R.prone || R.air || R.pop < .7) { R.bh = 0; return; } const c = section(R.w, R.x), rate = R.v * Math.sin(R.th) * .92 / (Math.hypot(c.H, faceW(c)) * 1.04), soon = rate > .25 && (.92 - R.m) / rate < .5; if (soon) { R.bh = 0; return; } if (inp.act) { R.bh = (R.bh || 0) + dt; const thr = !!inp.u && R.m > .12, away = Math.sin(R.th) < -.3 || R.m < .12; if (R.bh > (R.dang || R.run || thr || away ? .03 : .38) && inp.actT < 1.5) bail(thr); } /* at the lip = air, W + Space = through the face, going away from the wave = jump off at once, otherwise hold it a moment */ else R.bh = 0; }
+function rideSpace(dt) { if (R.prone || R.air || R.pop < .7) { R.bh = 0; return; } const c = section(R.w, R.x), rate = R.v * Math.sin(R.th) * .92 / (Math.hypot(c.H, faceW(c)) * 1.04), soon = rate > .25 && (.92 - R.m) / rate < .5; if (soon) { R.bh = 0; return; } if (inp.act) { R.bh = (R.bh || 0) + dt; const thr = dial.on ? intoWave(c) : !!inp.u && R.m > .12, away = Math.sin(R.th) < -.3 || R.m < .12; if (R.bh > (R.dang || R.run || thr && !dial.on || away ? .03 : .38) && inp.actT < 1.5) bail(thr); } /* at the lip = air, W + Space = through the face, going away from the wave = jump off at once, otherwise hold it a moment */ else R.bh = 0; }
 
 /* ---------------- the lip is heavy ----------------
    Head (or board) against the thrown lip: knocked off to the inside. Returns what was hit, or "" */
