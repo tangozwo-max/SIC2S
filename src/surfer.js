@@ -124,14 +124,18 @@ function poseDrive(u, b, grab, t) {
 function poseFrontDrop(u, b, t) {
   const f = V.norm(V.sub([0, 0, 1], V.mul(u, u[2]))), l = V.cross(u, f), at = (o, x, y, z) => V.add(o, V.add(V.add(V.mul(l, x), V.mul(u, y)), V.mul(f, z))), n3 = (x, y, z) => V.norm(at([0, 0, 0], x, y, z));
   const pel = at([.05, .07, -.14], .10, .37, 0), che = V.mad(pel, n3(-.26, .58, .77), .46), cL = n3(.62, .22, .30);
-  return Object.assign({}, b, { pel, hipAx: n3(.60, 0, .78), che, shAx: cL, sp: V.mul(n3(.4, .7, -.4), .045), head: V.add(che, at([0, 0, 0], -.02, .15, .105)), look: n3(-.12, .02, 1),
-    haR: at([-.13, .07, .66 + .01 * Math.sin(t * 5)], 0, .13, 0), elR: n3(-.7, .1, -.5), haL: V.mad(V.mad(che, cL, .175), n3(.62, .06, -.62), .50), elL: n3(.2, -.8, -.5), knL: n3(-.50, .4, .82), knR: n3(-.65, -.3, .72), toL: [-.90, 0, .42], toR: [-.95, 0, .30] });
+  return Object.assign({}, b, { pel, hipAx: n3(.60, 0, .78), che, shAx: cL, sp: V.mul(n3(.4, .7, -.4), .045), head: V.add(che, at([0, 0, 0], -.02, .15, .105)), look: n3(-.46, .20, .86),
+    haR: at([-.13, .07, .66 + .01 * Math.sin(t * 5)], 0, .13, 0), elR: n3(-.7, .1, -.5), haL: V.mad(V.mad(che, cL, .175), n3(.72, -.66, .10), .51), elL: n3(.7, .1, -.6), knL: n3(-.50, .4, .82), knR: n3(-.65, -.3, .72), toL: [-.90, 0, .42], toR: [-.95, 0, .30] });
 }
-function poseFrontBottom(v, b, n, h, t) { // v = the real vertical in board space, n and h = the water next to the board: normal and distance below the board
-  const f = V.norm(V.sub([0, 0, 1], V.mul(v, v[2]))), l = V.cross(v, f), at = (o, x, y, z) => V.add(o, V.add(V.add(V.mul(l, x), V.mul(v, y)), V.mul(f, z))), n3 = (x, y, z) => V.norm(at([0, 0, 0], x, y, z)); // x = away from the wave, y = up, z = to the nose
-  const pel = at([0, 0, -.20], -.17, .43, 0), che = V.mad(pel, n3(-.46, .26, .84), .47), cL = n3(.74, .40, -.42), sR = V.mad(che, cL, -.175), p0 = at([0, 0, 0], -.66, 0, .60 + .015 * Math.sin(t * 5)); let hand = V.mad(p0, v, clamp((-h - V.dot(n, p0)) / Math.max(V.dot(n, v), .35), -.2, .6) + .03); const dl = V.sub(hand, sR), len = Math.hypot(...dl); if (len > .565) hand = V.mad(sR, dl, .565 / len);
-  return Object.assign({}, b, { pel, hipAx: n3(.55, .10, .80), che, shAx: cL, sp: V.mul(n3(.2, 1, -.1), .04), head: V.add(che, at([0, 0, 0], -.06, .10, .15)), look: n3(-.42, .22, .88),
-    haR: hand, elR: n3(-.5, .5, -.7), haL: V.mad(V.mad(che, cL, .175), n3(.24, -.06, -.95), .52), elL: n3(.7, .3, 0), knL: n3(-.60, .30, .80), knR: n3(-.70, -.25, .70), toL: [-.90, 0, .42], toR: [-.95, 0, .30] });
+function poseFrontBottom(v, b, n, h, t, th = -.75) { // v = the real vertical in board space, n and h = the water next to the board: normal and distance below the board, th = heading, -.75 down the face .. 1 up the face
+  /* after Alessandro's stills: the eyes are on the lip from the start, the front arm stays low, the back hand slides along the water from ahead of her to behind her (a), and from the middle of the turn on she comes up out of the crouch, chest open to the wave (q) */
+  const a = ss(-.70, .05, th), q = ss(-.15, .95, th), f = V.norm(V.sub([0, 0, 1], V.mul(v, v[2]))), l = V.cross(v, f), at = (o, x, y, z) => V.add(o, V.add(V.add(V.mul(l, x), V.mul(v, y)), V.mul(f, z))), n3 = (x, y, z) => V.norm(at([0, 0, 0], x, y, z)), mx = (A, B, k) => A.map((p, i) => lerp(p, B[i], k)); // x = away from the wave, y = up, z = to the nose
+  const reach = (s, p, m) => { const d = V.sub(p, s), len = Math.hypot(...d); return len > m ? V.mad(s, d, m / len) : p; };
+  const pel = at([0, 0, -.20 - .07 * q], lerp(-.17, -.34, q), lerp(.43, .63, q), 0), che = V.mad(pel, n3(...mx([-.46, .26, .84], [-.58, .68, .40], q)), .47), cL = n3(...mx([.74, .40, -.10], [.78, .02, .46], q)), sR = V.mad(che, cL, -.175), sL = V.mad(che, cL, .175);
+  const p0 = at([0, 0, 0], lerp(-.66, -.76, a), 0, lerp(.56, -.30, a) + .015 * Math.sin(t * 5)), wet = reach(sR, V.mad(p0, v, clamp((-h - V.dot(n, p0)) / Math.max(V.dot(n, v), .35), -.2, .6) + .03), .555), free = V.mad(sR, n3(-.70, .02, -.66), .52), hR = reach(sR, V.lerp(wet, free, ss(.10, .75, q)), .555);
+  const hL = reach(sL, at([0, 0, 0], ...mx(mx([.48, .33, .27], [.06, .34, .32], a), [-.28, .52, .36], q)), .545);
+  return Object.assign({}, b, { pel, hipAx: n3(...mx([.55, .10, .80], [.38, .02, .90], q)), che, shAx: cL, sp: V.mul(n3(.2, 1, -.1), .04), head: V.add(che, at([0, 0, 0], -.065, lerp(.115, .15, q), lerp(.13, .075, q))), look: n3(-.60, .30, .74),
+    haR: hR, elR: n3(-.4, lerp(.5, .2, q), lerp(-.7, -.3, q)), haL: hL, elL: n3(.75, lerp(-.1, -.5, q), -.35), knL: n3(-.60, .30, .80), knR: n3(-.70, -.25, .70), toL: [-.90, 0, .42], toR: [-.95, 0, .30] });
 }
 /* the leading arm: a = direction seen from above (0 = right, pi/2 = nose, pi = left), e = up; q 0..1 = how far the other arm has swung back */
 function poseArc(u, b, a, e, q) {
