@@ -44,7 +44,7 @@ function updateFloat(dt) {
 }
 
 /* ---------------- score at the end of a ride, shown while the game goes on ---------------- */
-function closeRide(title, clean) { if (R.tubeT > .4) bankTube(clean); if (Math.abs(R.rot) > .75) endTurn(); const sc = Math.round(judge(R.pts * (clean ? 1 : .82)) * 100) / 100, c = (clean && sc >= 4 && setTimeout(() => happy(), 700), { t: 0, title, clean, score: sc, time: R.t, tube: R.bestTube, lines: R.lines.slice(-9), n: R.n }); if (!G.auto) { G.scores.push(sc); MP.ev({ k: "score", s: sc }); if (sc > G.best) { G.best = sc; c.pb = true; try { localStorage.setItem("surfgame.best", sc); } catch (e) { } } UI.card(c); G.cardT = 4.2; } return sc; }
+function closeRide(title, clean) { if (R.tubeT > .4) bankTube(clean); if (Math.abs(R.rot) > .75) endTurn(); const sc = Math.round(judge(R.pts * (clean ? 1 : .82)) * 100) / 100, c = (clean && sc >= 4 && setTimeout(() => happy(), 700), { t: 0, title, clean, score: sc, time: R.t, tube: R.bestTube, lines: R.lines.slice(-9), n: R.n }); if (!G.auto) { G.scores.push(sc); MP.ev({ k: "score", s: sc }); if (bestWave(sc)) c.pb = true; UI.card(c); G.cardT = 4.2; } return sc; }
 function cardTimer(dt) { if (G.mode === "heat" && G.clock <= 0 && !G.auto && !card && (G.state === "PADDLE" || G.state === "WALK")) { G.overT = (G.overT || 0) + dt; if (G.overT > 2.5) { UI.card(null); UI.end(); } } else G.overT = 0; if (G.cardT > 0) { G.cardT -= dt; if (G.cardT <= 0 && !card) { UI.card(null); if (G.mode === "heat" && G.clock <= 0 && G.state !== "RIDE") UI.end(); } } }
 
 /* ---------------- over the shoulder, standing, then down on the belly ---------------- */

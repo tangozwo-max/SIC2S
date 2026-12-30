@@ -2,8 +2,8 @@
 /* game.js - input, game states, physics, scoring, cameras.
    States: TITLE, PADDLE (paddle-out, line-up, duck dive, hold-down, take-off), RIDE (incl. air), WIPE, CARD (wave score), END. */
 /* four modes: beginner (real false), intermediate (real + mid: the real sea, but the board still helps to stay in the wave), advanced (real), expert (real + xp: same sea, no text, no help, nothing holds the board in the wave) */
-const G = { real: true, xp: false, mid: false, cnR: 14, cnE: 0, egg: 0, t: 0, state: "TITLE", mode: "free", clock: 300, scores: [], best: 0, paused: false, camMode: 0, slow: 1, waveNo: 0, auto: false };
-try { G.best = +localStorage.getItem("surfgame.best") || 0; const s = JSON.parse(localStorage.getItem("surfgame.swell") || "null"); if (s) Object.assign(SW, { ft: clamp(+s.ft || 6, 1, 20), per: clamp(+s.per || 11, 6, 18), wind: isFinite(s.wind) ? clamp(Math.round(s.wind * 2) / 2, -1, 1) : -.5, spot: isFinite(s.spot) ? clamp(Math.round(s.spot), 0, SPOTS.length - 1) : 1 }); if (s && s.real === false) G.real = false; else if (s && s.xp) G.xp = true; else if (s && s.mid) G.mid = true; if (s) for (const k of ["cnR", "cnE"]) if (isFinite(s[k])) G[k] = clamp(Math.round(s[k]), 0, 24); } catch (e) { }
+const G = { real: true, xp: false, mid: false, cnR: 14, cnE: 0, egg: 0, t: 0, state: "TITLE", mode: "free", clock: 300, scores: [], bests: [0, 0, 0, 0, 0, 0], paused: false, camMode: 0, slow: 1, waveNo: 0, auto: false };
+try { { const b = JSON.parse(localStorage.getItem("surfgame.bests") || "[]"); if (Array.isArray(b)) G.bests = SPOTS.map((s, i) => clamp(+b[i] || 0, 0, 10)); } const s = JSON.parse(localStorage.getItem("surfgame.swell") || "null"); if (s) Object.assign(SW, { ft: clamp(+s.ft || 6, 1, 20), per: clamp(+s.per || 11, 6, 18), wind: isFinite(s.wind) ? clamp(Math.round(s.wind * 2) / 2, -1, 1) : -.5, spot: isFinite(s.spot) ? clamp(Math.round(s.spot), 0, SPOTS.length - 1) : 1 }); if (s && s.real === false) G.real = false; else if (s && s.xp) G.xp = true; else if (s && s.mid) G.mid = true; if (s) for (const k of ["cnR", "cnE"]) if (isFinite(s[k])) G[k] = clamp(Math.round(s[k]), 0, 24); } catch (e) { }
 { const q = new URLSearchParams(location.search), n = (k, a, b, f) => { const v = parseFloat(q.get(k)); if (isFinite(v)) f(clamp(v, a, b)); }; n("ft", 1, 20, v => SW.ft = v); n("per", 6, 18, v => SW.per = v); n("wind", -1, 1, v => SW.wind = Math.round(v * 2) / 2); n("spot", 0, SPOTS.length - 1, v => SW.spot = Math.round(v)); /* 0 Point, 1 Wedge, 2 Shorebreak, 3 Reef, 4 Wall */ { const m = q.get("mode"); if (m) { G.real = !/^(easy|beginner)$/.test(m); G.xp = m === "expert"; G.mid = /^(mid|intermediate)$/.test(m); } } n("crowd", 0, 24, v => G[G.real ? "cnR" : "cnE"] = Math.round(v)); }
 
 
@@ -293,7 +293,7 @@ function finishProne(msg) { const x = R.x, z = actor.pos[2]; resetP({ x, z, psi:
 function finish(title, clean) {
   if (R.prone) { finishProne(title); return 0; }
   if (R.tubeT > .4) bankTube(clean); const sc = Math.round(judge(R.pts * (clean ? 1 : .82)) * 100) / 100; if (clean && sc >= 4) setTimeout(() => happy(), 600); card = { t: 0, title, clean, score: sc, time: R.t, tube: R.bestTube, lines: R.lines.slice(-9), n: R.n };
-  if (!G.auto) { G.scores.push(sc); if (!clean) MP.ev({ k: "score", s: sc }); if (sc > G.best) { G.best = sc; card.pb = true; try { localStorage.setItem("surfgame.best", sc); } catch (e) { } } }
+  if (!G.auto) { G.scores.push(sc); if (!clean) MP.ev({ k: "score", s: sc }); if (bestWave(sc)) card.pb = true; }
   if (clean && !G.auto) { G.scores.pop(); card = null; kick(title); return sc; } P.x = R.x; P.z = crestZ(R.w, R.x) + 2; if (clean) { W = { t: 0, clean: true, x: R.x, z: crestZ(R.w, R.x) - 2.5 }; G.state = "CARD"; UI.card(card); } return sc;
 }
 function wipe(title, sub, flip) { if (R) { finish(title, false); if (card) card.sub = sub; } else card = null; const p = actor.pos.slice(), v = R ? [D.dir * R.v * .5, 3.2, 2.5] : [0, 3, 4]; W = { t: 0, p, v, title, sub, x: p[0], z: p[2], flip }; if (flip) { W.v = [D.dir * .6, 2.6, D.c + 2.4]; W.p[1] = Math.max(W.p[1], seaY(p[0], p[2])) + .3; P.sit = 0; } if (!R) UI.say(title, sub, "bad"); G.state = "WIPE"; cam.shake = 1.4; G.slow = .45; sfx.wipe(); for (let i = 0; i < 60; i++) emit(i % 3 ? 1 : 0, p, [rnd(-4, 4), rnd(1, 6), rnd(-3, 4)], i % 3 ? rnd(.02, .06) : rnd(.25, .6), rnd(.7, 1.3), .9, i % 3 ? 0 : .7, i % 3 ? 9.8 : 3); }
@@ -368,6 +368,8 @@ const canSnap = () => BT.snap && R.th > .3 && R.th < 2 && R.m > .12 && R.v > 4 &
 const snapWater = () => ss(.84, .73, R.m), snapSpot = () => canSnap() && R.m > .50 && R.m < .74;
 function snapStart() { R.snV = R.v; R.snW = snapWater(); R.snL = ss(.52, .34, R.m); R.snU = R.v * Math.sin(Math.min(R.th, 1.5)) * (1 - R.snW); R.bog = lerp(0, 1, R.snL); }
 function snapKey() { if (!R || R.prone || R.air || R.flo || R.pop < .6 || R.sn > 0 || R.post > 0) return; if (!BT.snap) { UI.say("No snap", "This board is too long for it"); return; } R.snB = .5; }
+/* the best wave ever, for every break on its own */
+function bestWave(sc) { const L = G.bests; if (!(sc > L[D.si])) return false; L[D.si] = sc; try { localStorage.setItem("surfgame.bests", JSON.stringify(L.map(v => +v.toFixed(2)))); } catch (e) { } return true; }
 function snapReady() { if (!BT.snap || !R || R.prone || R.air || R.flo || R.tube > .4 || R.v < 4) return 0; return R.m > .52 && R.th > .05 || R.m > .64 && R.th > -.35 ? 2 : R.th > .35 && R.m > -.3 ? 1 : 0; }
 function snapFan(Fr) {
   if (R.snR) { // the sheet: the drops leave the tail as a fan, from straight behind the board to where the tail is swinging, so that over the whole turn a curved wall of water stands in the air
