@@ -60,11 +60,11 @@ function driveOut() {
   K = { lose: false, t: 0, tl: 0, vy: 0, p: actor.pos.slice(), v: [vx, 0, vz], F: actor.Z.slice(), N: actor.Y.slice(), cr: R.crouch, hop: 0 }; R = null; trail = []; G.state = "KICK";
 }
 function updateKick(dt) {
-  const k = K, DOWN = .95, LIE = .75; k.t += dt; if (k.lose) { updateLost(k, dt); return; } for (const i of [0, 2]) k.p[i] += k.v[i] * dt; const y = seaY(k.p[0], k.p[2]);
+  const k = K, DOWN = K.cl ? 2.9 : 1.5, LIE = .75; k.t += dt; if (k.lose) { updateLost(k, dt); return; } for (const i of [0, 2]) k.p[i] += k.v[i] * dt; const y = seaY(k.p[0], k.p[2]);
   if (k.tl < 0) { k.v[1] -= 9.8 * dt; k.p[1] += k.v[1] * dt; if (k.p[1] <= y && k.t > .12) { k.tl = 0; k.vy = k.v[1]; if (k.vy < -2) { cam.shake = .4; sfx.splash(.5); for (let i = 0; i < 16; i++) emit(1, [k.p[0] + rnd(-.5, .5), y + .05, k.p[2] + rnd(-.5, .5)], [rnd(-1.6, 1.6), rnd(.8, 2.6), rnd(-1.6, 1.6)], rnd(.015, .035), .6, .8); } } } else { k.tl += dt; k.p[1] = damp(k.p[1], y, 14, dt); k.v[0] *= Math.exp(-dt * .75); k.v[2] *= Math.exp(-dt * .75); }
   const lie = k.tl < 0 ? 0 : clamp((k.tl - DOWN) / LIE, 0, 1), sp = Math.hypot(k.v[0], k.v[2]) || 1, slope = k.tl < 0 ? clamp(k.v[1] * .10, -.35, .5) : .06 * Math.exp(-k.tl * 3) + .035, n = k.tl < 0 ? [0, 1, 0] : seaN(k.p[0], k.p[2]), F1 = V.norm([k.v[0] / sp, slope, k.v[2] / sp]), q = 1 - Math.exp(-dt * 9);
   k.F = V.norm(V.lerp(k.F, F1, q)); k.N = V.norm(V.lerp(k.N, n, q)); const N = V.norm(V.sub(k.N, V.mul(k.F, V.dot(k.N, k.F)))); setBoard([k.p[0], k.p[1] + lerp(.02, -trimY(), ss(.2, 1, lie)), k.p[2]], k.F, N); const u = V.norm(toBoard([0, 1, 0]));
-  k.cr = damp(k.cr, k.tl < 0 ? .7 : k.tl < .3 ? .95 : .45, 7, dt); actor.pose = lie <= 0 ? poseStand(u, k.cr, .1, .7 - .3 * ss(0, .8, k.tl), 0, G.t) : posePopup(1 - lie, u); actor.shade = 1; actor.shA = k.tl < 0 ? .5 : 1; P.x = k.p[0]; P.z = k.p[2];
+  k.cr = damp(k.cr, K.cl ? .06 : k.tl < 0 ? .7 : k.tl < .3 ? .95 : .45, 7, dt); actor.pose = lie <= 0 ? poseStand(u, k.cr, .1, .7 - .3 * ss(0, .8, k.tl), 0, G.t) : posePopup(1 - lie, u); actor.shade = 1; actor.shA = k.tl < 0 ? .5 : 1; P.x = k.p[0]; P.z = k.p[2];
   if (k.tl >= 0 && Math.random() < sp * dt * 5) emit(1, V.mad(k.p, k.F, -.8), [rnd(-.5, .5), rnd(.3, 1), rnd(-.5, .5)], .02, .4, .6);
   if (lie >= 1) { const psi = Math.atan2(k.F[0], -k.F[2]), v = Math.max(1.4, sp); K = null; resetP({ x: k.p[0], z: clamp(k.p[2], SEA_Z, coast(k.p[0]) - 14), psi, v, grace: .5 }); if (G.mode === "heat" && G.clock <= 0) setTimeout(() => UI.end(), 900); }
 }

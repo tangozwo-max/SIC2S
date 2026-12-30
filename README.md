@@ -30,6 +30,8 @@ Open `index.html` in a browser (needs WebGL 2). No build step, no libraries, no 
 
 Beginner, Intermediate, Advanced or Expert is chosen on the title screen (`G.real`, `G.mid`, `G.xp`). Each mode has its own board (`MYBOARDS` in `src/surfer.js`: 8'0 softboard and 7'6 funboard with turtle roll instead of duck dive, 5'8 hybrid, 5'8 shortboard) with its own turning, speed and diving values. In Advanced and Expert (`FREE()`) nothing keeps the board in the wave. Expert is the sea of Advanced without text or help; `XP()` in `src/game.js` marks the places where the board is no longer kept in the wave. Most balance numbers are in `DIFF` at the top of `src/swim.js`.
 
+On a phone (`dialStep`, `snapKey`, `claim` in `src/game.js`): off the lip = turning hard with the dial. SNAP = going up the face, press it and turn the dial down: the tail slides, she loses speed (`R.snV`, `snapFan` = the fan of water), poses `poseFrontSnap` and `poseBackSit`. CALL becomes CLAIM at the end of a wave (key F on a keyboard).
+
 Where waves break: `BED` (depth over distance from the beach), `gammaB` (breaker index after Weggel 1972: wave height / depth, from slope, height and period), `SLOPE` per break, `breakDist`, all in `src/wave.js`. Big swell breaks further out, `hMax` makes the walls smaller in shallow water.
 
 On the wave: no arrow = neutral stance, weight in the middle, the board runs flat. W = weight on the front foot, nose down, faster (backside in the tube she holds the outer rail). S alone = weight on the tail, nose up, slower. Poses: `poseStand`, `poseDrive`, `poseBackBottom`, and frontside `poseFrontDrop`, `poseFrontBottom`, `poseArc` (the leading arm) in `src/surfer.js`, board angle `trimUp` in `src/game.js`.

@@ -180,6 +180,16 @@ function poseBackSnap(u, b, eye, w) { // w(back, up, out) = direction in board s
     haL: V.mad(sL, V.norm(w(-.96, -.06, .22)), .55), elL: w(.1, .9, .5), haR: V.mad(sR, V.norm(w(.46, -.86, .16)), .55), elR: w(.8, .5, -.2), /* the front arm reaches back over the knee towards the tail, the other hand touches the water */
     knL: at([0, 0, 0], -.70, .2, .80), knR: at([0, 0, 0], -.80, .1, .50) });
 }
+/* The frontside snap (photo): the tail slides. The back leg is stretched and kicks it out, the front knee is bent deep under the body, hips low over the front foot, chest upright and a little back towards the tail, the front arm up in the air behind her, the back hand low over the stretched knee, eyes down to the tail and the spray. k = 0 while the tail kicks out (drawing): both arms stretched out wide, the chest turned back; 1 = the photo */
+function poseFrontSnap(u, b, k) {
+  const f = V.norm(V.sub([0, 0, 1], V.mul(u, u[2]))), l = V.cross(u, f), d = (x, y, z) => V.norm(V.add(V.add(V.mul(l, x), V.mul(u, y)), V.mul(f, z))), m = (a, c) => V.norm(V.lerp(d(...a), d(...c), k)), pel = V.add([0, .07, .17], V.add(V.mul(l, .12), V.mul(u, .37))), che = V.mad(pel, d(-.22, .92, -.26), .47), cL = m([-.10, .12, .98], [.30, .30, .90]), sL = V.mad(che, cL, .175), sR = V.mad(che, cL, -.175);
+  return Object.assign({}, b, { pel, hipAx: d(.42, -.10, .90), che, shAx: cL, sp: V.mul(d(.5, 0, -.3), .045), head: V.mad(che, d(-.30, .78, -.34), .19), look: d(-.52, -.52, -.62), haL: V.mad(sL, m([.12, .12, .98], [.34, .66, .66]), .55), elL: d(.4, -.5, .6), ftR: V.add(b.ftR, [0, 0, -.09]), haR: V.mad(sR, m([-.34, .04, -.94], [-.42, -.80, -.36]), .53), elR: d(-.2, .3, -1), knL: d(-.86, .25, .42), knR: d(-.60, .75, -.10) });
+}
+/* The backside snap while the tail slides (photo): legs only half bent, folded far forward over the toes, the front elbow high and the hand hanging, the back hand reaches down in front of the knees, eyes down past the front foot */
+function poseBackSit(u, b) {
+  const f = V.norm(V.sub([0, 0, 1], V.mul(u, u[2]))), l = V.cross(u, f), d = (x, y, z) => V.norm(V.add(V.add(V.mul(l, x), V.mul(u, y)), V.mul(f, z))), pel = V.add([0, .07, -.12], V.add(V.mul(l, .20), V.mul(u, .56))), che = V.mad(pel, d(-.72, .48, .40), .47), cL = d(-.05, .30, .95), sL = V.mad(che, cL, .175), sR = V.mad(che, cL, -.175);
+  return Object.assign({}, b, { pel, hipAx: d(.10, 0, .99), che, shAx: cL, sp: V.mul(d(.3, .9, 0), .06), head: V.mad(che, d(-.74, .20, .42), .19), look: d(-.60, -.72, .34), haL: V.mad(sL, d(-.30, -.38, .86), .37), elL: d(.1, 1, .5), haR: V.mad(sR, d(-.52, -.80, .34), .54), elR: d(-.2, .2, -1), knL: d(-.80, .40, .45), knR: d(-.80, .40, .10) });
+}
 /* On the nose of a longboard, origin = where the feet are. k = 0 hang five (one foot at the tip) .. 1 hang ten (both), standing tall, slightly arched, arms low and quiet */
 function poseNose(k, t) {
   const s = .03 * Math.sin(t * 1.3), b = .025 * Math.sin(t * 1.9 + 1), bk = lerp(-.40, -.02, k); return { pel: [s, .845 - .05 * (1 - k), lerp(-.21, -.10, k)], hipAx: V.norm([1, 0, lerp(-.55, -.08, k)]), che: [s * 1.6, 1.30 - .05 * (1 - k), lerp(-.25, -.17, k)], shAx: V.norm([1, 0, lerp(-.35, -.05, k)]), sp: [0, 0, .035], head: [s * 1.8, 1.49 - .05 * (1 - k), lerp(-.20, -.12, k)], look: [0, -.12, 1],
