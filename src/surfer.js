@@ -59,7 +59,7 @@ function blendPose(a, b, t) { if (t <= 0) return a; if (t >= 1) return b; const 
 
 function armStroke(side, ph) { // hand path of one paddle stroke, side +1 = left
   const u = ((ph / 6.2832) % 1 + 1) % 1; let y, z, x = .33;
-  if (u < .5) { const k = u / .5; z = lerp(.80, -.28, k); y = .05 - .46 * Math.sin(Math.PI * Math.min(1, k * 1.1)); x = .30 - .06 * Math.sin(Math.PI * k); }
+  if (u < .5) { const k = u / .5; z = lerp(.80, -.28, k); y = .05 - .46 * Math.sin(Math.PI * Math.min(1, k * 1.1)); x = .30 - .06 * Math.sin(Math.PI * k); const q = Math.exp(-Math.pow((u - .38) / .07, 2)); y += .09 * q; z += .09 * q; /* the hand comes up a little before the end of the pull */ }
   else { const k = ss(.5, 1, u); z = lerp(-.28, .80, k); y = .05 + .34 * Math.sin(Math.PI * k); x = .33 + .20 * Math.sin(Math.PI * k); }
   return [side * x, y, z];
 }
@@ -186,7 +186,7 @@ function nudge(p, q, k) {
   const sd = V.norm([p.hipAx[0], 0, p.hipAx[2]]); for (const [fr, a] of [[sd, g("lf") * R], [V.cross(sd, U), -g("ls") * R]]) if (a) { for (const n of ["che", "head", "haL", "haR"]) about(n, o.pel, fr, a); for (const n of ["shAx", "elL", "elR"]) o[n] = rotAx(o[n], fr, a); }
   if (g("hy")) o.look = rotAx(o.look, U, g("hy") * R); if (g("hp")) o.look = rotAx(o.look, V.norm(V.cross(U, o.look)), -g("hp") * R);
   for (const [h, e, s, c] of [["haL", "elL", 1, "l"], ["haR", "elR", -1, "r"]]) { o[h] = V.add(o[h], [s * g(c + "x"), g(c + "y"), g(c + "z")]); const a = g(c + "e"); if (a) o[e] = rotAx(o[e], V.norm(V.sub(o[h], V.mad(o.che, o.shAx, .16 * s))), s * a * R); }
-  if (g("ak")) o.knL = rotAx(o.knL, V.norm(V.sub(o.ftL, o.pel)), -g("ak") * R); if (g("bk")) o.knR = rotAx(o.knR, V.norm(V.sub(o.ftR, o.pel)), g("bk") * R); if (g("bt")) o.toR = rotAx(o.toR, U, -g("bt") * R); return o;
+  for (const [n, s, c] of [["ftL", 1, "a"], ["ftR", -1, "b"]]) if (g(c + "x") || g(c + "y") || g(c + "z")) o[n] = V.add(o[n], [s * g(c + "x"), g(c + "y"), g(c + "z")]); if (g("ak")) o.knL = rotAx(o.knL, V.norm(V.sub(o.ftL, o.pel)), -g("ak") * R); if (g("bk")) o.knR = rotAx(o.knR, V.norm(V.sub(o.ftR, o.pel)), g("bk") * R); if (g("bt")) o.toR = rotAx(o.toR, U, -g("bt") * R); return o;
 }
 /* Frontside bottom turn, after his third round of stills. By heading (-.8 down the face .. 1 up the face): he starts with the weight ahead, the back arm up and the front hand still behind him, it swings past the hip to the front while he leans back into the turn;
    out of the turn the back arm goes far back and up and he comes up tall */
@@ -199,6 +199,13 @@ const BBK = ["h", "fw", "ac", "lf", "ls", "hr", "tr", "hy", "hp", "lx", "ly", "l
   [-.07, -.04, -.14, 0, -4, -2, 6, 39, 5, 9, -.12, -.51, -.13, 10, .0, -.28, .15, 0, 8, 0], [.69, 0, -.20, .01, 7, 0, 37, 56, -5, 12, -.02, -.06, .22, -12, -.36, .15, .18, 0, 46, -7], [1.10, .03, -.13, 0, 3, 0, 48, 51, -13, 12, -.08, .29, .14, -40, -.34, 0, .24, 4, 34, -2],
   [1.45, .14, -.03, -.01, -4, 0, 18, 28, -26, 7, -.16, 0, -.21, 0, -.32, .33, .48, 34, 8, 0], [1.62, .32, 0, -.05, -12, 0, 5, 8, -8, 2, -.16, .03, -.10, 0, -.09, -.06, .27, 6, 0, 0], [2.1, .18, 0, 0, -3, 0, 0, 0, 0, 0, -.04, 0, 0, 0, 0, 0, .08, 0, 0, 0], [2.7, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0]];
 const bbTouch = u => { const q = {}; BBK.forEach((k, i) => q[k] = tabL(BBT, clamp(u, -.8, 2.7), i + 1)); return q; };
+/* Backside top turn, after his stills, by heading (.95 up the face .. -.75 down again): eyes and chest go into the turn first, the front arm comes down past the face instead of over the head, both hands stay low in front of her,
+   and she sinks down over the board and stays there until it points down */
+const BTK = ["h", "fw", "ac", "hr", "tr", "hy", "hp", "lx", "ly", "lz", "rx", "ry", "rz", "ak", "az", "bx", "bz", "dr"], BTT = [[-1.30, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0],
+  [-.75, -.21, .20, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [-.52, -.27, .12, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0, 0], [-.21, -.27, .06, 0, -3, 0, 0, 6, -.12, -.10, .06, -.07, -.06, .06, 0, -.03, 0, 0, 0],
+  [-.06, -.19, .05, 0, -10, -8, 4, 13, -.27, -.25, .10, -.14, -.15, .13, 0, -.06, 0, 0, 0], [.16, -.10, 0, 0, -22, -46, 24, 14, -.38, -.33, -.05, -.07, -.23, .14, -6, 0, 0, 0, 0], [.38, -.08, 0, 0, -24, -60, 4, 4, -.44, -.42, -.13, -.14, -.32, .02, -20, 0, -.02, 0, 5],
+  [.62, -.02, 0, -.02, -12, -57, -20, 3, -.50, -.29, -.05, -.09, -.33, 0, -32, 0, -.04, .02, 15], [.82, 0, 0, 0, -12, -40, -44, 6, -.22, -.34, .14, 0, -.06, 0, -22, 0, -.01, .07, 4], [.90, 0, 0, 0, -2, -20, -48, -2, -.01, -.16, .21, 0, 0, 0, 0, 0, 0, 0, 0], [1.4, 0, 0, 0, 0, -12, -40, 0, 0, -.06, .12, 0, 0, 0, 0, 0, 0, 0, 0]];
+const btTouch = th => { const q = {}; BTK.forEach((k, i) => q[k] = tabL(BTT, clamp(th, -1.3, 1.4), i + 1)); return q; };
 /* In the air, from a photo: feet wide apart, the back foot in front of the tail pad, the front foot well forward, knees pulled up, hips hanging out over the heel side, chest folded down over the board, front hand next to the back foot, back arm over the tail */
 const poseAir = t => ({ pel: [.40, .40, -.10], hipAx: V.norm([.15, .10, 1]), che: [.27, .72, -.38], shAx: V.norm([.10, -.35, .85]), sp: [.06, .03, 0], head: [.10, .80, -.44], look: V.norm([-.72, -.45, .50]), haL: [-.02, .30 + .02 * Math.sin(t * 7), -.62], haR: [-.10, .62, -.98], elL: [.5, .4, -.6], elR: [.5, 1, -.3], ftL: [.04, .085, .34], ftR: [.02, .085, -.50], knL: V.norm([-.55, .75, .45]), knR: V.norm([-.6, .8, -.15]), toL: [-.95, 0, .30], toR: [-1, 0, .05] });
 /* Backside bottom turn, from photos: sitting out over the heel rail like on a low chair, back to the wave, chest turned down the line, the front hand on the water on the wave side, the back arm stretched out behind at shoulder height, eyes down the line and up at the lip.
