@@ -39,7 +39,7 @@ const MYBOARDS = {
   expert: { name: "High performance shortboard", dim: "5'8 x 18¾ x 2⅜ · 25.5 L", len: 1.727, w: .238, th: .051, oz: 0, art: 3, sh: { n1: 1.80, n2: .82, t: .38, r1: .165, r2: .070 }, turn: 1.65, resp: 1.8, snap: 1.22, drag: .17, trim: 1, pad: .90, padT: 1.3, spin: .546, spinQ: .70, sail: .72, pump: 1.2, duck: 1.15, float: .080, load: .78 },
   gun: { name: "Big wave gun", dim: "9'0 x 19 x 3⅛", len: 2.75, w: .242, th: .078, oz: .24, art: 4, sh: { n1: 1.55, n2: .92, t: .05, r1: .200, r2: .070, fin: .16 }, turn: .56, resp: .55, snap: 0, drag: .16, trim: 1.10, pad: 1.45, padT: .30, float: .020, sail: 1.6, pump: .6, duck: 0, load: 1 }, // for 20 ft: long, narrow, pin tail. Catches waves nothing else can catch, holds a line at full speed
 };
-const MAXFT = () => 20, GUN_FT = 15, myBoard = () => !G.real ? "easy" : G.bd === "gun" && SW.ft < GUN_FT ? "expert" : G.bd; // the gun is only on the rack for big waves
+const MAXFT = () => G.ww ? 4 : 20, GUN_FT = 15, myBoard = () => !G.real ? "easy" : G.bd === "gun" && SW.ft < GUN_FT ? "expert" : G.bd; // the gun is only on the rack for big waves
 for (const k in MYBOARDS) { const b = MYBOARDS[k]; b.tail = b.oz - b.len / 2; b.mesh = mkBoard(b); }
 let BT = MYBOARDS.real, board = BT.mesh; const pickBoard = k => { BT = MYBOARDS[k]; board = BT.mesh; };
 /* the whole surfer moved along the board (steps back over the fins to turn a long board, forward again to trim) */
@@ -392,6 +392,8 @@ const LOOKS_S = [ // everybody wears a wetsuit
   /* the avatars, 10 and 11: the friend of a two-player game wears these. The own one is copied into look 0, see setAvatar */
   { av: "sarah", fem: 1, skin: [.80, .56, .43, .35], hair: [.80, .565, .36, .15], ...suit([.10, .22, .32], [.92, .45, .32]), pan: [.50, .66, .74, .5] },
   { av: "alex", skin: [.67, .43, .31, .35], hair: [.085, .062, .052, .3], ...suit([.050, .056, .064], [.125, .145, .115]), beard: [.075, .058, .052, .3], curl: 1, zinc: 1 }, // after his photo: dark curls, short full beard, zinc on nose and cheeks, black wetsuit with olive panels
+  { av: "schmutz", skin: [.72, .47, .36, .35], hair: [.42, .30, .19, .2], ...suit([.095, .125, .110], [.80, .62, .25]), beard: [.30, .16, .09, .3] }, // Dr. Schmutz: hair in a bun, reddish beard, dark green suit
+  { av: "tbro", skin: [.71, .47, .36, .35], hair: [.24, .23, .22, .3], ...suit([.050, .068, .125], [.18, .42, .70]), beard: [.30, .28, .27, .3] }, // T-Bro: short greying hair and beard, navy suit with a black chest
 ]; let LK = LOOKS_S[0], DET = 1, GRAV = [0, -1, 0]; // GRAV = which way is down, seen from the body (for the ponytail)
 const LP = new Float32Array(64 * 64 * 3), LN = new Float32Array(64 * 64 * 3), LC = new Float32Array(64 * 64 * 4);
 /* rings: [{p, x, y (unit), rx, ry, rb (radius on the -y side), c = colour or function(angle), m = function(angle) -> extra radius}] -> smooth closed tube */
@@ -539,7 +541,7 @@ function drawSurfer(M, pose, shade) { setGrav(M); buildBody(pose); gl.bindBuffer
    h = height in metres, k = scale of the body model, m = man (voice, he / she) */
 /* lv = how good they are, a place in SKILL */
 const SKILL = ["Beginner", "Beginner–Intermediate", "Intermediate", "Intermediate–Advanced", "Advanced", "Expert", "Pro"];
-const AVATARS = [{ id: "sarah", name: "Sarah", h: 1.78, k: 1.070, look: 10, lv: 3 }, { id: "alex", name: "Alex", h: 1.77, k: 1.065, look: 11, m: 1, lv: 3 }];
+const AVATARS = [{ id: "sarah", name: "Sarah", h: 1.78, k: 1.070, look: 10, lv: 3 }, { id: "alex", name: "Ale", h: 1.77, k: 1.065, look: 11, m: 1, lv: 3 }, { id: "schmutz", name: "Dr. Schmutz", h: 1.82, k: 1.095, look: 12, m: 1, lv: 3 }, { id: "tbro", name: "T-Bro", h: 1.82, k: 1.095, look: 13, m: 1, lv: 3 }];
 let AV = AVATARS[0];
 function setAvatar(i, keep) {
   AV = AVATARS[i] || AVATARS[0]; const L = LOOKS_S[0], top = HT.on ? [L.top, L.top2, L.vest] : null; for (const k in L) delete L[k]; Object.assign(L, LOOKS_S[AV.look]); TALL.me = AV.k; avLoad(AV.id); if (top) { L.own = [L.top, L.top2]; [L.top, L.top2, L.vest] = top; } else settings();

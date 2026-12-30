@@ -8,7 +8,7 @@
    - The surfer is sent 20 times a second as the finished pose. On a wave the place is given relative to curl and crest, otherwise relative to the water, so he always sits right on the water of the other screen.
    There are no other surfers in the water, they would have to be shared as well. */
 const MP = {
-  on: false, host: false, up: false, auth: false, epoch: 0, code: "", key: "", seed: 0, seeded: false, name: "", rtt: .06, err: 0, at: "", gone: false, tries: 0, ver: 7,
+  on: false, host: false, up: false, auth: false, epoch: 0, code: "", key: "", seed: 0, seeded: false, name: "", rtt: .06, err: 0, at: "", gone: false, tries: 0, ver: 8,
   BASE: location.protocol === "file:" || location.hostname.endsWith("usercontent.com") ? "https://sic2s.vercel.app" : location.origin + location.pathname.replace(/\/(admin|index\.html)?$/, ""), // also under a path, e.g. riosieira.de/surf/
   ICE: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun.cloudflare.com:3478" }],
   live() { return this.on && !G.title; }, clean: s => String(s || "").replace(/[^\p{L}\p{N} ._-]/gu, "").trim().slice(0, 12),
@@ -56,9 +56,9 @@ const MP = {
   leave() { if (this.up) this.ev({ k: "bye" }); if (this.host && this.code) this.api({ op: "close", code: this.code, key: this.key }).catch(() => { }); const pc = this.pc; this.run = this.pc = null; if (pc) setTimeout(() => pc.close(), 150); Object.assign(this, { on: false, up: false, busy: 0, auth: false, seeded: false, code: "", at: "" }); FR.off(); if (this.keep) { const k = this.keep; this.keep = null; this.use(k); } },
   ev(o) { if (this.e && this.e.readyState === "open") this.e.send(JSON.stringify(o)); }, st(o) { if (this.s && this.s.readyState === "open" && this.s.bufferedAmount < 30000) this.s.send(JSON.stringify(o)); },
   // ================= the session =================
-  settings: () => ({ real: G.real, xp: G.xp, bd: G.bd, sea: G.sea, ft: SW.ft, per: SW.per, wind: SW.wind, spot: SW.spot, look: Math.max(0, MENU.TIMES.findIndex(q => LOOKS[q] === look)) }),
+  settings: () => ({ real: G.real, xp: G.xp, bd: G.bd, sea: G.sea, ft: SW.ft, per: SW.per, wind: SW.wind, spot: SW.spot, ww: G.ww ? 1 : 0, look: Math.max(0, MENU.TIMES.findIndex(q => LOOKS[q] === look)) }),
   /* lv 0..3 = old easy sea | Arcade with the funboard | Arcade with the hybrid | Simulation. Without lv: xp and bd, if they are given */
-  use(o) { if (o.lv !== undefined) { const lv = clamp(Math.round(o.lv), 0, 3); G.real = lv > 0; G.xp = lv === 3; G.bd = ["easy", "mid", "real", "expert"][lv]; } else { if (o.real !== undefined) G.real = !!o.real; if (o.xp !== undefined) G.xp = !!o.xp; if (MYBOARDS[o.bd]) G.bd = o.bd; } if (o.sea !== undefined) G.sea = !!o.sea; $("sFt").value = clamp(o.ft, 1, 20); $("sPer").value = clamp(o.per, 6, 18); G.wnd = clamp(Math.round(o.wind * 2) / 2, -1, 1); SW.spot = clamp(Math.round(o.spot), 0, SPOTS.length - 1); look = LOOKS[MENU.TIMES[clamp(Math.round(o.look), 0, 2)]]; settings(); },
+  use(o) { if (o.lv !== undefined) { const lv = clamp(Math.round(o.lv), 0, 3); G.real = lv > 0; G.xp = lv === 3; G.bd = ["easy", "mid", "real", "expert"][lv]; } else { if (o.real !== undefined) G.real = !!o.real; if (o.xp !== undefined) G.xp = !!o.xp; if (MYBOARDS[o.bd]) G.bd = o.bd; } if (o.sea !== undefined) G.sea = !!o.sea; $("sFt").value = clamp(o.ft, 1, 20); $("sPer").value = clamp(o.per, 6, 18); G.wnd = clamp(Math.round(o.wind * 2) / 2, -1, 1); SW.spot = clamp(Math.round(o.spot), 0, SPOTS.length - 1); G.ww = o.ww && SW.spot === 2 ? 1 : 0; look = LOOKS[MENU.TIMES[clamp(Math.round(o.look), 0, 2)]]; settings(); },
   /* host: into the water, with or without the friend */
   begin() { this.seeded = false; this.seed = Math.random() * 4294967296 >>> 0; this.auth = true; this.epoch++; waveId = 0; FR.sc = []; MENU.on = 0; UI.start(this.mode); this.seeded = true; if (this.up) this.full(); },
   full(res) { { const set = this.settings(); delete set.real; delete set.xp; delete set.bd; /* everybody has his own board and mode */ this.ev({ k: "F", res: res ? 1 : 0, set, mode: G.mode, clock: G.clock, seed: this.seed, w: this.sea(SPOTS.map(s => s.i)) }); } if (HT.on) HT.sync(); },

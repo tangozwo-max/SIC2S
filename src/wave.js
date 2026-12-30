@@ -39,7 +39,9 @@ const bedN = x => 1 + .7 * ss(-55, -20, x) * ss(125, 90, x), bedS = x => bedN(x)
 /* breaker index = wave height / water depth in the moment it breaks, Weggel 1972: .78 on flat ground (McCowan), more over a steep bottom (steep, plunging waves), less for short, steep swell. m = slope of the ground, H = height, T = period */
 const gammaB = (m, H, T) => 1.56 / (1 + Math.exp(-19.5 * m)) - 43.75 * (1 - Math.exp(-19 * m)) * H / (9.81 * T * T);
 const SLOPE = [.04, .08, .12, .018, .04, .035]; // of the ground at each break: The Wedge and the Shorebreak steep, The Reef mellow
-const slopeOf = S => S.i === 2 && !G.real ? .018 : SLOPE[S.i], breakDist = (S, H) => Math.max(S.i === 2 ? G.real ? 45 : 62 : 70, bedInv(H * (1 + 1.5 * S.hg) / gammaB(slopeOf(S), H, SW.per)) / bedN(S.x)); // metres from the beach
+/* G.ww = Waikiki White: not a wave of its own, but the inside of the Shorebreak on a small day. There it breaks further out and softly, and the white water rolls a long way to the beach. SOFT = the gentle Shorebreak, WWZ = where one waits for the foam */
+const SOFT = () => !G.real || !!G.ww, WWZ = () => LINEUP_Z * .60;
+const slopeOf = S => S.i === 2 && SOFT() ? .018 : SLOPE[S.i], breakDist = (S, H) => Math.max(S.i === 2 ? SOFT() ? 62 : 45 : 70, bedInv(H * (1 + 1.5 * S.hg) / gammaB(slopeOf(S), H, SW.per)) / bedN(S.x)); // metres from the beach
 /* the highest wave that the water at the crest still carries: a wall gets smaller on the way in */
 function hMax(w) { const S = w.S; let q; if (S.run) { const X = clamp(w.xb_R, 482, 930); q = (coast(X) - crestZ(w, X)) * 168 / offB(X); } else q = ((S.i ? 0 : -60) - crestZ(w, S.x)) * bedN(S.x); return 1.12 / (1 + 1.5 * S.hg) * gammaB(slopeOf(S), w.base, SW.per) * bedAt(q); }
 
@@ -53,7 +55,7 @@ const SHORE = [{ v: .80, wl: 17, wr: 17, hg: .10, bp: 1, lip: -.20, sec: 0, wob:
 const RKS = [["v", 3.2], ["wl", 60], ["wr", 60], ["lip", .10], ["bp", .3], ["sec", 0]].map(([k, v]) => [k, v, SPOTS[0][k]]);
 const D = {};                             // derived values
 function derive() {
-  Object.assign(SPOTS[2], SHORE[G.real ? 1 : 0]); { const c = SPOTS[0].crash = SW.ft < 6; for (const [k, v, n] of RKS) SPOTS[0][k] = c ? v : n; }
+  Object.assign(SPOTS[2], SHORE[SOFT() ? 0 : 1]); { const c = SPOTS[0].crash = SW.ft < 6; for (const [k, v, n] of RKS) SPOTS[0][k] = c ? v : n; }
   D.H = SW.ft <= 3 ? .55 + .40 * (SW.ft - 1) : SW.ft <= 6 ? 0.55 * (SW.ft - 1) + 0.25 : 3 + (SW.ft - 6) * 0.26 + Math.max(0, SW.ft - 15) * .24;                         // face height in metres (6 ft setting = 3 m face)
   { const d0 = bedInv(D.H / gammaB(.04, D.H, SW.per)), L = Math.max(d0, 70), a = Math.max(Math.min(60, .62 * L), .35 * L); LINEUP_0 = -L; INSIDE_Z = -.75 * L; D.k = clamp(L / 168, .8, 1.75); D.sb = [-a, -.5 * a]; // big swell breaks far out, small swell close to the beach. sb = where the rest of the wall closes out, too
     for (const S of SPOTS) S.lu = S.run ? coast(925) - 34 * D.k : (S.i ? 0 : -60) - breakDist(S, D.H); if (D.si !== undefined) { LINEUP_Z = SPOTS[D.si].lu; LINEUP_IDEAL = LINEUP_Z - 3; } }
@@ -88,7 +90,7 @@ class Wave { constructor(o) { Object.assign(this, o); } set wd(v) { if (v > 900)
 for (const k of ["xb", "sh", "tk", "npc", "ridden", "sc", "scd", "ask", "fight", "call1", "call2"]) Object.defineProperty(Wave.prototype, k, { get() { return this[D.dir > 0 ? k + "_L" : k + "_R"]; }, set(v) { this[D.dir > 0 ? k + "_L" : k + "_R"] = v; } });
 let waveId = 0;
 function addWave(z, m = 1, x, old) { // old = this line exists already on the screen of a friend
-  const id = old || ++waveId, rn = MP.on ? MP.rng(id) : Math.random, rnd = (a, b) => b === undefined ? rn() * a : a + rn() * (b - a), g = { z, z0: z, m, base: D.H * m, H: D.H * m, dec: 1, amp: 0, ph: rnd(6.28) }, fiz = rn() < .34 * D.shr && m > .8 && !TUT.on ? 1 : 0; for (const S of SPOTS) { const own = S.i === D.si && x !== undefined, bb = S.i === 2 && G.real, kr = S.i === 2 ? rn() : 0, cr = S.i === 2 ? rn() * 2 - 1 : 0, kd = own ? D.dir : kr < .2 ? 0 : kr < .6 ? 1 : -1, c = own ? x : bb ? S.x + (kd * -13) + cr * 20 : S.x, w = new Wave(Object.assign({ id, S, bz: breakZ(m, S), xb_L: c, xb_R: c, grow: 0, on: 0, age: 0, sd: rnd(6.28), bm: 0, v1: rnd(.94, 1.07), a1: rnd(.10, .24), f1: rnd(.45, .85), u: rnd(-1, 1), broken: false, fiz }, g)); if (bb) { w.kd = kd; w.cx = w.px = c; shoreForm(w); } if (S.i === D.si) waves.push(w); else S.waves.push(w); } return waves[waves.length - 1];
+  const id = old || ++waveId, rn = MP.on ? MP.rng(id) : Math.random, rnd = (a, b) => b === undefined ? rn() * a : a + rn() * (b - a), g = { z, z0: z, m, base: D.H * m, H: D.H * m, dec: 1, amp: 0, ph: rnd(6.28) }, fiz = rn() < .34 * D.shr && m > .8 && !TUT.on ? 1 : 0; for (const S of SPOTS) { const own = S.i === D.si && x !== undefined, bb = S.i === 2 && !SOFT(), kr = S.i === 2 ? rn() : 0, cr = S.i === 2 ? rn() * 2 - 1 : 0, kd = own ? D.dir : kr < .2 ? 0 : kr < .6 ? 1 : -1, c = own ? x : bb ? S.x + (kd * -13) + cr * 20 : S.x, w = new Wave(Object.assign({ id, S, bz: breakZ(m, S), xb_L: c, xb_R: c, grow: 0, on: 0, age: 0, sd: rnd(6.28), bm: 0, v1: rnd(.94, 1.07), a1: rnd(.10, .24), f1: rnd(.45, .85), u: rnd(-1, 1), broken: false, fiz }, g)); if (bb) { w.kd = kd; w.cx = w.px = c; shoreForm(w); } if (S.i === D.si) waves.push(w); else S.waves.push(w); } return waves[waves.length - 1];
 }
 const wavesAt = x => { const i = spotAt(x); return i === D.si ? waves : SPOTS[i].waves; };
 const crestZ = (w, x) => w.z + wrapZ(x);
