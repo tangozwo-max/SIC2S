@@ -101,14 +101,14 @@ function onAct() {
 const inFront = () => !!R && (crowd.some(n => n.w === R.w && n.dir === D.dir && n.st === "RIDE" && !n.out && ahead(n) > 0 && ahead(n) < 45) || !!(FR.ride && FR.pos && FR.ride.w === R.w && FR.ride.dir === D.dir && D.dir * (FR.pos[0] - R.x) > 0));
 function shout() {
   if (canClaim()) { claim(); return; }
-  if (G.state === "RIDE" && !inFront()) { if (G.t - (P.yT || -9) < 1.1) return; P.yT = G.t; const L = CHEER.f, n = L[shout.i = ((shout.i || 0) + 1) % L.length]; MP.ev({ k: "say", n }); UI.speak(VOICES[n].t); if (!clip(n, .85, rnd(.98, 1.06))) sfx.yell(1, .9); return; } // the wave is hers alone: yuhuu
+  if (G.state === "RIDE" && !inFront()) { if (G.t - (P.yT || -9) < 1.1) return; P.yT = G.t; const L = AV.m ? CHEER.m : CHEER.f, n = L[shout.i = ((shout.i || 0) + 1) % L.length]; MP.ev({ k: "say", n }); UI.speak(VOICES[n].t); if (!clip(n, .85, rnd(.98, 1.06))) sfx.yell(1, .9); return; } // the wave is hers alone: yuhuu
   if (CHAT) { byeChat(); P.yT = G.t; return; } const cm = chatMate(); if (cm) { startChat(cm); P.yT = G.t; return; }
   if (G.t - (P.yT || -9) < 1.1 || P.wm || P.under || !(G.state === "RIDE" || G.state === "PADDLE" || G.state === "WALK")) return; P.yT = G.t; if (SCENE && G.state === "PADDLE") { const q = pickSay("sorry"); UI.speak(VOICES[q].t); if (!clip(q, 1)) sfx.yell(4, 1); SCENE.t += 14; return; } const s = pickSay("me"); MP.ev({ k: "say", n: s }); UI.speak(VOICES[s].t); if (!clip(s, 1.1)) sfx.yell(3, 1.05); crowdHears();
 }
 /* ---------------- claiming a wave ----------------
    At the end of the ride, when she runs out over the back, glides out in front of the wave or stands far out on the shoulder: both arms up, proud. Same button (and key F) as calling out */
 let CLAIM = null; const canClaim = () => !CLAIM && !G.auto && G.state === "KICK" && !!K && !K.lose && K.tl < 1.45;
-function claim() { CLAIM = { t: 0 }; if (K) K.cl = 1; const L = CHEER.f, n = L[claim.i = ((claim.i || 0) + 1) % L.length]; MP.ev({ k: "say", n }); UI.speak(VOICES[n].t); if (!clip(n, .9)) sfx.yell(1, .9); setTimeout(() => crowdCheers(), 500); }
+function claim() { CLAIM = { t: 0 }; if (K) K.cl = 1; const L = AV.m ? CHEER.m : CHEER.f, n = L[claim.i = ((claim.i || 0) + 1) % L.length]; MP.ev({ k: "say", n }); UI.speak(VOICES[n].t); if (!clip(n, .9)) sfx.yell(1, .9); setTimeout(() => crowdCheers(), 500); }
 function claimStep(dt) {
   const q = CLAIM; q.t += dt; const lie = K && K.tl > 2.9; if (q.t > 2.6 || lie || G.state !== "KICK" && G.state !== "RIDE" || R && (R.prone || R.air)) { CLAIM = null; return; } if (!actor.pose || !actor.X) return;
   const k = ss(0, .28, q.t) * ss(2.6, 2.1, q.t), p = actor.pose, u = V.norm(toBoard([0, 1, 0])), sx = V.norm(p.shAx), pump = .035 * Math.sin(q.t * 9) * ss(.3, .6, q.t), che = V.add(p.che, V.mul(u, .045 * k)), hand = s => V.add(V.mad(che, sx, .36 * s), V.mul(u, .47 + pump * s)); // a wide V, the chest comes up, she looks up a little

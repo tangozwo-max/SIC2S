@@ -10,6 +10,7 @@ Open `index.html` in a browser (needs WebGL 2). No build step, no libraries, no 
 | `src/shaders.js` | Sky, sea, solid objects, spray, the paint of your board (`boardArt`). `WAVE_GLSL` is the wave shape |
 | `src/wave.js` | Swell settings (`derive`: lull, foam power and size, swell width from the period), sets (`queueSet`), where waves break (`breakZ`), live waves, JS copy of the wave shape for the physics (keep in step with `WAVE_GLSL`) |
 | `src/surfer.js` | Board, poses, inverse kinematics, body mesh. Duck dive: `loadKey` (Space held) and `diveKey` (after release); lying: `poseProne`; waiting: `poseSit`; riding: `poseStand`. Colours and body type of every surfer: `LOOKS_S` (`fem`) |
+| `src/body.js`, `src/av_sarah.js`, `src/av_alex.js` | The two avatars you can choose: one skin bent over the joints of the pose, painted skin and suit, hair, blinking and expressions. The data files are made by `tools/avatars` |
 | `src/world.js` | Terrain, light presets (`LOOKS`), particles, render pass |
 | `src/game.js` | Input, paddling, dive rules, ride physics, scoring, cameras, autopilot |
 | `src/swim.js` | Beginner/Advanced values (`DIFF`), energy (`spend`, `rest`), washing machine, swimming up under water, swimming to the board on the leash, diving without the board |

@@ -40,7 +40,7 @@ const TUT = {
     if (TOUCH) { const f = D.dir > 0 ? "▶" : "◀", b = D.dir > 0 ? "◀" : "▶", m = { l: "Dial ◀", r: "Dial ▶", u: "Dial ▲", d: "Dial ▼", q: "Outer ring", act: "DIVE", push: "PUSH UP", up: "Dial ▲", down: "Dial ▼", fwd: "Dial " + f, back: "Dial " + b, f: "CLAIM", snap: "SNAP", bch: "Dial " + arr(Math.PI), sea: "Dial " + arr(0) }; return m[k] || k; }
     const L = { l: "←", r: "→", u: "↑", d: "↓", q: "W", act: "Space", push: "Space", f: "E", fwd: "↑", snap: "Q" }; return k === "up" ? L[this.up()] : k === "down" ? L[this.down()] : L[k] || k;
   },
-  v: x => typeof x === "function" ? x.call(TUT) : x || "",
+  v: x => avText(typeof x === "function" ? x.call(TUT) : x || ""),
   show() {
     const s = this.S[this.i], w = this.ph === "wait"; $("tut").className = this.ph + (s.end ? " end" : ""); $("tutN").textContent = s.end ? "" : (this.i + 1) + " / " + (this.S.length - 1); $("tutT").textContent = w ? this.v(s.wt) || "Watch" : this.v(s.t); $("tutB").textContent = w ? this.v(s.wb) : this.v(s.b); $("tutO").textContent = this.note; $("tutO").hidden = !this.note;
     const K = $("tutK"); K.textContent = ""; if (!w) (this.v(s.k) || []).forEach(k => { const e = document.createElement(k.length < 6 && !/[+]|then/.test(k) || this.cap(k) !== k ? "k" : "span"); e.textContent = this.cap(k); K.append(e); });

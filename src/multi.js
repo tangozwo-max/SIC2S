@@ -8,8 +8,8 @@
    - The surfer is sent 20 times a second as the finished pose. On a wave the place is given relative to curl and crest, otherwise relative to the water, so he always sits right on the water of the other screen.
    There are no other surfers in the water, they would have to be shared as well. */
 const MP = {
-  on: false, host: false, up: false, auth: false, epoch: 0, code: "", key: "", seed: 0, seeded: false, name: "", rtt: .06, err: 0, at: "", gone: false, tries: 0, ver: 5,
-  BASE: location.protocol === "file:" || location.hostname.endsWith("usercontent.com") ? "https://sic2s.vercel.app" : location.origin,
+  on: false, host: false, up: false, auth: false, epoch: 0, code: "", key: "", seed: 0, seeded: false, name: "", rtt: .06, err: 0, at: "", gone: false, tries: 0, ver: 6,
+  BASE: location.protocol === "file:" || location.hostname.endsWith("usercontent.com") ? "https://sic2s.vercel.app" : location.origin + location.pathname.replace(/\/(admin|index\.html)?$/, ""), // also under a path, e.g. riosieira.de/surf/
   ICE: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun.cloudflare.com:3478" }],
   live() { return this.on && !G.title; }, clean: s => String(s || "").replace(/[^\p{L}\p{N} ._-]/gu, "").trim().slice(0, 12),
   rng(id) { let a = (this.seed ^ Math.imul(id, 0x9E3779B1)) >>> 0; return () => { a = (a + 0x6D2B79F5) >>> 0; let t = Math.imul(a ^ a >>> 15, 1 | a); t = t + Math.imul(t ^ t >>> 7, 61 | t) ^ t; return ((t ^ t >>> 14) >>> 0) / 4294967296; }; },
@@ -51,7 +51,7 @@ const MP = {
     if (ch.label !== "s" && ch.label !== "e") return; this[ch.label] = ch; ch.onopen = () => { if (pc === this.pc && this.s && this.e && this.s.readyState === "open" && this.e.readyState === "open" && !this.up) this.open(); }; ch.onclose = () => { if (pc === this.pc) this.down(run); };
     ch.onmessage = m => { if (pc !== this.pc || typeof m.data !== "string" || m.data.length > 60000) return; this.heard = performance.now(); let d; try { d = JSON.parse(m.data); } catch (e) { return; } if (!d || !okNum(d)) return; try { ch.label === "s" ? this.state(d) : this.event(d); } catch (e) { console.warn("multi: " + e.message); } };
   },
-  open() { this.up = true; this.tries = 0; this.heard = performance.now(); this.lastW = performance.now(); this.ev({ k: "hi", v: this.ver, name: this.name, seed: this.live() ? this.seed : 0, ep: this.epoch }); this.say("Connected"); },
+  open() { this.up = true; this.tries = 0; this.heard = performance.now(); this.lastW = performance.now(); this.ev({ k: "hi", v: this.ver, av: AVATARS.indexOf(AV), name: this.name, seed: this.live() ? this.seed : 0, ep: this.epoch }); this.say("Connected"); },
   down(run) { if (!this.up) return; this.up = false; this.busy = 0; const pc = this.pc; this.pc = null; if (pc) pc.close(); if (!this.on || run !== this.run) return; this.auth = true; this.epoch++; FR.off(); if (this.live() && !this.gone) UI.toast("Connection lost"); this.say("Waiting for your friend…"); this.retry(run); },
   leave() { if (this.up) this.ev({ k: "bye" }); if (this.host && this.code) this.api({ op: "close", code: this.code, key: this.key }).catch(() => { }); const pc = this.pc; this.run = this.pc = null; if (pc) setTimeout(() => pc.close(), 150); Object.assign(this, { on: false, up: false, busy: 0, auth: false, seeded: false, code: "", at: "" }); FR.off(); if (this.keep) { const k = this.keep; this.keep = null; this.use(k); } },
   ev(o) { if (this.e && this.e.readyState === "open") this.e.send(JSON.stringify(o)); }, st(o) { if (this.s && this.s.readyState === "open" && this.s.bufferedAmount < 30000) this.s.send(JSON.stringify(o)); },
@@ -63,11 +63,12 @@ const MP = {
   full(res) { this.ev({ k: "F", res: res ? 1 : 0, set: this.settings(), mode: G.mode, clock: G.clock, seed: this.seed, w: this.sea(SPOTS.map(s => s.i)) }); if (HT.on) HT.sync(); },
   again() { if (this.host) this.begin(); else if (this.up) { this.ev({ k: "again" }); $("eAgain").textContent = "Asking…"; } else UI.title(); },
   event(d) {
-    if (d.k === "hi") { if (d.v !== this.ver) { UI.toast("Both of you must reload the page"); this.say("Different versions of the game. Reload the page, both of you"); return; } FR.name = this.clean(d.name) || "Friend"; if (this.host) { this.epoch = Math.max(this.epoch, +d.ep || 0) + 1; this.auth = true; if (!this.live() || G.state === "END") this.begin(); else this.full(d.seed === this.seed); UI.toast(FR.name + " is here"); } else this.say("Connected to " + FR.name); }
+    if (d.k === "hi") { if (d.v !== this.ver) { UI.toast("Both of you must reload the page"); this.say("Different versions of the game. Reload the page, both of you"); return; } FR.name = this.clean(d.name) || "Friend"; FR.av = d.av ? 1 : 0; if (!HT.on) FR.look = 10 + FR.av; if (this.host) { this.epoch = Math.max(this.epoch, +d.ep || 0) + 1; this.auth = true; if (!this.live() || G.state === "END") this.begin(); else this.full(d.seed === this.seed); UI.toast(FR.name + " is here"); } else this.say("Connected to " + FR.name); }
     else if (d.k === "F" && !this.host) { // everything the guest needs to know
       const res = d.res && this.live(); if (!res) { if (!this.keep) this.keep = this.settings(); this.seed = d.seed >>> 0; this.seeded = true; MENU.on = 0; FR.sc = []; this.use(d.set); G.t = d.w[2]; UI.start(d.mode === "heat" ? "heat" : "free"); waves = []; for (const S of SPOTS) S.waves = []; UI.say("Surfing with " + FR.name, SPOTS[SW.spot].name); }
       this.auth = false; this.epoch = 0; this.ocean(d.w, true); G.clock = clamp(d.clock, 0, 300); if (!res) { foamSeed(); }
     }
+    else if (d.k === "av") { const a = d.i ? 1 : 0; FR.look += a - FR.av; FR.av = a; }
     else if (d.k === "say" && VOICES[d.n] && FR.pos && !G.title) { const r = Math.hypot(FR.pos[0] - actor.pos[0], FR.pos[2] - actor.pos[2]); if (r < 90) { UI.speak(VOICES[d.n].t, FR); clip(d.n, 1 / (1 + Math.pow(r / 12, 2)), .93, 0, clamp(r / 90, 0, 1), panOf(FR.pos)); } }
     else if (d.k === "score") { FR.sc.push(clamp(+d.s, 0, 10)); if (!HT.on && isPlay() && G.state !== "RIDE") UI.toast(FR.name + " " + clamp(+d.s, 0, 10).toFixed(2)); this.result(); }
     else if (d.k === "heat") HT.event(d);
@@ -123,7 +124,7 @@ const findWave = (i, id) => (i === D.si ? waves : SPOTS[i] ? SPOTS[i].waves : []
 /* ---------------- the friend ----------------
    buf = what has come in, by the shared clock; he is shown a little in the past (LAG) so that there is always a picture before and after */
 const FR = {
-  mp: 1, i: 3, ag: .4, look: 6, hs: -1, name: "", sc: [], buf: [], LAG: .13, fr: 0,
+  mp: 1, i: 3, ag: .4, look: 10, av: 0, hs: -1, name: "", sc: [], buf: [], LAG: .13, fr: 0,
   off() { Object.assign(this, { pos: null, M: null, pose: null, buf: [], ride: null, si: undefined, st: "", away: 0, shift: null }); for (const S of SPOTS) for (const w of S.i === D.si ? waves : S.waves) for (const k of ["npc_L", "npc_R"]) if (w[k] === this) w[k] = null; },
   pack() {
     if (!actor.board || !actor.bodyM || !actor.pose || !actor.pos) return null; const n = MP.n3, p = actor.pos, B = actor.bodyM, C = actor.board, off = m => [n(m[12] - p[0]), n(m[13] - p[1]), n(m[14] - p[2])], ax = (m, i) => [n(m[i]), n(m[i + 1]), n(m[i + 2])], rd = R && G.state === "RIDE" ? R : null, w = rd && rd.w, L = [];
