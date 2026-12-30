@@ -111,9 +111,10 @@ function poseStand(u, c, tw, arms, tube, t, o = {}) {
 }
 /* Weight on the front foot, for speed (arrow up), from photos of surfers racing through the tube: folded up small, hips and chest over the front foot, that shin upright, the back knee dropped in towards the front foot, hands low ahead of the knee.
    grab 0..1 = backside in the tube: the back hand holds the outer rail, the front arm points into the wall with the elbow up */
-function poseDrive(u, b, grab, t) {
+/* lo 0..1 = inside the barrel: as small as she can get, chest on the front knee */
+function poseDrive(u, b, grab, t, lo = 0) {
   const f = V.norm(V.sub([0, 0, 1], V.mul(u, u[2]))), l = V.cross(u, f), at = (o, x, y, z) => V.add(o, V.add(V.add(V.mul(l, x), V.mul(u, y)), V.mul(f, z))), br = .010 * Math.sin(t * 2.6), O = [.03, .07, -.03]; // x = to the heels, y = up, z = to the nose
-  const make = g => { const pel = at(O, lerp(.11, .13, g), lerp(.37, .33, g), lerp(-.02, -.04, g)), sp = V.norm(at([0, 0, 0], lerp(-.34, -.42, g), lerp(.70, .62, g), .62)), che = V.mad(pel, sp, .46), cL = V.norm(at([0, 0, 0], lerp(.50, .72, g), lerp(-.05, .32, g), lerp(.80, .55, g))), head = at(che, -.03, .165, .085);
+  const make = g => { const pel = at(O, lerp(.11, .13, g), lerp(.37, .33, g) - .055 * lo, lerp(-.02, -.04, g) - .05 * lo), sp = V.norm(at([0, 0, 0], lerp(-.34, -.42, g), lerp(lerp(.70, .62, g), .27, lo), .62 + .16 * lo)), che = V.mad(pel, sp, .46), cL = V.norm(at([0, 0, 0], lerp(.50, .72, g), lerp(-.05, .32, g), lerp(.80, .55, g))), head = at(che, -.03, lerp(.165, .125, lo), lerp(.085, .13, lo));
     return { pel, hipAx: V.norm(at([0, 0, 0], .55, 0, .80)), che, shAx: cL, sp: V.mul(V.norm(at([0, 0, 0], .5, .5, -.5)), .04), head, look: V.norm(at([0, 0, 0], -.05, -.06, 1)),
       haL: V.lerp(at(O, -.20, .36 + br, .56), at(O, .52, .62 + br, .50), g), elL: V.norm(at([0, 0, 0], lerp(.3, .1, g), lerp(-.9, .9, g), -.3)), haR: V.lerp(at(O, -.42, .34 - br, .26), [-.225, .055, .12], g), elR: V.norm(at([0, 0, 0], -.5, lerp(-.6, .3, g), -.7)) }; };
   const p = make(grab);

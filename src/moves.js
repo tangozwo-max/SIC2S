@@ -109,14 +109,14 @@ function rideSpace(dt) { if (TOUCH || R.prone || R.air || R.pop < .7) { R.bh = 0
 
 /* ---------------- the lip is heavy ----------------
    Head (or board) against the thrown lip: knocked off to the inside. Returns what was hit, or "" */
-function lipContact(w) {
-  if (!actor.pose || !actor.bodyM) return ""; const c0 = section(w, R.x); if (c0.b > .4 || (R.sn > 0 || R.post > 0) && c0.a < .62) return ""; // a snap against a lip that is only just feathering is a manoeuvre
+function lipContact(w, n) { // n = somebody else on the wave
+  const q = n ? n.pose : actor.pose, M = n ? n.M : actor.bodyM, at = n ? n.pos : actor.pos, Z = n ? n.Z : actor.Z, tk = n && !(LOOKS_S[n.look] || LOOKS_S[0]).fem ? TALL.m : TALL.f, pt = (v, y = 0) => M4.pt(M, [v[0] * tk, v[1] * tk + y, v[2] * tk]); if (!q || !M) return ""; const c0 = section(w, n ? n.x : R.x); if (c0.b > .4 || !n && (R.sn > 0 || R.post > 0) && c0.a < .62) return ""; // a snap against a lip that is only just feathering is a manoeuvre
   /* the lip as it is drawn: a sheet from the crest over to its edge. How far is a point from it? */
   const hit = (p, r) => { const c = section(w, p[0]), a = c.a; if (a < .30) return false; const T = throwW(c), t = (p[2] - crestZ(w, p[0])) / T; if (t < .25 || t > a) return false; const s = 2 * c.H * t / T, y = c.H * (1 - t * t) + .05 * c.H * a * Math.sin(Math.PI * Math.min(t / a * a * 1.6, 1)), d = (y - p[1]) / Math.sqrt(1 + s * s); return d > -r && d < .12 * c.H * (1 - .8 * t / a) + r; };
-  const q = actor.pose, M = actor.bodyM; if (hit(M4.pt(M, V.add(q.head, [0, .03, 0])), .07)) return "head"; if (hit(M4.pt(M, q.che), .06) || hit(M4.pt(M, q.pel), .06)) return "body";
-  for (const k of [-.45, 0, .45]) if (hit(V.mad(actor.pos, actor.Z, k), .03)) return "board"; return "";
+  if (hit(pt(q.head, .03), .07)) return "head"; if (hit(pt(q.che), .06) || hit(pt(q.pel), .06)) return "body";
+  for (const k of [-.45, 0, .45]) if (hit(V.mad(at, Z, k), .03)) return "board"; if (!n && !(R.sn > 0) && !(R.post > 0) && (hit(pt(q.haL), .01) || hit(pt(q.haR), .01))) return "arm"; return "";
 }
-function lipHit(kind) { const w = R.w, v = R.v; wipe(kind === "head" ? "Hit by the lip" : kind === "board" || kind === "body" ? "The lip landed on you" : "Pushed back by the lip", kind === "head" ? TOUCH ? "Stay lower: hold ▲ to tuck" : "Stay lower: hold W to tuck" : kind === "board" || kind === "body" ? "" : "Too late to get out here"); W.lip = w; W.v = [D.dir * v * .35, kind === "head" ? -2.4 : -1.2, D.c + 4.8]; W.brk = kind !== "head"; sfx.thud(); cam.shake = 1.8; G.slow = .35; }
+function lipHit(kind) { const w = R.w, v = R.v, tb = R.tube > .25; wipe(kind === "head" ? "Hit by the lip" : kind === "arm" ? "The lip caught your arm" : kind === "board" || kind === "body" ? "The lip landed on you" : "Pushed back by the lip", kind === "head" || kind === "arm" ? TOUCH ? "Stay lower: hold ▲ to tuck" : "Stay lower: hold W to tuck" : kind === "board" || kind === "body" ? "" : "Too late to get out here"); W.lip = w; W.v = [D.dir * v * .35, kind === "head" || kind === "arm" ? 2.5 : 1.6, D.c + 2.2]; W.brk = kind === "board" || kind === "body" || kind === "lip"; P.bru = Math.min(3, (P.bru || 0) + 1); W.tb = tb; sfx.thud(); cam.shake = 1.8; G.slow = .35; }
 
 /* ---------------- what happens to the board in heavy water ---------------- */
 const mkPart = lo => BT[lo ? "mT" : "mN"] || (BT[lo ? "mT" : "mN"] = mkBoard(Object.assign({}, BT, { cut: lo ? -1 : 1 })));
