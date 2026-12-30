@@ -568,7 +568,7 @@ function step(dt) {
   if (CHAT) chatPose(); waveSpray(dt); updateParts(dt); if (G.menu) MENU.view(dt); else updateCamera(dt); if (G.auto && !G.title) G.auto = false;
 }
 function frame(now) {
-  requestAnimationFrame(frame); let raw = Math.min(.1, (now - last) / 1000); last = now; pollPad(); musicTick(raw); if (!UI.studyOpen() && !document.hidden) MENU.tick(raw); if (G.paused && !MP.on || UI.studyOpen() && !MP.on || document.hidden) return; if (TUT.on) { TUT.tick(raw); if (TUT.hold) { hudT += raw; if (hudT > .05) { UI.tick(hudT); hudT = 0; } return; } } MP.tick(raw);
+  requestAnimationFrame(frame); if (window.ADM_ON) { ADM.frame(now); return; } /* the movement editor, see admin.js */ let raw = Math.min(.1, (now - last) / 1000); last = now; pollPad(); musicTick(raw); if (!UI.studyOpen() && !document.hidden) MENU.tick(raw); if (G.paused && !MP.on || UI.studyOpen() && !MP.on || document.hidden) return; if (TUT.on) { TUT.tick(raw); if (TUT.hold) { hudT += raw; if (hudT > .05) { UI.tick(hudT); hudT = 0; } return; } } MP.tick(raw);
   acc += raw * (MP.live() ? MP.rate() : G.menu ? MENU.RATE : G.slow); let n = 0; while (acc >= STEP && n < 12) { step(STEP); acc -= STEP; n++; } if (n === 12) acc = 0; heal(); render(); audioTick(); hudT += raw; if (hudT > .05) { UI.tick(hudT); hudT = 0; }
   fpsT += raw; fpsN++; if (fpsT > 1.2) { const f = fpsN / fpsT; G.fps = f; fpsT = fpsN = 0; const o = resScale; if (f < 42) resScale = Math.max(.45, resScale * .85); else if (f > 57 && resScale < 1) resScale = Math.min(1, resScale * 1.08); if (Math.abs(o - resScale) > .01) resize(); }
 }

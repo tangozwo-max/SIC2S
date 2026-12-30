@@ -28,6 +28,7 @@ Open `index.html` in a browser (needs WebGL 2). No build step, no libraries, no 
 | `icons/` | Browser logo (`icon.svg`, png versions for phones) and the preview picture that chats show for the link (`preview.jpg`, 1200 x 630) |
 | `src/beach.js` | The loudspeakers on the beach during a heat: moderator, contest music, main theme, carried over by the wind (`PA_VOL`) |
 | `src/arena.js` | The contest site on the beach during a heat (High graphics): tower, podium, flags, people |
+| `src/admin.js`, `admin/moves.js` | The movement editor at `/admin` (`index.html?admin`): stills of all movements to bend and annotate. It never changes the game |
 | `src/heat.js` | A heat: opponent, priority, interference, judges, table, horn. `HEAT_SOUND` at the top takes your own recordings |
 | `src/tutor.js` | The tutorial behind "How to play": a list of steps (`TUT.S`), the game stands still at every step until the right key is pressed |
 | `src/audio.js`, `src/ui.js` | Sound, menus and HUD |
