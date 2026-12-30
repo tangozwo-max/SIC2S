@@ -178,6 +178,19 @@ function poseTopLead(p, k, e, l, x, x1, e2) {
   o.haL = V.add(sw("haL"), [-.14 * k * (1 - x) - .12 * x, -.32 * k * (1 - x) + .16 * x, .05 * l * (1 - x) - .14 * x]); o.haR = V.add(sw("haR"), [-.20 * e, -.13 * k * (1 - x) - .27 * x, -.04 * k - .11 * x]);
   { const ax = V.norm(V.sub(o.haR, V.mad(o.che, o.shAx, -.16))); o.elR = rotAx(o.elR, ax, -1.7 * Math.max(k * (1 - e * .4), .6 * x)); } o.knL = rotAx(o.knL, V.norm(V.sub(p.ftL, o.pel)), -.80 * x); return o;
 }
+/* small corrections of a finished pose, in the measures of the editor: h fw = whole body up, forward (m); rx ry rz, lx ly lz = right and left hand out, up, forward (m), re le = elbow; tr = waist, ls = lean sideways, bk bt = back knee and toes (degrees) */
+function nudge(p, q, k) {
+  const g = n => (q[n] || 0) * k, R = Math.PI / 180, U = [0, 1, 0], o = Object.assign({}, p), about = (n, c, ax, a) => { o[n] = V.add(c, rotAx(V.sub(o[n], c), ax, a)); }, up = ["pel", "che", "head", "haL", "haR"];
+  for (const n of up) o[n] = V.add(o[n], [0, g("h"), g("fw")]);
+  if (g("tr")) { const sp = V.norm(V.sub(o.che, o.pel)), a = g("tr") * R; for (const n of ["head", "haL", "haR"]) about(n, o.che, sp, a); for (const n of ["shAx", "look", "elL", "elR"]) o[n] = rotAx(o[n], sp, a); }
+  if (g("ls")) { const fr = V.cross(V.norm([p.hipAx[0], 0, p.hipAx[2]]), U), a = -g("ls") * R; for (const n of ["che", "head", "haL", "haR"]) about(n, o.pel, fr, a); for (const n of ["shAx", "elL", "elR"]) o[n] = rotAx(o[n], fr, a); }
+  for (const [h, e, s, c] of [["haL", "elL", 1, "l"], ["haR", "elR", -1, "r"]]) { o[h] = V.add(o[h], [s * g(c + "x"), g(c + "y"), g(c + "z")]); const a = g(c + "e"); if (a) o[e] = rotAx(o[e], V.norm(V.sub(o[h], V.mad(o.che, o.shAx, .16 * s))), s * a * R); }
+  if (g("bk")) o.knR = rotAx(o.knR, V.norm(V.sub(o.ftR, o.pel)), g("bk") * R); if (g("bt")) o.toR = rotAx(o.toR, U, -g("bt") * R); return o;
+}
+/* Frontside bottom turn, after his third round of stills. By heading (-.8 down the face .. 1 up the face): he starts with the weight ahead, the back arm up and the front hand still behind him, it swings past the hip to the front while he leans back into the turn;
+   out of the turn the back arm goes far back and up and he comes up tall */
+const FBK = ["rx", "ry", "rz", "re", "lx", "ly", "lz", "h", "fw"], FBT = [[-.79, -.07, .30, -.02, 0, -.11, -.06, -.51, .02, .12], [-.64, -.02, .11, 0, 0, .10, -.01, -.30, .01, .03], [-.46, 0, 0, 0, 0, .05, 0, -.12, 0, -.05], [-.27, 0, 0, 0, 0, .01, 0, -.02, 0, -.11], [.02, .03, 0, -.03, 0, 0, 0, 0, 0, -.05], [.27, .08, 0, -.08, -12, 0, 0, 0, .01, 0], [.46, .04, .03, -.19, -38, .04, 0, -.01, .03, 0], [.70, 0, .12, -.20, -22, .11, .01, -.02, .10, 0], [.98, 0, .30, -.30, -14, .05, 0, -.01, .26, 0], [1.35, 0, .14, -.14, 0, 0, 0, 0, .12, 0], [1.8, 0, 0, 0, 0, 0, 0, 0, 0, 0]];
+const fbTouch = th => { const q = {}; FBK.forEach((k, i) => q[k] = tab(FBT, clamp(th, -.79, 1.8), i + 1)); return q; };
 /* In the air, from a photo: feet wide apart, the back foot in front of the tail pad, the front foot well forward, knees pulled up, hips hanging out over the heel side, chest folded down over the board, front hand next to the back foot, back arm over the tail */
 const poseAir = t => ({ pel: [.40, .40, -.10], hipAx: V.norm([.15, .10, 1]), che: [.27, .72, -.38], shAx: V.norm([.10, -.35, .85]), sp: [.06, .03, 0], head: [.10, .80, -.44], look: V.norm([-.72, -.45, .50]), haL: [-.02, .30 + .02 * Math.sin(t * 7), -.62], haR: [-.10, .62, -.98], elL: [.5, .4, -.6], elR: [.5, 1, -.3], ftL: [.04, .085, .34], ftR: [.02, .085, -.50], knL: V.norm([-.55, .75, .45]), knR: V.norm([-.6, .8, -.15]), toL: [-.95, 0, .30], toR: [-1, 0, .05] });
 /* Backside bottom turn, from photos: sitting out over the heel rail like on a low chair, back to the wave, chest turned down the line, the front hand on the water on the wave side, the back arm stretched out behind at shoulder height, eyes down the line and up at the lip.
