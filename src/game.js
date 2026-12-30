@@ -3,7 +3,7 @@
    States: TITLE, PADDLE (paddle-out, line-up, duck dive, hold-down, take-off), RIDE (incl. air), WIPE, CARD (wave score), END. */
 /* four modes: beginner (real false), intermediate (real + mid: the real sea, but the board still helps to stay in the wave), advanced (real), expert (real + xp: same sea, no text, no help, nothing holds the board in the wave) */
 const G = { real: true, xp: false, mid: false, cnR: 14, cnE: 0, egg: 0, t: 0, state: "TITLE", mode: "free", clock: 300, scores: [], bests: [0, 0, 0, 0, 0, 0], paused: false, camMode: 0, slow: 1, waveNo: 0, auto: false };
-try { { const b = JSON.parse(localStorage.getItem("surfgame.bests") || "[]"); if (Array.isArray(b)) G.bests = SPOTS.map((s, i) => clamp(+b[i] || 0, 0, 10)); } const s = JSON.parse(localStorage.getItem("surfgame.swell") || "null"); if (s) Object.assign(SW, { ft: clamp(+s.ft || 6, 1, 20), per: clamp(+s.per || 11, 6, 18), wind: isFinite(s.wind) ? clamp(Math.round(s.wind * 2) / 2, -1, 1) : -.5, spot: isFinite(s.spot) ? clamp(Math.round(s.spot), 0, SPOTS.length - 1) : 1 }); if (s && s.real === false) G.real = false; else if (s && s.xp) G.xp = true; else if (s && s.mid) G.mid = true; if (s) for (const k of ["cnR", "cnE"]) if (isFinite(s[k])) G[k] = clamp(Math.round(s[k]), 0, 24); } catch (e) { }
+try { loadTops(); const s = JSON.parse(localStorage.getItem("surfgame.swell") || "null"); if (s) Object.assign(SW, { ft: clamp(+s.ft || 6, 1, 20), per: clamp(+s.per || 11, 6, 18), wind: isFinite(s.wind) ? clamp(Math.round(s.wind * 2) / 2, -1, 1) : -.5, spot: isFinite(s.spot) ? clamp(Math.round(s.spot), 0, SPOTS.length - 1) : 1 }); if (s && s.real === false) G.real = false; else if (s && s.xp) G.xp = true; else if (s && s.mid) G.mid = true; if (s) for (const k of ["cnR", "cnE"]) if (isFinite(s[k])) G[k] = clamp(Math.round(s[k]), 0, 24); } catch (e) { }
 { const q = new URLSearchParams(location.search), n = (k, a, b, f) => { const v = parseFloat(q.get(k)); if (isFinite(v)) f(clamp(v, a, b)); }; n("ft", 1, 20, v => SW.ft = v); n("per", 6, 18, v => SW.per = v); n("wind", -1, 1, v => SW.wind = Math.round(v * 2) / 2); n("spot", 0, SPOTS.length - 1, v => SW.spot = Math.round(v)); /* 0 Point, 1 Wedge, 2 Shorebreak, 3 Reef, 4 Wall */ { const m = q.get("mode"); if (m) { G.real = !/^(easy|beginner)$/.test(m); G.xp = m === "expert"; G.mid = /^(mid|intermediate)$/.test(m); } } n("crowd", 0, 24, v => G[G.real ? "cnR" : "cnE"] = Math.round(v)); }
 
 
@@ -376,7 +376,16 @@ const snapWater = () => ss(.84, .73, R.m), snapSpot = () => canSnap() && R.m > .
 function snapStart() { R.snV = R.v; R.snW = snapWater(); /* always together with R.sn and R.snR = 1, otherwise the speed becomes NaN */ R.snL = ss(.52, .34, R.m); R.snU = R.v * Math.sin(Math.min(R.th, 1.5)) * (1 - R.snW); R.bog = lerp(0, 1, R.snL); }
 function snapKey() { if (!R || R.prone || R.air || R.flo || R.pop < .6 || R.sn > 0 || R.post > 0) return; if (!BT.snap) { UI.say("No snap", "This board is too long for it"); return; } R.snB = .5; }
 /* the best wave ever, for every break on its own */
-function bestWave(sc) { const L = G.bests; if (TUT.on || !(sc > L[D.si])) return false; L[D.si] = sc; try { localStorage.setItem("surfgame.bests", JSON.stringify(L.map(v => +v.toFixed(2)))); } catch (e) { } return true; }
+/* the five best waves of every break, with the conditions they were surfed in: s = score, ft, per, w = wind */
+function bestWave(sc) {
+  if (TUT.on || !(sc > .1)) return false; const L = G.tops[D.si], pb = sc > G.bests[D.si]; L.push({ s: +sc.toFixed(2), ft: Math.round(SW.ft), per: Math.round(SW.per), w: SW.wind }); L.sort((a, b) => b.s - a.s); L.length = Math.min(L.length, 5);
+  G.bests[D.si] = L[0].s; try { localStorage.setItem("surfgame.tops", JSON.stringify(G.tops)); } catch (e) { } return pb;
+}
+function loadTops() {
+  const n = (v, a, b) => { v = Math.round(+v); return v >= a && v <= b ? v : 0; }; let T = null, B = null; try { T = JSON.parse(localStorage.getItem("surfgame.tops") || "null"); B = JSON.parse(localStorage.getItem("surfgame.bests") || "null"); } catch (e) { }
+  G.tops = SPOTS.map((s, i) => { const L = Array.isArray(T) && Array.isArray(T[i]) ? T[i].filter(q => q && +q.s > 0).map(q => ({ s: clamp(+q.s, 0, 10), ft: n(q.ft, 1, 20), per: n(q.per, 1, 25), w: clamp(+q.w || 0, -1, 1) })) : !T && Array.isArray(B) && +B[i] > 0 ? [{ s: clamp(+B[i], 0, 10), ft: 0, per: 0, w: 0 }] : []; return L.sort((a, b) => b.s - a.s).slice(0, 5); }); // a single best from an older version has no conditions
+  G.bests = G.tops.map(L => L[0] ? L[0].s : 0);
+}
 function snapReady() { if (!BT.snap || !R || R.prone || R.air || R.flo || R.tube > .4 || R.v < 4) return 0; return R.m > .52 && R.th > .05 || R.m > .64 && R.th > -.35 ? 2 : R.th > .35 && R.m > -.3 ? 1 : 0; }
 function snapFan(Fr) {
   if (R.snR) { // the sheet: the drops leave the tail as a fan, from straight behind the board to where the tail is swinging, so that over the whole turn a curved wall of water stands in the air
