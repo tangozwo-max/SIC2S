@@ -190,7 +190,7 @@ function nudge(p, q, k) {
 }
 /* Frontside bottom turn, after his third round of stills. By heading (-.8 down the face .. 1 up the face): he starts with the weight ahead, the back arm up and the front hand still behind him, it swings past the hip to the front while he leans back into the turn;
    out of the turn the back arm goes far back and up and he comes up tall */
-const FBK = ["rx", "ry", "rz", "re", "lx", "ly", "lz", "h", "fw"], FBT = [[-.79, -.07, .30, -.02, 0, -.11, -.06, -.51, .02, .12], [-.64, -.02, .11, 0, 0, .10, -.01, -.30, .01, .03], [-.46, 0, 0, 0, 0, .05, 0, -.12, 0, -.05], [-.27, 0, 0, 0, 0, .01, 0, -.02, 0, -.11], [.02, .03, 0, -.03, 0, 0, 0, 0, 0, -.05], [.27, .08, 0, -.08, -12, 0, 0, 0, .01, 0], [.46, .04, .03, -.19, -38, .04, 0, -.01, .03, 0], [.70, 0, .12, -.20, -22, .11, .01, -.02, .10, 0], [.98, 0, .30, -.30, -14, .05, 0, -.01, .26, 0], [1.35, 0, .14, -.14, 0, 0, 0, 0, .12, 0], [1.8, 0, 0, 0, 0, 0, 0, 0, 0, 0]];
+const FBK = ["rx", "ry", "rz", "re", "lx", "ly", "lz", "h", "fw"], FBT = [[-.79, -.07, .30, -.02, 0, -.11, -.06, -.51, .02, .12], [-.64, -.02, .11, 0, 0, .10, -.01, -.30, .01, .03], [-.46, 0, 0, 0, 0, .05, 0, -.12, 0, -.05], [-.27, 0, 0, 0, 0, .01, 0, -.02, 0, -.11], [.02, .03, 0, -.03, 0, 0, 0, 0, 0, -.05], [.27, .08, 0, -.08, -12, 0, 0, 0, .01, 0], [.46, .04, .03, -.19, -38, .04, 0, -.01, .03, 0], [.70, 0, .12, -.20, -22, .11, .01, -.02, .07, 0], [.98, 0, .24, -.30, -14, .05, 0, -.01, .13, -.04], [1.35, 0, .12, -.14, 0, 0, 0, 0, .06, -.02], [1.8, 0, 0, 0, 0, 0, 0, 0, 0, 0]];
 const fbTouch = th => { const q = {}; FBK.forEach((k, i) => q[k] = tab(FBT, clamp(th, -.79, 1.8), i + 1)); return q; };
 /* Backside bottom turn, after his stills. u = heading + bank, so -.8 = still going straight down, .7 = in the middle, 1.6 = coming out of it: he drops low at once, the front hand down to the water;
    then chest and hips turn far down the line and the weight goes back over the tail, the back arm swings past the front of the body, and he comes out of it tall */
@@ -206,6 +206,22 @@ const BTK = ["h", "fw", "ac", "hr", "tr", "hy", "hp", "lx", "ly", "lz", "rx", "r
   [-.06, -.19, .05, 0, -10, -8, 4, 13, -.27, -.25, .10, -.14, -.15, .13, 0, -.06, 0, 0, 0], [.16, -.10, 0, 0, -22, -46, 24, 14, -.38, -.33, -.05, -.07, -.23, .14, -6, 0, 0, 0, 0], [.38, -.08, 0, 0, -24, -60, 4, 4, -.44, -.42, -.13, -.14, -.32, .02, -20, 0, -.02, 0, 5],
   [.62, -.02, 0, -.02, -12, -57, -20, 3, -.50, -.29, -.05, -.09, -.33, 0, -32, 0, -.04, .02, 15], [.82, 0, 0, 0, -12, -40, -44, 6, -.22, -.34, .14, 0, -.06, 0, -22, 0, -.01, .07, 4], [.90, 0, 0, 0, -2, -20, -48, -2, -.01, -.16, .21, 0, 0, 0, 0, 0, 0, 0, 0], [1.4, 0, 0, 0, 0, -12, -40, 0, 0, -.06, .12, 0, 0, 0, 0, 0, 0, 0, 0]];
 const btTouch = th => { const q = {}; BTK.forEach((k, i) => q[k] = tabL(BTT, clamp(th, -1.3, 1.4), i + 1)); return q; };
+/* Frontside top turn, his stills as whole bodies (feet stay as they are), by heading from .90 up the face to -.75 down again: she opens the chest to the turn early and looks there, drops down while the front arm comes down in front of the face,
+   both arms stay low before her, and at the end chest and front arm swing round after the board. Values: heading, the points TFK, the turns of both hands (P.fx) */
+const TFK = ["pel", "hipAx", "che", "shAx", "head", "look", "haL", "haR", "knL", "knR", "elL", "elR", "sp"], TFT = [
+  [-.75, .032, .515, -.31, .978, -.161, -.134, -.012, .936, -.106, .955, .207, -.214, -.025, 1.11, -.017, .417, .11, .902, .313, .544, -.387, -.09, .616, .126, -.388, -.294, 1.312, -1.024, -.169, .811, .306, -.729, -.612, -.443, -.885, -.144, 0, 0, 0, 0, 0, 0, 0, -1.4, -.14, -.42, 0],
+  [-.51, .032, .515, -.31, .978, -.161, -.134, -.012, .936, -.106, .955, .207, -.214, -.025, 1.11, -.018, .569, -.064, .819, .344, .614, -.417, .09, .646, .136, -.388, -.294, 1.312, -1.024, -.169, .811, .307, -.729, -.612, -.444, -.885, -.144, 0, 0, 0, 0, 0, 0, 0, -1.4, -.14, -.42, 0],
+  [-.13, .032, .515, -.31, .95, -.161, -.269, -.013, .935, -.106, .607, .4, -.687, -.024, 1.112, -.02, .904, .181, .387, .151, .604, -.524, .333, .801, .072, -.388, -.294, 1.312, -1.024, -.169, .811, .128, -.707, -.695, -.072, -.52, .851, 0, 0, 0, 0, 0, 0, 0, 0, -.14, -.42, 0],
+  [.17, .032, .515, -.31, .91, -.161, -.383, -.015, .918, -.074, .266, .512, -.817, -.028, 1.089, .023, .921, .295, -.255, .056, .626, -.544, .368, .985, -.005, -.388, -.294, 1.312, -1.024, -.169, .811, .012, -.665, -.746, -.273, -.621, .735, 0, 0, 0, 0, 0, 0, 0, 0, -.26, -.51, 0],
+  [.38, .032, .615, -.31, .91, -.161, -.383, -.015, 1.018, -.074, .266, .512, -.817, -.028, 1.189, .023, .921, .295, -.255, .056, .726, -.544, .368, 1.085, -.005, -.388, -.294, 1.312, -1.024, -.169, .811, .012, -.665, -.746, -.273, -.621, .735, 0, 0, 0, 0, 0, 0, 0, 0, -.26, -.51, 0],
+  [.63, .032, .615, -.31, .91, -.161, -.383, -.015, 1.018, -.074, .266, .512, -.817, -.028, 1.189, .022, .921, .295, -.255, .086, .676, -.563, .438, 1.055, .075, -.388, -.294, 1.312, -1.024, -.169, .811, .012, -.665, -.746, -.273, -.62, .736, 0, 0, 0, 0, 0, 0, 0, 0, -.26, -.51, 0],
+  [.82, .017, .627, -.268, .908, -.169, -.383, -.026, 1.013, -.002, .537, .521, -.663, -.039, 1.175, .107, .93, .267, -.251, .191, .74, -.461, .317, .998, .338, -.391, -.3, 1.309, -1.024, -.166, .811, .109, -.599, -.793, -.538, -.623, .568, 0, 0, 0, 0, 0, 0, 0, 0, -.26, -.51, 0],
+  [.9, .042, .542, .009, .977, -.208, .047, .068, .92, .287, .779, .576, -.25, .09, 1.076, .401, .98, -.146, -.135, .355, .467, -.138, -.068, .982, .731, -.564, -.332, 1.227, -.447, -.324, 1.186, .108, -.608, -.786, -.614, -.239, -.752, -.081, 0, .016, 0, 0, 0, 0, 0, 0, 0, 0]];
+function topFront(p, th, k) { // a smooth curve through the stills
+  const T = TFT, n = T.length; let j = 0; while (j < n - 2 && th > T[j + 1][0]) j++; const A = T[j], B = T[j + 1], Z = T[j - 1], Y = T[j + 2], h = B[0] - A[0], u = clamp((th - A[0]) / h, 0, 1), u2 = u * u, u3 = u2 * u;
+  const at = i => { const s = (B[i] - A[i]) / h, m0 = Z ? ((A[i] - Z[i]) / (A[0] - Z[0]) + s) / 2 : s * .5, m1 = Y ? ((Y[i] - B[i]) / (Y[0] - B[0]) + s) / 2 : s * .5; return (2 * u3 - 3 * u2 + 1) * A[i] + (u3 - 2 * u2 + u) * h * m0 + (3 * u2 - 2 * u3) * B[i] + (u3 - u2) * h * m1; }, o = Object.assign({}, p);
+  TFK.forEach((q, i) => o[q] = V.lerp(p[q] || O3, [at(1 + i * 3), at(2 + i * 3), at(3 + i * 3)], k)); const a = 1 + TFK.length * 3; o.fx = FX.map((_, i) => i < 8 ? at(a + i) * k : 0); return o;
+}
 /* In the air, from a photo: feet wide apart, the back foot in front of the tail pad, the front foot well forward, knees pulled up, hips hanging out over the heel side, chest folded down over the board, front hand next to the back foot, back arm over the tail */
 const poseAir = t => ({ pel: [.40, .40, -.10], hipAx: V.norm([.15, .10, 1]), che: [.27, .72, -.38], shAx: V.norm([.10, -.35, .85]), sp: [.06, .03, 0], head: [.10, .80, -.44], look: V.norm([-.72, -.45, .50]), haL: [-.02, .30 + .02 * Math.sin(t * 7), -.62], haR: [-.10, .62, -.98], elL: [.5, .4, -.6], elR: [.5, 1, -.3], ftL: [.04, .085, .34], ftR: [.02, .085, -.50], knL: V.norm([-.55, .75, .45]), knR: V.norm([-.6, .8, -.15]), toL: [-.95, 0, .30], toR: [-1, 0, .05] });
 /* Backside bottom turn, from photos: sitting out over the heel rail like on a low chair, back to the wave, chest turned down the line, the front hand on the water on the wave side, the back arm stretched out behind at shoulder height, eyes down the line and up at the lip.
@@ -521,7 +537,9 @@ function drawSurfer(M, pose, shade) { setGrav(M); buildBody(pose); gl.bindBuffer
 
 /* ---------------- who you are ----------------
    h = height in metres, k = scale of the body model, m = man (voice, he / she) */
-const AVATARS = [{ id: "sarah", name: "Sarah", h: 1.78, k: 1.070, look: 10 }, { id: "alex", name: "Alex", h: 1.77, k: 1.065, look: 11, m: 1 }];
+/* lv = how good they are, a place in SKILL */
+const SKILL = ["Beginner", "Beginner–Intermediate", "Intermediate", "Intermediate–Advanced", "Advanced", "Expert", "Pro"];
+const AVATARS = [{ id: "sarah", name: "Sarah", h: 1.78, k: 1.070, look: 10, lv: 3 }, { id: "alex", name: "Alex", h: 1.77, k: 1.065, look: 11, m: 1, lv: 3 }];
 let AV = AVATARS[0];
 function setAvatar(i, keep) {
   AV = AVATARS[i] || AVATARS[0]; const L = LOOKS_S[0], top = HT.on ? [L.top, L.top2, L.vest] : null; for (const k in L) delete L[k]; Object.assign(L, LOOKS_S[AV.look]); TALL.me = AV.k; avLoad(AV.id); if (top) { L.own = [L.top, L.top2]; [L.top, L.top2, L.vest] = top; } else settings();

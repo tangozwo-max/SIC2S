@@ -138,5 +138,5 @@ function render() {
     for (const q of parts) { const f = q.l / q.m, a = q.a * Math.min(1, q.l * 14) * (1 - f * f); pData.set([q.p[0], q.p[1], q.p[2], q.s, a, q.k, q.r, q.w * q.l], n * 8); n++; }
     gl.useProgram(pPuff); common(pPuff); gl.uniform3fv(pPuff.u("uX"), cam.X); gl.uniform3fv(pPuff.u("uY"), cam.Y); gl.bindVertexArray(puffs.vao); gl.bindBuffer(gl.ARRAY_BUFFER, puffs.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, pData.subarray(0, n * 8)); gl.drawArraysInstanced(gl.TRIANGLE_STRIP, 0, 4, n);
   }
-  gl.depthMask(true); gl.disable(gl.BLEND); if (G.menu) MENU.draw(); gl.bindVertexArray(null); gl.colorMask(false, false, false, true); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.colorMask(true, true, true, true);
+  gl.depthMask(true); gl.disable(gl.BLEND); if (G.menu || MENU.optOn) MENU.draw(); gl.bindVertexArray(null); gl.colorMask(false, false, false, true); gl.clearColor(0, 0, 0, 1); gl.clear(gl.COLOR_BUFFER_BIT); gl.colorMask(true, true, true, true);
 }
