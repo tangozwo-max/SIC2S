@@ -32,7 +32,8 @@ const MENU = {
     if (sea) seedSea(9); seedCrowd(); talkT = 1e9; for (const n of crowd) if (n.st === "OUT" && !n.stu) n.z = n.home.z; this.key0 = this.keyNow(); this.cr0 = this.crNow();
   },
   keyNow: () => [SW.ft, SW.per, SW.wind].join(), crNow() { return [crowdN(), this.level(), SW.spot].join(); }, changed() { this.dirty = .45; },
-  view(dt) { // standing on the headland at the end of the bay
+  RATE: .36, // the sea in the menu: from up on the cliff real speed looks much too fast
+  view(dt) { dt /= this.RATE; // standing on the headland at the end of the bay
     const S = SPOTS[SW.spot], s0 = S.dirs.length > 1 ? S.x > 0 ? -1 : 1 : S.dirs[0], s = (S.x - s0 * 172 > 500 || S.x - s0 * 172 < -620) ? -s0 : s0, t = G.t, a = Math.min(RW / RH, 1.9), n = ss(1.5, .7, a), first = !this.on; this.on = 1; if (first) { this.vx = S.x; this.vs = s; } this.vx = damp(this.vx, S.x, 1.6, dt); this.vs = damp(this.vs, s, 1.6, dt); // glides along the beach to the chosen break
     const q = Math.abs(this.vs), ex = this.vx - this.vs * lerp(172 + 3 * Math.sin(t * .07), 200, n); cam.eye = [ex, lerp(36, 46, n) + .5 * Math.sin(t * .11) + 14 * (1 - q), lerp(-84, -70, n) + 95 * (1 - q)]; cam.at = [this.vx + this.vs * (28 + 4 * Math.sin(t * .05)), lerp(6, -46, n) - 22 * (1 - q), lerp(-72, -150, n) - 60 * (1 - q)]; cam.fov = lerp(.85, .80, n);
     this.vw = first ? S.run ? 1 : 0 : damp(this.vw || 0, S.run ? 1 : 0, 1.6, dt); if (this.vw > .001) { const w = this.vw, m = Math.sin(t * .06); cam.eye = V.lerp(cam.eye, [lerp(520, 535, n) + 4 * m, lerp(36, 48, n), lerp(26, 44, n)], w); cam.at = V.lerp(cam.at, [lerp(632, 676, n) + 5 * m, lerp(-3, -14, n), -205], w); cam.fov = lerp(cam.fov, lerp(.78, .86, n), w); } /* The Point: from the hill, so that you see the whole set peel down the headland */
