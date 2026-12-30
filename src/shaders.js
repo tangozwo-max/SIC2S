@@ -48,8 +48,10 @@ vec2 profile(Sec c,float s,float x,bool lip){
   r=mix(r,g,c.b);}
  return r;}
 float chop(vec2 w){return uChop*(.045*sin(w.x*.8+uT*1.6+w.y*.3)+.04*sin(w.y*.55-uT*1.2+w.x*.21)+.10*sin(w.y*.13+uT*.55+w.x*.05))+uOn*(.055*sin(w.x*2.1+uT*2.6+w.y*1.3)+.050*sin(w.y*2.4-uT*3.+w.x*.9)+.035*sin(w.x*3.7-w.y*1.9+uT*3.4));}
-vec3 surface(float x,float r){float y=chop(vec2(x,r+wr(x)))*(1.-sm(40.,130.,distance(vec2(x,r+wr(x)),uCam.xz))),z=r;
- for(int i=0;i<${NW};i++){if(uWA[i].w<-.5)continue;float s=r-uWA[i].x;if(s<-48.||s>50.)continue;vec2 q=profile(section(i,x),s,x,i==uFoc);y+=q.y;z+=q.x-s;}
+/* the nearest wave has extra rows for the lip, so its rows are not where they seem to be: everything else (the other waves, the chop) has to be taken at the real place re, otherwise there is a step along the crest */
+vec3 surface(float x,float r){float re=r,yf=0.;if(uFoc>=0&&uWA[uFoc].w>-.5){float s=r-uWA[uFoc].x;if(s>-48.&&s<50.){vec2 q=profile(section(uFoc,x),s,x,true);re=r+q.x-s;yf=q.y;}}
+ float y=chop(vec2(x,re+wr(x)))*(1.-sm(40.,130.,distance(vec2(x,re+wr(x)),uCam.xz)))+yf,z=re;
+ for(int i=0;i<${NW};i++){if(i==uFoc||uWA[i].w<-.5)continue;float s=re-uWA[i].x;if(s<-48.||s>50.)continue;vec2 q=profile(section(i,x),s,x,false);y+=q.y;z+=q.x-s;}
  float zz=z+wr(x);float cd=zz-cst(x);y*=sm(4.,-14.,cd)*(1.-.5*sm(480.,560.,x)*sm(-24.,-6.,cd));return vec3(x,y,zz);}
 `;
 const pSky = program(`layout(location=0) in vec2 aP;out vec2 vP;void main(){vP=aP;gl_Position=vec4(aP,.99999,1.);}`,
@@ -67,7 +69,7 @@ layout(location=0) in vec2 aG;uniform vec2 uG;out vec3 vW,vN,vX;out vec2 vR;out 
 void main(){float x=aG.x+uG.x,r=aG.y+uG.y;vr=r;vec3 p=surface(x,r);vec3 px=surface(x+.12,r)-p,ps=surface(x,r+.05)-p;vec3 n=cross(ps,px);
  float l=length(n);n=l<1e-5?vec3(0.,1.,0.):n/l;vW=p;vN=n;vX=normalize(px);float sh=0.;
  float best=1e9;vS=vec4(60.,60.,0.,0.);vQ=vec4(1.,0.,0.,0.);
- for(int i=0;i<${NW};i++){if(uWA[i].w<-.5)continue;float s=r-uWA[i].x;if(abs(s)<best){best=abs(s);Sec c=section(i,x);vS=vec4(s,c.p,c.a,c.b);vQ=vec4(c.H,c.st,1.,p.y/max(c.H,.3));if(i==uFoc&&s>0.){float fw=mix(uSw,c.H*uFw,c.st);sh=s<LS?s:LS*(1.-sm(fw,fw+14.,s-LS));sh*=1.-c.b;}}}
+ for(int i=0;i<${NW};i++){if(uWA[i].w<-.5)continue;float s=(i==uFoc?r:p.z-wr(x))-uWA[i].x;if(abs(s)<best){best=abs(s);Sec c=section(i,x);vS=vec4(s,c.p,c.a,c.b);vQ=vec4(c.H,c.st,1.,p.y/max(c.H,.3));if(i==uFoc&&s>0.){float fw=mix(uSw,c.H*uFw,c.st);sh=s<LS?s:LS*(1.-sm(fw,fw+14.,s-LS));sh*=1.-c.b;}}}
  if(uFoc>=0){float s=r-uWA[uFoc].x;if(s>=0.&&s<LS){float a=section(uFoc,x).a;if(a<.12){float r0=uWA[uFoc].x+LS+.06;vec3 q0=surface(x,r0),m=normalize(cross(surface(x,r0+.08)-q0,surface(x+.12,r0)-q0));vN=normalize(mix(m,vN,sm(.05,.12,a)));}}}/* no lip yet: use the normal of the face */
  vR=vec2(x,r+wr(x)-sh);/* water keeps its place while the lip rows are inserted */
  gl_Position=uVP*vec4(p,1.);}`,

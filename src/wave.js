@@ -84,7 +84,7 @@ class Wave { constructor(o) { Object.assign(this, o); } set wd(v) { if (v > 900)
 for (const k of ["xb", "sh", "tk", "npc", "ridden", "sc", "scd", "ask", "fight", "call1", "call2"]) Object.defineProperty(Wave.prototype, k, { get() { return this[D.dir > 0 ? k + "_L" : k + "_R"]; }, set(v) { this[D.dir > 0 ? k + "_L" : k + "_R"] = v; } });
 let waveId = 0;
 function addWave(z, m = 1, x, old) { // old = this line exists already on the screen of a friend
-  const id = old || ++waveId, rn = MP.on ? MP.rng(id) : Math.random, rnd = (a, b) => b === undefined ? rn() * a : a + rn() * (b - a), g = { z, z0: z, m, base: D.H * m, H: D.H * m, dec: 1, amp: 0, ph: rnd(6.28) }; for (const S of SPOTS) { const c = S.i === D.si && x !== undefined ? x : S.x, w = new Wave(Object.assign({ id, S, bz: breakZ(m, S), xb_L: c, xb_R: c, grow: 0, on: 0, age: 0, sd: rnd(6.28), bm: 0, v1: rnd(.94, 1.07), a1: rnd(.10, .24), f1: rnd(.45, .85), u: rnd(-1, 1), broken: false }, g)); if (S.i === D.si) waves.push(w); else S.waves.push(w); } return waves[waves.length - 1];
+  const id = old || ++waveId, rn = MP.on ? MP.rng(id) : Math.random, rnd = (a, b) => b === undefined ? rn() * a : a + rn() * (b - a), g = { z, z0: z, m, base: D.H * m, H: D.H * m, dec: 1, amp: 0, ph: rnd(6.28) }, fiz = rn() < .34 * D.shr && m > .8 && !TUT.on ? 1 : 0; for (const S of SPOTS) { const c = S.i === D.si && x !== undefined ? x : S.x, w = new Wave(Object.assign({ id, S, bz: breakZ(m, S), xb_L: c, xb_R: c, grow: 0, on: 0, age: 0, sd: rnd(6.28), bm: 0, v1: rnd(.94, 1.07), a1: rnd(.10, .24), f1: rnd(.45, .85), u: rnd(-1, 1), broken: false, fiz }, g)); if (S.i === D.si) waves.push(w); else S.waves.push(w); } return waves[waves.length - 1];
 }
 const wavesAt = x => { const i = spotAt(x); return i === D.si ? waves : SPOTS[i].waves; };
 const crestZ = (w, x) => w.z + wrapZ(x);
@@ -171,8 +171,10 @@ function spotWaves(dt, S, mine) {
   const x = mine ? actor.pos[0] : S.x, xs = S.x, sea = mine && (G.state === "PADDLE" || G.state === "RIDE" || G.state === "CARD" || G.state === "KICK" || G.state === "BAIL");
   for (const w of waves) {
     const hold = R && R.w === w && R.early && R.eT < .8, rid = (w.ridden_L || w.ridden_R) && !hold; w.age += dt; w.z += D.c * dt; eachDir(() => updateSection(w, dt)); w.amp = Math.max(w.amp, ss(0, 105, w.z - w.z0)); const zc = crestZ(w, xs), zl = w.z;
-    if (hold) w.grow = Math.min(1, w.grow + dt * .25); if (rid) w.grow = Math.min(1, w.grow + dt * .8); else w.grow = Math.max(w.grow, ss(w.bz - lerp(35 + SW.per * 3, 17, D.shr), w.bz - lerp(5, 3, D.shr), zc));
-    w.bm = Math.max(w.bm, ss(w.bz - lerp(115, 26, D.shr), w.bz - lerp(62, 10, D.shr), zc)); // the bump shows long before the wave gets steep
+    /* short period: about a third of the waves never make it. The bump comes up, and before it breaks it sinks away again */
+    const fz = w.fiz && !rid && !w.broken ? ss(w.bz - 34, w.bz - 6, zc) : 0; if (fz) { w.fd = Math.min(w.fd === undefined ? 1 : w.fd, 1 - .72 * fz); w.grow = Math.min(w.grow, lerp(1, .22, fz)); if (fz > .9) { w.fiz = 0; w.m = Math.min(w.m, .45); w.bz = breakZ(.32, S); w.px = undefined; w.grow = .2; } }
+    if (hold) w.grow = Math.min(1, w.grow + dt * .25); if (rid) w.grow = Math.min(1, w.grow + dt * .8); else w.grow = Math.max(w.grow, ss(w.bz - lerp(35 + SW.per * 3, 36, D.shr), w.bz - lerp(5, 3, D.shr), zc) * (1 - .75 * fz));
+    w.bm = Math.max(w.bm, ss(w.bz - lerp(115, 54, D.shr), w.bz - lerp(62, 20, D.shr), zc)) * (1 - fz * dt * 1.2); // the bump shows long before the wave gets steep
     // where the peak forms: always over the same reef or bank, but never exactly the same place. Somebody waiting close by gets it right next to him
     if (!w.broken && w.px === undefined && zc > w.bz - 60) { let who = sea && Math.abs(actor.pos[2] - w.bz) < 28 && Math.abs(x - S.x) < S.wob + 16 ? { x, d: D.dir } : null; if (MP.on) who = MP.peak(w, S, who); w.px = who ? clamp(who.x + who.d * (-7.5 + w.u * (G.real ? 6 : 4)), S.x - S.wob - 8, S.x + S.wob + 8) : S.x + w.u * S.wob; }
     if (!w.broken && !rid && w.px !== undefined) { w.xb_L = damp(w.xb_L, w.px, 1.5, dt); w.xb_R = damp(w.xb_R, w.px, 1.5, dt); }
@@ -180,7 +182,7 @@ function spotWaves(dt, S, mine) {
     if (w.broken) eachDir(dir => { const my = R && R.w === w && D.dir === R.dir; w.xb += dir * D.Vp * (S.run ? runV(S.x - w.xb) + clamp((w.xb - pathX(crestZ(w, w.xb) - w.bz + S.lu)) * .05, -.12, .6) : S.point ? G.real ? pointV(w.xb - S.x) : lerp(.9, pointV(w.xb - S.x), .5) : 1) * dt * (my && R.t < 2.8 && !R.dr && S.v < 2 ? lerp(1, ss(3, 8, R.p), ss(2.8, 2, R.t)) : 1) /* a clean take-off: time to get going before the curl is there */ * (my ? 1 - (.5 * ss(.8, 1.35, Math.abs(R.th)) * ss(9, 3, R.p) + .45 * ss(6, 2, R.p) * (R.t - (R.snT || -9) < 1.6 ? 1 : 0) * (Math.abs(R.th) > 1.35 ? 0 : 1)) * (S.v > 1.1 ? .6 : 1) : 1) * (0.4 + 0.6 * w.on) * w.v1 * (1 + w.a1 * Math.sin(w.age * w.f1 + w.sd) + 0.10 * Math.sin(w.age * 1.7 + w.sd * 2)); }); // sections race and back off
     if (S.run && w.broken) w.xb_L = Math.min(w.xb_L + 9 * dt, 1040); // behind the peak it only breaks against the cliff: nothing but white water
     if (mine && R && R.w === w && R.eK && R.t < 4.5) { const p = D.dir * (R.x - w.xb); if (p > 6) w.xb += D.dir * Math.min((p - 6) * 1.6, 9) * ss(.2, 1, R.t) * dt; } // early take-off: she waits on the soft wall and it stands up right next to her
-    w.dec = Math.max(0, Math.min(w.dec, hMax(w) / (w.base * Math.max(w.amp, .05)))); w.H = w.base * w.amp * w.dec;
+    w.dec = Math.max(0, Math.min(w.dec, hMax(w) / (w.base * Math.max(w.amp, .05)))); w.H = w.base * w.amp * w.dec * (w.fd || 1);
   }
   waves = waves.filter(w => w.z < 4 + 34 && (w.H > 0.14 || w.amp < 1)); while (waves.length > 26) waves.splice(waves[0].ridden_L || waves[0].ridden_R ? 1 : 0, 1);
 }
