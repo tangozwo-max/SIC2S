@@ -360,9 +360,22 @@ function poseWalk(ph, k) {
     haL: [.27, .86 + .05 * Math.abs(sn), .06 - .26 * sn], haR: [-.30, .86, .10], ftL: L, ftR: Rr, knL: [.05, 0, 1], knR: [-.05, 0, 1], elL: [.4, -.2, -1], elR: [-1, 0, -.35], toL: V.norm([.12, -.5 * Math.max(0, -Math.sin(ph)) * k, 1]), toR: V.norm([-.12, -.5 * Math.max(0, Math.sin(ph)) * k, 1]) };
 }
 /* k = careful steps on rocks: knees soft, looking down, the free arm out for balance. s = a stumble: she pitches forward, one foot slips away (d = which), the arm flies up */
-function poseRocks(p, k, s, d) {
+function poseRocks(p, k, s, d, e = 1) { // e = -1: a wave pushes her, so she goes over backwards
+  if (e < 0) { const q = Object.assign({}, poseRocks(p, k, 0, d)); q.pel = V.add(q.pel, [.02 * d * s, -.12 * s, -.10 * s]); q.che = V.add(q.che, [.06 * d * s, -.17 * s, -.30 * s]); q.head = V.add(q.head, [.06 * d * s, -.18 * s, -.34 * s]); q.haL = V.lerp(q.haL, V.add(q.che, [.50, .22, .20]), s); q.elL = V.norm([.5, -.5, -.6]); const h = d > 0 ? "ftL" : "ftR"; q[h] = V.add(p[h], [.06 * d * s, .16 * s, .26 * s]); return q; }
   const q = Object.assign({}, p), a = .55 * k + s, L = d > 0; q.pel = V.add(p.pel, [.02 * d * s, -.07 * k - .13 * s, -.03 * k - .05 * s]); q.che = V.add(p.che, [.09 * d * s, -.09 * k - .22 * s, .07 * k + .23 * s]); q.head = V.add(p.head, [.11 * d * s, -.10 * k - .27 * s, .11 * k + .32 * s]); q.look = V.norm([.05, -.75 * k - .2 * s, .8]);
   q.haL = V.add(q.che, V.lerp([.44, -.22, .12], [.56, .24, .14], s)); q.haL = V.lerp(p.haL, q.haL, Math.min(1, a)); q.elL = V.norm([.5, -.5, -.6]); q.haR = V.add(p.haR, [0, -.09 * k - .12 * s, .05 * k + .08 * s]); q[L ? "ftL" : "ftR"] = V.add(p[L ? "ftL" : "ftR"], [.13 * d * s, .10 * s, .20 * s]); return q;
+}
+/* knocked over in shallow water, origin on the ground. a = 1 thrown back, feet in the air, 0 = sitting on her backside, one hand behind her. fw = the wave came from behind: on hands and knees. w = -1..1 wobble of the water, h = where the right hand holds the board */
+function poseDown(a, fw, w, h) {
+  const n = V.norm, sit = fw ? { pel: [0, .43, -.20], che: [.02 * w, .56, .30], head: [.03 * w, .66, .53], look: n([.1 * w, -.25, 1]), haL: [.24, .05, .42], ftL: [.13, .06, -.62], ftR: [-.12, .06, -.56], knL: [.05, -1, .5], knR: [-.05, -1, .5], elL: n([1, 0, -.5]), toL: [0, -.3, -1], toR: [0, -.3, -1], sp: [0, .03, 0] }
+    : { pel: [0, .135, -.26], che: [.04 * w, .60, -.44 + .03 * w], head: [.06 * w, .80, -.38 + .04 * w], look: n([.12 * w, .02, 1]), haL: [.34, .06, -.66], ftL: [.17, .07, .40], ftR: [-.14, .07, .30], knL: [.18, 1, .2], knR: [-.15, 1, .2], elL: n([.6, .1, -1]), toL: n([.15, .55, 1]), toR: n([-.1, .5, 1]), sp: [0, 0, -.035] };
+  const fall = fw ? { pel: [0, .72, -.05], che: [0, 1.02, .30], head: [0, 1.10, .50], look: n([0, -.4, 1]), haL: [.34, .80, .72], ftL: [.12, .10, -.42], ftR: [-.12, .22, -.55], knL: [.05, -.3, 1], knR: [-.05, -.3, 1], elL: [.8, 0, -.5], toL: [0, -.7, .7], toR: [0, -.9, .3], sp: [0, .02, 0] }
+    : { pel: [0, .50, -.30], che: [0, .90, -.55], head: [0, 1.07, -.52], look: n([.1, .12, 1]), haL: [.60, 1.10, -.30], ftL: [.18, .36, .42], ftR: [-.15, .24, .46], knL: [.12, 1, .5], knR: [-.12, 1, .5], elL: [.6, -.5, -.5], toL: n([.1, .8, .8]), toR: n([-.1, .7, .8]), sp: [0, 0, -.04] };
+  const o = { hipAx: [1, 0, 0], shAx: n([1, .10 * w, 0]), haR: h, elR: n([-1, -.3, -.4]) }; return blendPose(Object.assign({}, sit, o), Object.assign({}, fall, o), a);
+}
+/* how the upper body has moved from pose a to pose b: what she holds under the arm goes with it, so that the arm never cuts through the board. Returns [point, direction] */
+function torsoMove(a, b) {
+  const fr = p => { const Y = V.norm(V.sub(p.che, p.pel)), Z = V.norm(V.cross(p.shAx, Y)); return [V.cross(Y, Z), Y, Z]; }, A = fr(a), B = fr(b), d = v => { const q = A.map(e => V.dot(e, v)); return V.add(V.add(V.mul(B[0], q[0]), V.mul(B[1], q[1])), V.mul(B[2], q[2])); }; return [v => V.add(b.che, d(V.sub(v, a.che))), d];
 }
 /* jogging with the board under the arm: long stride, heel up behind, knee up in front, free arm pumps. hi = extra knee lift for running through water */
 function poseRun(ph, hi) {
