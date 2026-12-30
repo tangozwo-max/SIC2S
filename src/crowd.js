@@ -35,7 +35,7 @@ const isMan = n => !LOOKS_S[n.look].fem, tongue = n => ["en", "es", "de"][((n.i 
 function yell(n, kind) {
   const d = n.pos ? Math.hypot(n.pos[0] - actor.pos[0], n.pos[2] - actor.pos[2]) : 99, man = isMan(n), ch = kind === "woo"; if (d > (ch ? 80 : 60)) return 0; let s, own = 1; /* own = recorded with a voice that fits him */
   if (kind === "mine" || kind === "nono") { s = next(n, kind === "mine" ? ["heymywave", "mywave", "heyhey", "mine", "hey"] : ["nono"], "miK"); own = !man; } else if (man && (kind === "angry" || kind === "hit" || kind === "pal")) s = next(n, TEMPER[tongue(n)][kind === "angry" ? "drop" : kind], kind); else if (!man && (kind === "hit" || kind === "pal")) { s = next(n, ["y1", "y4", "y5", "y3", "y6"], "yeK"); } else if (ch) s = next(n, CHEER[man ? "m" : "f"], "chK"); else { s = pickSay(kind === "hit" || kind === "pal" ? "angry" : kind); own = !man; }
-  const k = (ch ? .75 : .85) / (1 + Math.pow(d / (ch ? 13 : 8), 2)); /* loud only next to you: a third at 11 m, hardly there at 30 m. Cheers carry further */ UI.speak(VOICES[s].t, n); if (!clip(s, k, [1, .97, 1.03, .98, 1.02, .95, 1.05][n.i % 7] * (own ? 1 : .86), 0, clamp(d / 90, 0, 1), panOf(n.pos))) sfx.yell({ mine: 0, nono: 3, call: 0, angry: 3, hit: 3, pal: 3, sorry: 4, woo: 1 }[kind], k); return VOICES[s].s;
+  const k = (ch ? .75 : .85) / (1 + Math.pow(d / (ch ? 13 : 8), 2)); /* loud only next to you: a third at 11 m, hardly there at 30 m. Cheers carry further */ UI.speak(VOICES[s].t, n); if (!oClip(s, k, [1, .97, 1.03, .98, 1.02, .95, 1.05][n.i % 7] * (own ? 1 : .86), 0, clamp(d / 90, 0, 1), panOf(n.pos))) sfx.yell({ mine: 0, nono: 3, call: 0, angry: 3, hit: 3, pal: 3, sorry: 4, woo: 1 }[kind], k); return VOICES[s].s;
 }
 /* ---------------- talking in the line-up ----------------
    two men sitting next to each other, one says something, the other one answers, until a wave comes and they have to paddle */
@@ -64,7 +64,7 @@ function updateChat(dt) {
   if (k.left > 0) { k.left -= dt; if (!k.who) n.tkE = 1; if (k.src) k.src.set(k.who ? .55 : .75 / (1 + Math.pow(d / 9, 2)), k.who ? 0 : panOf(n.pos), 0); if (k.left <= 0) { k.src = null; k.gap = rnd(.25, .6); } return; }
   if (k.bye) { endChat(); return; } if (held) return;
   k.gap -= dt; if (k.gap > 0) return; const c = k.L[k.d % k.L.length], g = VOICES[c].g; if (k.i >= g.length) { k.i = 0; k.d++; chatN = k.d + 1; k.gap = rnd(1.2, 2.4); if (++k.n >= 4) endChat(); return; }
-  const q = g[k.i++]; k.who = q[2]; k.src = talkClip(c, q[0], q[1]); k.left = q[1]; (k.who ? ME : n).tkP = Math.random() < .5 ? 1 : 0;
+  const q = g[k.i++]; k.who = q[2]; k.src = (k.who ? talkClip : oTalk)(c, q[0], q[1]); k.left = q[1]; (k.who ? ME : n).tkP = Math.random() < .5 ? 1 : 0;
 }
 function chatPose() { if (CHAT && actor.pose && actor.X && G.state === "PADDLE") actor.pose = P.sit > .9 ? talkPose(ME, actor.pose) : glance(ME, actor.pose, .8, [CHAT.a.pos[0], CHAT.a.pos[1] + .5, CHAT.a.pos[2]]); }
 function updateTalks(dt) {
@@ -76,7 +76,7 @@ function updateTalks(dt) {
     k.gap -= dt; if (k.gap <= 0) { let q, c, sp2 = sp;
       if (isMan(a) && isMan(b)) { c = "talk" + (1 + k.set * 2 + k.who); const g = VOICES[c].g; q = g[k.seg[k.who] = (k.seg[k.who] + 1) % g.length]; }
       else { const L = DLG[isMan(a) || isMan(b) ? "m" : "f"]; c = L[k.seg[0] % L.length]; const g = VOICES[c].g; k.li = k.li || 0; if (k.li >= g.length) { k.li = 0; k.seg[0]++; k.gap = rnd(2, 5); continue; } q = g[k.li++]; const one = isMan(a) ? b : a; sp2 = q[2] ? one : one === a ? b : a; k.who = sp2 === b ? 1 : 0; k.fix = 1; }
-      k.src = talkClip(c, q[0], q[1]); k.left = q[1]; sp2.tkP = Math.random() < .5; }
+      k.src = oTalk(c, q[0], q[1]); k.left = q[1]; sp2.tkP = Math.random() < .5; }
   }
 }
 /* looks at the other one and talks with one hand */
@@ -152,7 +152,7 @@ let SCENE = null;
 const YELLS = [[["y1", 0], ["y2", 2.45], ["y3", 3.3]], [["y4", 0], ["y5", 1.45], ["y6", 3.75], ["y7", 5.28]]]; let yellN = 0;
 function crashYell(n, at = 0, vol = 1) {
   const L = crowd.filter(m => m !== n && m.pos && m.st !== "WIPE" && m.st !== "RIDE" && m.under < .45 && !(SCENE && SCENE.t > 1 && SCENE.who.includes(m)) && Math.hypot(m.x - actor.pos[0], m.z - actor.pos[2]) < 90).sort((a, b) => Math.hypot(a.x - actor.pos[0], a.z - actor.pos[2]) - Math.hypot(b.x - actor.pos[0], b.z - actor.pos[2])); if (!L.length) return 0;
-  const seq = YELLS[yellN++ % 2]; seq.forEach(([c, t], i) => { const m = L[i % Math.min(L.length, 2)], d = Math.hypot(m.x - actor.pos[0], m.z - actor.pos[2]); clip(c, vol * lerp(.62, .22, ss(5, 80, d)), [1, .94][i % Math.min(L.length, 2)], at + t, clamp(d / 110, 0, .7), panOf(m.pos)); m.gl = Math.max(m.gl || 0, at + t + 2.5); });
+  const seq = YELLS[yellN++ % 2]; seq.forEach(([c, t], i) => { const m = L[i % Math.min(L.length, 2)], d = Math.hypot(m.x - actor.pos[0], m.z - actor.pos[2]); oClip(c, vol * lerp(.62, .22, ss(5, 80, d)), [1, .94][i % Math.min(L.length, 2)], at + t, clamp(d / 110, 0, .7), panOf(m.pos)); m.gl = Math.max(m.gl || 0, at + t + 2.5); });
   UI.speak(VOICES[seq[0][0]].t, L[0]); return seq[seq.length - 1][1] + VOICES[seq[seq.length - 1][0]].s;
 }
 function startScene(n) { const q = m => Math.hypot(m.x - n.x, m.z - n.z), fr = crowd.filter(m => m !== n && !m.stu && (m.st === "SIT" || m.st === "OUT") && !m.w && q(m) < 75).sort((a, b) => q(a) - q(b)).slice(0, 2 + Math.floor(Math.random() * 2)); SCENE = { t: 0, next: 4.2, who: [n, ...fr] }; SCENE.who.forEach((m, i) => { m.mad = 1; m.slot = [0, 2.0, -2.0, 3.1][i] + rnd(-.2, .2); m.gest = rnd(6); m.fury = i ? .75 : 1; }); }
@@ -192,7 +192,7 @@ function sorryPose(n, pose, at) { const k = ss(.25, .6, n.hs) * ss(2.7, 2.2, n.h
 let PSI = 0, PD = 1; // where you are and which way you would go
 function crowdStep(dt) {
   eachDir(() => { for (const w of waves) if (w.m > .8 && !w.ask && !w.broken && crestZ(w, peakX()) > LINEUP_Z - 135) chooseTaker(w); for (const w of waves) if (w.m > .8 && !w.broken) contest(w, dt); });
-  const d0 = D.dir; for (const n of crowd) { setDir(n.dir); n.t += dt; if (n.stu) { updateStudent(n, dt); if (n.hear) { const o = n.hear; n.hear = null; if (n.st === "SIT" && n.sit > .9 && o.pos && n.pose && n.X) n.pose = glance(n, n.pose, .95, [o.pos[0], o.pos[1] + .6 + .10 * Math.max(0, Math.sin(n.t * 1.1 + n.i)) * Math.sin(n.t * 7), o.pos[2]]); } } else if (n.st === "RIDE") crowdRide(n, dt); else if (n.st === "WIPE") crowdWipe(n, dt); else { crowdPaddle(n, dt); if (n.coach) updateCoach(n, dt); } } setDir(d0);
+  const d0 = D.dir; for (const n of crowd) { setDir(n.dir); n.t += dt; if (n.st === "BEACH") HT.runner(n, dt); else if (n.stu) { updateStudent(n, dt); if (n.hear) { const o = n.hear; n.hear = null; if (n.st === "SIT" && n.sit > .9 && o.pos && n.pose && n.X) n.pose = glance(n, n.pose, .95, [o.pos[0], o.pos[1] + .6 + .10 * Math.max(0, Math.sin(n.t * 1.1 + n.i)) * Math.sin(n.t * 7), o.pos[2]]); } } else if (n.st === "RIDE") crowdRide(n, dt); else if (n.st === "WIPE") crowdWipe(n, dt); else { crowdPaddle(n, dt); if (n.coach) updateCoach(n, dt); } } setDir(d0);
 }
 function updateCrowd(dt) {
   PSI = D.si; PD = D.dir; for (const s of SPOTS) if (s.i !== PSI && s.crowd.length) { s.hd = (s.hd || 0) + dt; if ((++s.hn || (s.hn = s.i)) % 3 === 0) { const h = s.hd; s.hd = 0; inSpot(s.i, 0, () => crowdStep(h)); } } // far away: a third of the steps is enough
@@ -203,7 +203,12 @@ function updateCrowd(dt) {
   for (const n of crowd) { if (!isOut(n) || n.mad) continue; n.gz = undefined; if (!R) n.late = undefined; else if (n.late === undefined) n.late = Math.random() < .45; if (R && !R.air) { const a = ahead(n); if (a > 5 && a < 125) n.gz = crestZ(R.w, n.x) + D.c * a / Math.max(4.5, D.Vp) + 3.5; } // on your line when you come down the wave
     if (n.st === "SIT" && n.t > 6 && n.pos) { const d = V.sub(n.pos, cam.eye), L = V.len(d); if (L > 130 || -V.dot(d, cam.Z) < L * .35) { setDir(n.dir); const h = crowdSpot(n.i); setDir(PD); n.home = h; n.x = h.x; n.z = Math.min(-rnd(22, 85), coast(h.x) - 16); n.st = "OUT"; n.sit = 0; n.psi = 0; n.v = 1; } } }
   // you ride into somebody
-  if (G.state === "RIDE" && !R.air) for (const n of crowd) { if (n.st === "WIPE" || n.under > .45 || !n.pos || R.t < 1.2) continue; const d = V.sub(n.pos, actor.pos); if (Math.hypot(d[0], d[1] * .8, d[2]) < .95) { const same = n.w === R.w && n.dir === D.dir, dp = ahead(n) < 0; if (n.stu) studentHit(n); else { fallOff(n); endScene(); startScene(n); } CRASH = { n, t: 0, r: 0, w: 0 }; wipe("Collision", same && dp ? "He had priority" : same ? "Shout with F when somebody is in front of you" : "Steer around the others"); return; } }
+  if (G.state === "RIDE" && !R.air) for (const n of crowd) { if (n.st === "WIPE" || n.under > .45 || !n.pos || R.t < 1.2) continue; const d = V.sub(n.pos, actor.pos); if (Math.hypot(d[0], d[1] * .8, d[2]) < .95) { const same = n.w === R.w && n.dir === D.dir, dp = ahead(n) < 0; if (n.ht) { const k = HT.crash(n); fallOff(n); wipe("Collision", k ? "Not your fault" : "Your fault"); return; } if (n.stu) studentHit(n); else { fallOff(n); endScene(); startScene(n); } CRASH = { n, t: 0, r: 0, w: 0 }; wipe("Collision", same && dp ? "He had priority" : same ? "Shout with F when somebody is in front of you" : "Steer around the others"); return; } }
+}
+/* turning on the spot like a real surfer: he sits back on the tail, the nose comes up out of the water and the board spins slowly round, then he lies down again. Small corrections are made lying down, slower still */
+function turnNpc(n, tx, busy, dt) {
+  const e = wrapPi(tx - n.psi), E = Math.abs(e); if (busy) { n.om = 0; n.pvt = 0; n.piv = damp(n.piv || 0, 0, 7, dt); return; } if (!n.pvt && E > .8) n.pvt = 1; else if (n.pvt && E < .16) n.pvt = 0;
+  n.piv = damp(n.piv || 0, n.pvt ? 1 : 0, n.pvt ? 3.4 : 3, dt); const m = n.pvt ? (n.mad ? 1.8 : 1.4) * ss(.2, .75, n.piv) : .5; n.om = damp(n.om || 0, clamp(e * 1.7, -m, m), 4.5, dt); n.psi = wrapPi(n.psi + n.om * dt);
 }
 function crowdPaddle(n, dt) {
   // next danger: white water, or a steep wave about to break here
@@ -211,7 +216,7 @@ function crowdPaddle(n, dt) {
   if (n.gl > 0) n.gl -= dt; if (n.burst > 0) n.burst -= dt; if (n.chr > 0) n.chr -= dt; n.tkA = damp(n.tkA || 0, n.tkE && n.tk2 ? 1 : 0, 6, dt); n.tkE = 0; if (n.mad && T < 4.5 && n.st !== "WIPE") n.brk = 1;
   const tk = n.w; if (n.hs >= 0) { n.hs += dt; if (n.hs > .7 && n.w) { yell(n, "sorry"); dropTk(n); n.riv = null; if (n.st === "GO") n.st = "OUT"; } if (n.hs > 2.8) n.hs = -1; }
   if (tk && !(tk.tk === n || n.two)) { dropTk(n); if (n.st === "GO") n.st = "OUT"; }
-  if (n.w && n.st !== "GO") { const s = n.z - crestZ(n.w, n.x); if (s / D.c < 4.6) { n.st = "GO"; n.t = 0; } }
+  if (n.w && n.st !== "GO") { const s = n.z - crestZ(n.w, n.x); if (s / D.c < 6.8) { n.st = "GO"; n.t = 0; } }
   // a set is coming: the one who wants it moves sideways to the peak, some paddle further out of the impact zone, the others hold their spot and duck dive
   let set = null, Ts = 99; for (const w of waves) { if (w.m < .8 || w.broken || w.ridden) continue; const t = (n.z - crestZ(w, n.x)) / D.c; if (t > -1 && t < 22 && t < Ts) { Ts = t; set = w; } } const riv = n.riv && !n.riv.broken && n.riv.tk && (n.z - crestZ(n.riv, n.x)) / D.c > 2.6 ? n.riv : null; if (n.riv && !riv) n.riv = null;
   const mine = n.w || riv || n.mad, goal = n.mad ? { x: P.x + 3.3 * Math.sin(P.psi * 0 + n.slot + .4), z: P.z - 3.3 * Math.cos(n.slot + .4) } : mine ? { x: (mine.tk ? mine.px : P.x - D.dir * 7.5) + D.dir * (riv ? 11.5 : 7.2 + 2.7 * (n.rk || 0)), z: Math.min(n.home.z, mine.bz - 9) } : set && n.i % 2 === 0 && !n.tk2 ? { x: n.home.x, z: n.home.z - 8 } : n.home;
@@ -223,14 +228,14 @@ function crowdPaddle(n, dt) {
     if (n.late && n.gz !== undefined && T < 2.5) sp = 3.6; /* tries to get over the top in front of you instead of diving */ else if (T < 1.75 && T > .2 && Math.cos(n.psi) > .5) { n.ld = 0; n.q = 0; }
   }
   if (n.ld >= 0) { n.ld += dt; n.q = clamp((n.ld - .1) / 1.05, 0, 1); if (T < .85 || n.ld > 2.2) { n.dv = 0; n.ld = -1; } sp = 1.2; } if (n.dv >= 0) { n.dv += dt; sp = 1.9; if (n.dv > diveTime(n.q)) n.dv = -1; }
-  const busy = n.ld >= 0 || n.dv >= 0; if (busy && n.st === "SIT") n.sit = 0; n.psi = wrapPi(n.psi + clamp(wrapPi(tx - n.psi) * 2, -turn, turn) * dt * (busy ? 0 : 1)); n.v = damp(n.v, sp, n.st === "PULL" ? 4 : 1.6, dt); n.x += Math.sin(n.psi) * n.v * dt; n.z -= Math.cos(n.psi) * n.v * dt; n.z += foamPull(n.x, n.z, n.dv >= 0 ? .6 : 1) * dt;
-  n.sit = clamp(n.sit + (n.st === "PULL" ? 2.6 : n.st === "SIT" && !busy && n.t > .5 ? 1 / SIT_T : -1.3) * dt, 0, 1); n.pad = damp(n.pad || 0, sp > 1.5 && !busy ? 1 : 0, 6, dt); n.ph += dt * (3.2 + 2.6 * n.pad + (sp > 3 ? 4 : 0)) * n.pad;
+  const busy = n.ld >= 0 || n.dv >= 0; if (busy && n.st === "SIT") n.sit = 0; turnNpc(n, tx, busy, dt); n.v = damp(n.v, sp * (1 - ss(.1, .6, n.piv)), n.st === "PULL" ? 4 : 1.6, dt); n.x += Math.sin(n.psi) * n.v * dt; n.z -= Math.cos(n.psi) * n.v * dt; n.z += foamPull(n.x, n.z, n.dv >= 0 ? .6 : 1) * dt;
+  n.sit = clamp(n.sit + (n.st === "PULL" ? 2.6 : n.pvt ? (n.sit < .8 ? 2.4 : 0) : n.st === "SIT" && !busy && n.t > .5 ? 1 / SIT_T : -1.3) * dt, 0, 1); n.pad = damp(n.pad || 0, sp > 1.5 && !busy ? 1 : 0, 6, dt); n.ph += dt * (3.2 + 2.6 * n.pad + (sp > 3 ? 4 : 0)) * n.pad;
   if (G.state === "PADDLE") { const dx = n.x - P.x, dz = n.z - P.z, d = Math.hypot(dx, dz) || 1; if (d < 2.4) { n.x += dx / d * (2.4 - d) * Math.min(1, dt * 5); n.z += dz / d * (2.4 - d) * Math.min(1, dt * 5); } } // keeps clear of you
   // pose
   const s = Math.sin(n.psi), c = Math.cos(n.psi), y = seaY(n.x, n.z), k = n.ld >= 0 ? loadKey(n.q, n.ld) : n.dv >= 0 ? diveKey(n.dv, n.q) : null; let pt = Math.atan2(seaY(n.x + s * .8, n.z - c * .8) - seaY(n.x - s * .8, n.z + c * .8), 1.6), yy = y - (GUNS.includes(n.brd) ? .025 : TRIM); n.under = 0;
   if (k) { const cm = ss(.1, .5, k.depth); yy = lerp(y, Math.min(y, .15), cm) - Math.max(TRIM, k.depth); pt = lerp(pt, 0, cm) + k.pitch; n.under = k.depth; } else pt += .035;
-  const lean = n.lean = damp(n.lean || 0, n.st === "PULL" ? ss(.15, .5, n.t) * ss(2.4, 1.7, n.t) : 0, 8, dt), ps = .74 * lean + .19 + .08 * Math.sin(n.t * 1.15 + n.i) + pt * .4, pp = lerp(pt, ps, sitF(n.sit)) + sitPitch(n.sit), F = [s * Math.cos(pp), Math.sin(pp), -c * Math.cos(pp)], N = [-s * Math.sin(pp), Math.cos(pp), c * Math.sin(pp)], pr = k ? poseDive(k, n.ph) : poseProne(n.pad, n.ph); let pos = [n.x, yy, n.z], pose = pr;
-  if (n.sit > .01) { const q = poseSit(n.t + n.i * 9, .5 * Math.sin(n.t * .3 + n.i), lean, ps, 0), pw = [n.x - s * .24, y - .14 - .06 * lean, n.z + c * .24]; pos = V.lerp(pos, V.sub(pw, V.add(V.mul(N, q.pel[1]), V.mul(F, q.pel[2]))), sitF(n.sit)); pose = poseSitUp(pr, q, n.sit); }
+  const lean = n.lean = damp(n.lean || 0, n.st === "PULL" ? ss(.15, .5, n.t) * ss(2.4, 1.7, n.t) : .85 * ss(.15, .8, n.piv), 8, dt), ps = .74 * lean + .19 + .08 * Math.sin(n.t * 1.15 + n.i) + pt * .4, pp = lerp(pt, ps, sitF(n.sit)) + sitPitch(n.sit), F = [s * Math.cos(pp), Math.sin(pp), -c * Math.cos(pp)], N = [-s * Math.sin(pp), Math.cos(pp), c * Math.sin(pp)], pr = k ? poseDive(k, n.ph) : poseProne(n.pad, n.ph); let pos = [n.x, yy, n.z], pose = pr;
+  if (n.sit > .01) { const q = poseSit(n.t + n.i * 9, .5 * Math.sin(n.t * .3 + n.i), lean, ps, clamp(n.om || 0, -1, 1) * n.piv), pw = [n.x - s * .24, y - .14 - .06 * lean, n.z + c * .24]; pos = V.lerp(pos, V.sub(pw, V.add(V.mul(N, q.pel[1]), V.mul(F, q.pel[2]))), sitF(n.sit)); pose = poseSitUp(pr, q, n.sit); }
   if (n.ko < 1) { n.ko = Math.min(1, n.ko + dt / 1.1); const e = n.ko; pose = blendPose(e < .35 ? poseStand([0, 1, 0], lerp(.5, .95, e / .35), 0, .4, 0, n.t, n.sty.o) : posePopup(1 - ss(.35, 1, e), [0, 1, 0]), pr, ss(.9, 1, e)); pos[1] += .06 * (1 - e) + .35 * Math.sin(Math.PI * Math.min(1, e / .35)) * (1 - ss(0, .35, e)); } // drove out over the back: still standing, then down on the belly
   setCrowd(n, pos, F, N, pose); if (n.hs >= 0) n.pose = sorryPose(n, pose, actor.pos); if (n.mad && n.sit > .93 && !k) n.pose = glance(n, madPose(n, pose)); else if (n.chr > 0 && !k) n.pose = cheerPose(n, pose); else if (n.gl > 0) n.pose = glance(n, pose, ss(0, .3, n.gl)); else if (n.tk2 && n.sit > .93 && !k && (n.tk2 === CHAT || n.tk2.b.st === "SIT" || n === n.tk2.b)) n.pose = talkPose(n, pose);
   if (n.pad > .5 && Math.floor(n.ph / Math.PI) !== n.sk) { n.sk = Math.floor(n.ph / Math.PI); const sd = n.sk % 2 ? 1 : -1; for (let i = 0; i < 3; i++) emit(1, [n.x + s * .7 + c * .35 * sd, y + .05, n.z - c * .7 + s * .35 * sd], [rnd(-.8, .8), rnd(.6, 1.6), rnd(-.8, .8)], rnd(.015, .03), .4, .8); }

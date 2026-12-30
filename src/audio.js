@@ -21,6 +21,8 @@ function toMaster(g, pan) { if (!AC.createStereoPanner) { g.connect(AU.master); 
 function talkClip(n, st, len, rate = 1) { const b = VO[n]; if (!AC || !b || !AU.master) return null; const s = AC.createBufferSource(), f = AC.createBiquadFilter(), g = AC.createGain(); s.buffer = b; s.playbackRate.value = rate; f.type = "lowpass"; f.frequency.value = 9000; g.gain.value = 0; s.connect(f); f.connect(g); const q = toMaster(g, 0); s.start(AC.currentTime, st, len); return { set: (v, p, far) => { const t = AC.currentTime; g.gain.setTargetAtTime(v, t, .07); if (q) q.pan.setTargetAtTime(p, t, .1); f.frequency.setTargetAtTime(lerp(9000, 1800, far), t, .1); }, stop: () => { const t = AC.currentTime; g.gain.setTargetAtTime(0, t, .07); try { s.stop(t + .4); } catch (e) { } } }; }
 /* ears under water: diving, held down, or the camera is below the surface */
 const headUnder = () => !G.title && (cam.under || G.state === "PADDLE" && (P.dive > .3 && P.dive < diveTime(P.dq) - .35 || !!P.under || !!P.wm));
+/* what the others say. HUSH = switched off with the button at the top left */
+let HUSH = false; const oClip = (...a) => HUSH || clip(...a), oTalk = (...a) => HUSH ? null : talkClip(...a);
 /* which clip for which situation */
 const SAY = { call: ["heymywave", "left1", "mywave", "mine", "yoyo", "left2"], angry: ["outoftheway", "heyhey", "nono", "hey"], sorry: ["sorry", "sorrybro"], me: ["hey", "heyhey", "mywave", "outoftheway", "nono"], woo: ["woo"], happy: ["c_yippie", "c_woohoo"] };
 /* angry men, everyone in his own language. drop = you are in his way on the wave, hit = you ran into him, pal = his friends */

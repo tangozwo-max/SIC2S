@@ -106,7 +106,7 @@ function render() {
   const fov = asp < 1 ? Math.min(1.5, cam.fov * 1.35) : cam.fov; VP = M4.mul(M4.persp(fov, asp, .2, 9500), L.m); cam.under = cam.eye[1] < seaY(cam.eye[0], cam.eye[2]) - .05;
   gl.viewport(0, 0, RW, RH); gl.clearColor(0, 0, 0, 0); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT); gl.enable(gl.DEPTH_TEST); gl.depthFunc(gl.LEQUAL); gl.disable(gl.BLEND); gl.activeTexture(gl.TEXTURE0); gl.bindTexture(gl.TEXTURE_2D, TEX_A); gl.activeTexture(gl.TEXTURE1); gl.bindTexture(gl.TEXTURE_2D, TEX_B);
   gl.useProgram(pObj); common(pObj); gl.uniform4fv(pObj.u("uRf"), REEFS); const I = M4.basis([1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, 0]);
-  gl.uniformMatrix4fv(pObj.u("uM"), false, I); gl.uniform1f(pObj.u("uTer"), 1); gl.uniform1f(pObj.u("uShade"), 1); gl.bindVertexArray(terrain.vao); gl.drawElements(gl.TRIANGLES, terrain.n, gl.UNSIGNED_INT, 0); drawObj(props, props.n, I, 0);
+  gl.uniformMatrix4fv(pObj.u("uM"), false, I); gl.uniform1f(pObj.u("uTer"), 1); gl.uniform1f(pObj.u("uShade"), 1); gl.bindVertexArray(terrain.vao); gl.drawElements(gl.TRIANGLES, terrain.n, gl.UNSIGNED_INT, 0); drawObj(props, props.n, I, 0); ARENA.draw();
   drawActors(); drawCrowd(); seeThrough(null); drawBirds(); drawDolphins(); drawBoulders(); drawRocks(); drawSeabed();
   // sea
   gl.useProgram(pSea); common(pSea); const A = [], B = [], WC = [], WF = []; let foc = null, fd = 1e9; const px = actor.pos[0], pz = G.menu ? LINEUP_Z + 12 : actor.pos[2];

@@ -70,11 +70,11 @@ function makeCoach() { const x = peakX() + D.dir * rnd(14, 17), z = LINEUP_Z - r
 const coachVol = (c, v, r) => { const d = Math.hypot(c.x - actor.pos[0], c.z - actor.pos[2]); return [d > 75 ? 0 : v / (1 + Math.pow(d / r, 2)), panOf(c.pos), clamp(d / 90, 0, 1)]; }, coachNear = c => Math.hypot(c.x - actor.pos[0], c.z - actor.pos[2]) < 60 && c.under < .3;
 function coachNo(c) { if (coachNear(c)) UI.speak(COACH.no[c.km++ % COACH.no.length], c); }
 function coachHush(c) { for (const k of [c.cl, c.les]) if (k && k.src) k.src.stop(); if (c.les) { c.lesT = rnd(12, 28); c.li = Math.max(0, c.les.i); } c.cl = c.les = null; }
-function coachCheer(c, s) { coachHush(c); const [n, txt] = COACH.go[c.kn++ % 2]; c.at = s; c.cl = { s, t: 0, len: VOICES[n].s, txt, i: 0, src: talkClip(n, 0, VOICES[n].s) }; }
+function coachCheer(c, s) { coachHush(c); const [n, txt] = COACH.go[c.kn++ % 2]; c.at = s; c.cl = { s, t: 0, len: VOICES[n].s, txt, i: 0, src: oTalk(n, 0, VOICES[n].s) }; }
 /* he explains something: he looks at one student after the other, they look at him */
 function coachLesson(c, dt) {
   const L = crowd.filter(s => s.stu && s.st === "SIT" && s.sit > .9 && s.pos && Math.hypot(s.x - c.x, s.z - c.z) < 9), ok = calm(c) && c.sit > .95 && L.length; let k = c.les;
-  if (!k) { c.lesT -= dt; if (c.lesT <= 0 && ok && setIn(c) > 4 && !CHAT && !TALKS.length && !c.cl && c.sad <= 0 && coachNear(c)) { const V0 = VOICES.co_chat, t0 = c.li ? V0.g[c.li % V0.g.length][0] - .05 : 0; /* goes on where he was interrupted */ k = c.les = { t: t0, i: -1, src: talkClip("co_chat", t0, V0.s - t0) }; talkT = Math.max(talkT, 26); } else return null; }
+  if (!k) { c.lesT -= dt; if (c.lesT <= 0 && ok && setIn(c) > 4 && !CHAT && !TALKS.length && !c.cl && c.sad <= 0 && coachNear(c)) { const V0 = VOICES.co_chat, t0 = c.li ? V0.g[c.li % V0.g.length][0] - .05 : 0; /* goes on where he was interrupted */ k = c.les = { t: t0, i: -1, src: oTalk("co_chat", t0, V0.s - t0) }; talkT = Math.max(talkT, 26); } else return null; }
   k.t += dt; if (!ok || CHAT) k.bye = 1; const g = VOICES.co_chat.g; let on = 0; for (let i = 0; i < g.length; i++) if (k.t >= g[i][0] && k.t < g[i][0] + g[i][1]) { on = 1; if (k.i !== i) { if (k.bye && k.i >= 0) { k.i = i; coachHush(c); return null; } k.i = i; k.to = L[i % L.length]; c.tkP = i % 2; } } // interrupted: he finishes the sentence
   if (k.t > VOICES.co_chat.s || !L.length && k.bye) { coachHush(c); c.li = 0; c.lesT = rnd(50, 95); return null; }
   if (k.src) k.src.set(...coachVol(c, .75, 8)); for (const s of L) { s.hear = c; s.wait = Math.max(s.wait, 1.5); s.tip = Math.max(s.tip, 2); } return { on, to: k.to && k.to.pos ? k.to : L[0] };
@@ -117,7 +117,7 @@ function updateStudent(n, dt) {
       if (f && f.w === w && f.f < .4) { if (Math.cos(n.psi) < -.5) stuSurf(n, w, false); else { n.want = null; freeBoard(n); n.bd.t = 0; n.w0 = w; stuGo(n, "DITCH"); } return; }
       if (d < faceW(q) * .62 && d > 0) { if (q.st > .55 && Math.cos(n.psi) < -.5 && n.v > .9) { stuSurf(n, w, true); return; } } if (d < -1.5) { n.want = null; stuGo(n, "OUT"); n.wait = 3; return; } // it rolled through under him
     }
-    n.psi = wrapPi(n.psi + clamp(wrapPi(tx - n.psi) * 1.6, -turn, turn) * dt); n.v = damp(n.v, sp, 1.4, dt); n.x += Math.sin(n.psi) * n.v * dt; n.z -= Math.cos(n.psi) * n.v * dt; n.sit = clamp(n.sit + (n.st === "SIT" && n.t > .4 ? 1 / 2.4 : -1.1) * dt, 0, 1); n.pad = damp(n.pad || 0, sp > .3 && n.sit < .1 ? 1 : 0, 5, dt); n.ph += dt * (go ? 7.5 : 3.4) * n.pad;
+    { const m = Math.min(turn, 1.35); n.om = damp(n.om || 0, clamp(wrapPi(tx - n.psi) * 1.5, -m, m), 4.5, dt); n.psi = wrapPi(n.psi + n.om * dt); } n.v = damp(n.v, sp, 1.4, dt); n.x += Math.sin(n.psi) * n.v * dt; n.z -= Math.cos(n.psi) * n.v * dt; n.sit = clamp(n.sit + (n.st === "SIT" && n.t > .4 ? 1 / 2.4 : -1.1) * dt, 0, 1); n.pad = damp(n.pad || 0, sp > .3 && n.sit < .1 ? 1 : 0, 5, dt); n.ph += dt * (go ? 7.5 : 3.4) * n.pad;
     if (G.state === "PADDLE") { const dx = n.x - P.x, dz = n.z - P.z, d = Math.hypot(dx, dz) || 1; if (d < 1.7) { n.x += dx / d * (1.7 - d) * Math.min(1, dt * 4); n.z += dz / d * (1.7 - d) * Math.min(1, dt * 4); } }
     stuFloat(n, .06 * (1 - n.sit), .09 * Math.sin(n.t * 2.1) * (1 - .55 * n.sit), dt); return;
   }
