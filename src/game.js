@@ -128,7 +128,7 @@ function impactCheck(dt) {
   P.uhT -= dt; if (P.uhT > 0 || P.held > 0 || busy() || P.foamW) return; const S = SPOTS[D.si];
   for (const w of waves) {
     if (w.broken || w.base * w.dec / D.H * SW.ft < 6 || P.z < w.bz + 1) continue; const T = (P.z - crestZ(w, P.x)) / D.c; if (T < 1.6 || T > 6) continue; const px = w.px === undefined ? S.x : w.px, Tb = (w.bz - crestZ(w, px)) / D.c, run = Math.max(0, T - Tb) * D.Vp, off = Math.min(Math.abs(Math.abs(P.x - px) - run), Math.abs(P.x - px) < 10 && Math.abs(T - Tb) * D.c < 10 ? 0 : 99);
-    if (off < 10 && T > Tb - 10 / D.c) { P.uhT = 22; P.uhN = (P.uhN + 1 + Math.floor(Math.random() * (UHOH.length - 1))) % UHOH.length; const n = UHOH[P.uhN]; UI.speak(VOICES[n].t); clip(n, .9); return; }
+    if (off < 10 && T > Tb - 10 / D.c) { P.uhT = 22; P.uhN = (P.uhN + 1 + Math.floor(Math.random() * (UHOH.length - 1))) % UHOH.length; const n = UHOH[P.uhN]; UI.speak(VOICES[n].t); clip(n, .45, 1, 0, .25); return; }
   }
 }
 /* out of breath: heavy breathing until recovered */
