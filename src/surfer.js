@@ -91,8 +91,20 @@ const SIT_T = 1.6, SIT_K = (() => {
 })();
 function poseSitUp(pr, st, u) { if (u >= 1) return st; let a = pr, t0 = 0; for (const [t, k] of SIT_K) { if (u < t) return blendPose(a, k, ss(0, 1, (u - t0) / (t - t0))); a = k; t0 = t; } return blendPose(a, st, ss(0, 1, (u - t0) / (1 - t0))); }
 const sitF = u => ss(.30, .88, u), sitPitch = u => -.025 * ss(.12, .36, u) * ss(.62, .42, u) + .07 * ss(.55, .80, u) * ss(1, .84, u); // how far the weight has moved back; the nose first dips, then comes up
-/* frog leap from sitting to lying: hands on the deck, body shoots forward, legs whip out behind */
-const poseLeap = () => ({ pel: [0, .40, -.30], hipAx: [1, 0, 0], che: [0, .56, .15], shAx: [1, 0, 0], sp: [0, -.03, 0], head: [0, .73, .32], look: [0, 0, 1], haL: [.24, .08, .30], haR: [-.24, .08, .30], ftL: [.26, .06, -1.02], ftR: [-.26, .06, -1.02], knL: [.5, -1, .3], knR: [-.5, -1, .3], elL: [1, .1, -.5], elR: [-1, .1, -.5], toL: [.1, -.1, -1], toR: [-.1, -.1, -1] });
+/* From sitting to paddling, the way he describes it. u = 0..1, p = the sitting pose, everything in board axes:
+   she reaches forward and grabs both rails far up - pulls with her weight back, the tail goes down under water, a little diagonal - lets go, the board pops up and shoots forward - she catches it, lies on it - both legs kick once like a frog - and paddles away with that speed */
+const leapPull = u => ss(.07, .27, u) * (1 - ss(.31, .43, u)), leapPop = u => ss(.33, .47, u) * (1 - ss(.55, .97, u));
+function poseLeap(p, pr, u) {
+  const tip = (q, a) => { const c = Math.cos(a), s = Math.sin(a), r = v => { const y = v[1] - q.pel[1], z = v[2] - q.pel[2]; return [v[0], q.pel[1] + y * c - z * s, q.pel[2] + z * c + y * s]; }; return Object.assign({}, q, { che: r(q.che), head: r(q.head) }); }, sym = (o, x) => Object.assign({}, o, { haR: [-o.haL[0], o.haL[1], o.haL[2]], elR: [-o.elL[0], o.elL[1], o.elL[2]], ftR: [-o.ftL[0], o.ftL[1], o.ftL[2] + (x || 0)], knR: [-o.knL[0], o.knL[1], o.knL[2]], toR: [-o.toL[0], o.toL[1], o.toL[2]] });
+  const a = tip(p, .52 * ss(0, .10, u) * (1 - ss(.10, .24, u)) + .10 * leapPull(u)), g = ss(.01, .09, u) * (1 - ss(.30, .36, u)), hz = lerp(.30, .23, leapPull(u)), free = ss(.30, .37, u); // free: the hands are off, a little above the board
+  a.haL = V.lerp(V.lerp(p.haL, [.27, .30, .26], free), [.243, .070, hz], g); a.haR = V.lerp(V.lerp(p.haR, [-.27, .30, .26], free), [-.243, .070, hz], g); a.elL = V.lerp(p.elL, [.9, -.1, -.4], g); a.elR = V.lerp(p.elR, [-.9, -.1, -.4], g);
+  const b = { hipAx: [1, 0, 0], shAx: [1, 0, 0], look: [0, .02, 1], elL: [1, .1, -.5] };
+  const grab = sym(Object.assign({}, b, { pel: [0, .245, -.52], che: [0, .465, -.12], sp: [0, -.03, .02], head: [0, .66, -.01], haL: [.243, .070, .19], ftL: [.33, -.13, -.86], knL: V.norm([1, -.25, .55]), toL: V.norm([.75, -.2, -.6]) }));
+  const cock = sym(Object.assign({}, b, { pel: [0, .200, -.36], che: [0, .375, .06], sp: [0, -.07, .02], head: [0, .565, .19], haL: [.243, .070, .25], ftL: [.30, -.08, -.80], knL: V.norm([1, -.35, .35]), toL: V.norm([.9, -.1, -.45]) })); // legs drawn up, knees out
+  const wide = sym(Object.assign({}, cock, { pel: [0, .190, -.28], che: [0, .36, .13], head: [0, .55, .27], ftL: [.42, -.10, -1.02], knL: V.norm([.8, -.8, .1]), toL: V.norm([.7, 0, -.8]) })); // and pushed out and together
+  const shut = sym(Object.assign({}, wide, { pel: [0, .180, -.22], che: [0, .35, .19], head: [0, .53, .33], haL: [.25, .08, .31], ftL: [.07, .02, -1.10], knL: V.norm([.2, -1, 0]), toL: [.03, -.05, -1] }));
+  const K = [[.37, a], [.50, grab], [.60, cock], [.68, wide], [.77, shut], [1, pr]]; if (u <= K[0][0]) return a; let i = 0; while (i < K.length - 2 && u > K[i + 1][0]) i++; return blendPose(K[i][1], K[i + 1][1], ss(0, 1, (u - K[i][0]) / (K[i + 1][0] - K[i][0])));
+}
 /* Back foot on the tail pad, square across the board, front foot in the middle.
    Riding stance. u = "up" for the body in board space, c = crouch 0 (nearly upright) .. 1 (deep), tw = chest turned (+ = to the left), arms 0..1 = how high the arms are held, tube 0..1.
    o = {lead: where the front arm and the eyes already point, hip: how far the hips have followed, eF eB: arm height front/back, aF aB: arm direction, rF rB: how far the arms are stretched, lean, wide,
@@ -111,6 +123,20 @@ function poseStand(u, c, tw, arms, tube, t, o = {}) {
 }
 /* Weight on the front foot, for speed (arrow up), from photos of surfers racing through the tube: folded up small, hips and chest over the front foot, that shin upright, the back knee dropped in towards the front foot, hands low ahead of the knee.
    grab 0..1 = backside in the tube: the back hand holds the outer rail, the front arm points into the wall with the elbow up */
+/* Backside in the barrel, after his two stills: A sitting deep on the back heel, chest up, the front arm points straight at the way out - B folded over the front knee, the front hand low ahead. The other hand holds the rail all the time. With little room under the lip she stays more bent. hi 0..1 = room */
+function tubeBack(o, p, k, dt, hi) {
+  tubeTime(o, k, dt); const q = o.taK, A = { pel: [.10, .265, -.03], che: V.lerp([-.03, .545, .25], [.02, .61, .19], hi), shAx: V.norm([.82, .08, .54]), hipAx: V.norm([.55, .03, .83]), sp: [.02, .03, -.02], look: V.norm([-.05, -.06, 1]), ftL: [.0, .068, .33], ftR: [.05, .07, -.51], knL: V.norm([-.55, .3, .85]), knR: V.norm([-.80, -.05, .66]), toL: [-.89, 0, .43], toR: V.norm([-.97, 0, .10]) };
+  A.head = V.add(A.che, V.lerp([.0, .15, .10], [.05, .17, .05], hi)); const sA = V.mad(A.che, A.shAx, .16), sB = V.mad(p.che, p.shAx, .16); A.haL = V.mad(sA, V.norm([-.06, -.10, .99]), .52); A.elL = [.6, -.6, -.2]; A.haR = [-.232, .055, .08]; A.elR = V.norm([-.7, .2, -.6]);
+  const B = { haL: V.mad(sB, V.norm([.02, -.46, .88]), .48), elL: V.norm([.6, -.5, -.3]), haR: [-.232, .055, .08] };
+  return blendPose(p, blendPose(Object.assign({}, p, B), Object.assign({}, p, A), q), k);
+}
+function tubeTime(o, k, dt) { if (o.taN === undefined || k < .05) { o.taN = G.t + rnd(1.2, 2.2); o.taG = o.taG === undefined ? Math.random() < .5 ? 1 : 0 : o.taG; } if (G.t > o.taN) { o.taN = G.t + rnd(1.5, 2.8); o.taG = o.taG ? 0 : 1; } o.taK = damp(o.taK === undefined ? o.taG : o.taK, o.taG, 3.2, dt); }
+/* Frontside in the barrel, after Alessandro's two stills: the front hand stays down at the rail, the back arm either points ahead to the way out or is stretched out behind. She changes slowly from one to the other. o keeps where the arm is, k = how much */
+function tubeArms(o, p, k, dt) {
+  tubeTime(o, k, dt);
+  const q = o.taK, s = V.mad(p.che, p.shAx, -.16), A = V.norm([-.26, -.22, .86]), B = V.norm([-.30, -.12, -.93]), d = V.norm(V.add(V.lerp(A, B, q), [-.95 * Math.sin(Math.PI * clamp(q, 0, 1)), 0, 0])), hL = [.215, .085, clamp(p.che[2] + .12, .10, .34)];
+  return blendPose(p, Object.assign({}, p, { haR: V.mad(s, d, lerp(.50, .53, q)), elR: V.norm(V.lerp([-.5, -.8, -.1], [-.4, .7, .2], q)), haL: hL, elL: V.norm([.7, .2, -.6]) }), k);
+}
 /* lo 0..1 = inside the barrel: as small as she can get, chest on the front knee */
 function poseDrive(u, b, grab, t, lo = 0) {
   const f = V.norm(V.sub([0, 0, 1], V.mul(u, u[2]))), l = V.cross(u, f), at = (o, x, y, z) => V.add(o, V.add(V.add(V.mul(l, x), V.mul(u, y)), V.mul(f, z))), br = .010 * Math.sin(t * 2.6), O = [.03, .07, -.03]; // x = to the heels, y = up, z = to the nose
@@ -218,6 +244,8 @@ function poseBackSit(u, b) {
   const f = V.norm(V.sub([0, 0, 1], V.mul(u, u[2]))), l = V.cross(u, f), d = (x, y, z) => V.norm(V.add(V.add(V.mul(l, x), V.mul(u, y)), V.mul(f, z))), pel = V.add([0, .07, -.12], V.add(V.mul(l, .20), V.mul(u, .56))), che = V.mad(pel, d(-.72, .48, .40), .47), cL = d(-.05, .30, .95), sL = V.mad(che, cL, .175), sR = V.mad(che, cL, -.175);
   return Object.assign({}, b, { pel, hipAx: d(.10, 0, .99), che, shAx: cL, sp: V.mul(d(.3, .9, 0), .06), head: V.mad(che, d(-.74, .20, .42), .19), look: d(-.60, -.72, .34), haL: V.mad(sL, d(-.30, -.38, .86), .37), elL: d(.1, 1, .5), haR: V.mad(sR, d(-.52, -.80, .34), .54), elR: d(-.2, .2, -1), knL: d(-.80, .40, .45), knR: d(-.80, .40, .10) });
 }
+/* The backside snap when the tail is kicked round, after his still 6: she stays low, sits right over the folded front leg, the back leg is pushed through nearly straight, the front hand down at the rail, the back arm up ahead */
+function poseBackKick(b, t) { const y = .008 * Math.sin(t * 11); return Object.assign({}, b, { pel: [-.04, .29 + y, .01], hipAx: V.norm([.45, .16, .86]), che: [.05, .635 + y, .16], shAx: V.norm([.50, -.42, .66]), sp: [-.02, .05, -.03], head: [.08, .775 + y, .27], haL: [.20, .085, .33], elL: V.norm([.8, .2, -.4]), haR: [-.31, .80 + y, .37], elR: V.norm([-.7, -.5, -.3]), ftR: [.055, .078, -.67], knL: V.norm([-.72, .42, .72]), knR: V.norm([-.75, .10, .55]), toL: [-.93, 0, .36], toR: V.norm([-.96, 0, -.20]) }); }
 /* On the nose of a longboard, origin = where the feet are. k = 0 hang five (one foot at the tip) .. 1 hang ten (both), standing tall, slightly arched, arms low and quiet */
 function poseNose(k, t) {
   const s = .03 * Math.sin(t * 1.3), b = .025 * Math.sin(t * 1.9 + 1), bk = lerp(-.40, -.02, k); return { pel: [s, .845 - .05 * (1 - k), lerp(-.21, -.10, k)], hipAx: V.norm([1, 0, lerp(-.55, -.08, k)]), che: [s * 1.6, 1.30 - .05 * (1 - k), lerp(-.25, -.17, k)], shAx: V.norm([1, 0, lerp(-.35, -.05, k)]), sp: [0, 0, .035], head: [s * 1.8, 1.49 - .05 * (1 - k), lerp(-.20, -.12, k)], look: [0, -.12, 1],
@@ -238,7 +266,7 @@ function smoothDive(p, dt, out) { const s = P.sm; if (!s || G.t - s.t > .05) { P
 function diveKey(e, q, stuck) { // e = seconds since release
   const u = clamp(e / diveTime(q), 0, 1), a = loadKey(q, 1), top = diveDepth(q), lev = ss(.03, .27, u) * (1 - ss(.27, .56, u)), gl = ss(.27, .56, u) * (1 - ss(.72, 1, u));
   const r = { depth: curve([[0, a.depth], [.18, lerp(a.depth, top, .55)], [.40, top], [.60, top * .93], [.80, top * .46], [.93, top * .10], [1, .05]], u), push: 1 - ss(.27, .58, u), kick: lerp(q, 1, ss(0, .22, u)) * (1 - ss(.27, .60, u)), tail: lev, flat: 0, lev, gl, up: ss(.46, .78, u), hd: 1 - ss(0, .12, u) };
-  r.pitch = curve([[0, a.pitch], [.09, a.pitch - .13 - .08 * (1 - q)], [.33, .0], [.52, .15], [.71, .40 + .24 * q], [.88, .14], [1, .03]], u);
+  r.u = u; r.pitch = curve([[0, a.pitch], [.09, a.pitch - .13 - .08 * (1 - q)], [.33, .0], [.52, .15], [.71, .40 + .24 * q], [.88, .14], [1, .03]], u);
   if (stuck) { const k = ss(.62, 1, u); r.depth = stuck.depth * (1 - k); r.pitch = lerp(stuck.pitch, .03, ss(.62, .9, u)); r.kick = stuck.kick * (1 - k); r.push = lerp(stuck.push, 0, k); r.lev = r.gl = 0; } // nose was in the sand: just floats up from there
   return r;
 }
@@ -253,24 +281,29 @@ function poseDive(k, ph) {
   const kickP = Object.assign({}, pushP, { pel: [0, .51, -.31], ftR: kickFt, knR: V.cross([-1, 0, 0], kd), toR: V.norm(V.add(kd, [0, 0, -.25])), hipAx: [1, -.28, 0] });
   let p = blendPose(base, blendPose(pushP, kickP, k.kick), Math.max(k.push, k.kick * .9));
   if (k.lev > .01) { // the foot stamps on the pad: hips over it as high as they go, that leg long, arms still straight
-    const pel = [0, .70, -.44], kl = V.norm(toLocal(.62, -.78)), lv = Object.assign({}, pushP, { pel, hipAx: [1, -.26, 0], che: [0, .57, .02], sp: [0, .05, 0], head: [0, .53, .21], look: [0, -.12, 1], ftL: [.04, .085, -.70], knL: [.15, .1, 1], toL: [0, -.05, 1], ftR: add(pel, [-.10, 0, 0], V.mul(kl, .87)), knR: V.cross([-1, 0, 0], kl), toR: V.norm(V.add(kl, [0, 0, -.2])) }); p = blendPose(p, lv, k.lev);
+    const pel = [0, .655, -.52], kl = V.norm(toLocal(.62, -.78)), lv = Object.assign({}, pushP, { pel, hipAx: [1, -.26, 0], che: [0, .53, -.05], sp: [0, .05, 0], head: [0, .505, .14], look: [0, -.08, 1], ftL: [.04, .085, -.70], knL: [.15, .1, 1], toL: [0, -.05, 1], ftR: add(pel, [-.10, 0, 0], V.mul(kl, .87)), knR: V.cross([-1, 0, 0], kl), toR: V.norm(V.add(kl, [0, 0, -.2])) }); p = blendPose(p, lv, k.lev);
   }
-  if (k.gl > .01) { // gliding: hands on the rails next to the ribs, the body stretched out level above the board, legs trailing behind, eyes to the light. The board turns up between the hands, the body stays level
-    const up = k.up || 0, w = .03 * Math.sin(ph * 1.6), che = add([0, .08, .27], toLocal(lerp(.27, .33, up), lerp(-.04, -.10, up))), pel = V.add(che, toLocal(lerp(.02, -.09, up), -.47)), f = s => add(pel, [s * .085, 0, 0], toLocal(lerp(.20, .06, up) + s * .06 + w * s, -.86));
-    p = blendPose(p, Object.assign({}, base, { pel, hipAx: [1, 0, 0], che, shAx: [1, 0, 0], sp: toLocal(-.05, 0), head: V.add(che, toLocal(.15, .17)), look: toLocal(lerp(.05, .45, up), 1), haL: [.225, .075, .27], haR: [-.225, .075, .27], elL: [1, .35, -.7], elR: [-1, .35, -.7], ftL: f(1), ftR: f(-1), knL: toLocal(-1, .15), knR: toLocal(-1, .15), toL: toLocal(.05, -1), toR: toLocal(.05, -1) }), k.gl);
+  if (k.gl > .01) { // under the wave, after Alessandro's stills: she pulls herself flat onto the board, chest just above the deck, the arms stretched out ahead to the rails, the legs trail behind with the knees a little bent. Towards the surface she slides forward again
+    const u = k.u === undefined ? .6 : k.u, w = .025 * Math.sin(ph * 1.6), z = lerp(.02, .24, ss(.66, .96, u)), y = .03 * ss(.50, .62, u) * ss(.92, .74, u), che = [0, .195 + y, z], pel = [0, .235 + y * .5, z - .465], f = s => [s * .09, .50 - .16 * ss(.70, .95, u) + s * .05 + w * s, pel[2] - lerp(.62, .76, ss(.70, .95, u))];
+    p = blendPose(p, Object.assign({}, base, { pel, hipAx: [1, .03 * Math.sin(ph), 0], che, shAx: [1, 0, 0], sp: [0, -.03, 0], head: [0, .325 + y, z + .185], look: toLocal(lerp(.06, .45, k.up || 0), 1), haL: [.205, .075, z + .36], haR: [-.205, .075, z + .39], elL: [1, .15, -.35], elR: [-1, .15, -.35], ftL: f(1), ftR: f(-1), knL: [.25, -1, .2], knR: [-.25, -1, .2], toL: V.norm([0, .45, -1]), toR: V.norm([0, .45, -1]) }), k.gl);
   }
-  if (k.hd > .01) { const hd = k.hd, up = toLocal(.10, 0), che = V.add(p.che, V.mul(up, .35 * hd)); p = Object.assign({}, p, { che, head: V.lerp(p.head, V.add(che, toLocal(.185, .085)), hd), look: V.norm(V.lerp(p.look, toLocal(-.36, .93), hd)) }); } // head up, face a little down, eyes over the water at the wave
+  if (k.hd > .01) { const hd = k.hd, up = toLocal(.10, 0), che = V.add(p.che, V.mul(up, .35 * hd)); p = Object.assign({}, p, { che, head: V.lerp(p.head, V.add(che, toLocal(.185, .085)), hd), look: V.norm(V.lerp(p.look, toLocal(.06, .97), hd)) }); } // head up, face a little down, eyes over the water at the wave
   return p;
 }
 /* cobra: hands flat on the deck next to the ribs, arms pushed out, chest up, hips and legs still on the board. k = 0 flat .. 1 arms straight, ready to jump up */
-function poseCobra(k, t) {
+function poseCobra(k, t, dir = 0) { // after his still: arms long, chest right up, hips and legs stay flat on the board, eyes down the line
   const a = poseProne(0, 0), br = .008 * Math.sin(t * 9) * k; // the arms tremble a little under the load
-  return blendPose(a, Object.assign({}, a, { pel: [0, .180, -.24], che: [0, .605 + br, .125], sp: [0, -.105, .035], shAx: [1, 0, 0], head: [0, .805 + br, .215], look: [0, -.06, 1], haL: [.215, .082, .19], haR: [-.215, .082, .19], elL: [.8, 0, -.8], elR: [-.8, 0, -.8], ftL: [.10, .40 + .02 * Math.sin(t * 5), -.93], ftR: [-.07, .33 - .02 * Math.sin(t * 5), -.98], knL: [.1, -1, -.2], knR: [-.1, -1, -.2], toL: [.08, .52, -1.05], toR: [-.05, .45, -1.11] }), ss(0, 1, k));
+  return lookLine(blendPose(a, Object.assign({}, a, { pel: [0, .172, -.215], che: [0, .555 + br, .055], sp: [0, -.10, .05], shAx: [1, 0, -.10 * dir], head: [0, .765 + br, .115], look: [0, -.02, 1], haL: [.205, .082, .30], haR: [-.205, .082, .30], elL: [.8, 0, -.8], elR: [-.8, 0, -.8] }), ss(0, .75, k)), dir, .75 + .25 * k);
 }
-function posePopup(u, up) { // u 0..1: push, swing feet through, stand
-  const a = poseProne(0, 0), push = Object.assign({}, a, { pel: [0, .22, -.26], che: [0, .55, .12], sp: [0, -.09, .04], head: [0, .76, .22], haL: [.25, .08, .22], haR: [-.25, .08, .22], elL: [1, 0, -.6], elR: [-1, 0, -.6] });
-  const st = poseStand(up, .95, 0, .3, 0, 0), tuck = Object.assign({}, st, { pel: [-.02, .50, -.22], sp: [0, .03, 0], che: [0, .58, .15], head: [0, .72, .31], haL: [.24, .08, .30], haR: [-.24, .08, .22], hipAx: V.norm([.8, 0, .6]), shAx: [1, 0, .2] });
-  return u < .3 ? blendPose(a, push, ss(0, .3, u)) : u < .62 ? blendPose(push, tuck, ss(.3, .62, u)) : blendPose(tuck, st, ss(.62, 1, u));
+/* head turned to where the wave runs: left on a left, right on a right, a little up the face */
+function lookLine(p, dir, k) { if (!dir || k < .01) return p; const y = p.look, n = V.norm([dir * .66, .17, .74]); return Object.assign({}, p, { look: V.norm(V.lerp(y, n, k)), head: V.add(p.head, [dir * .012 * k, 0, 0]) }); }
+function posePopup(u, up, dir = 0) { // u 0..1: 0 - .28 push up to the cobra, - .54 the hips drive up over the hands, - .80 the legs come through under the body, - 1 stand
+  const a = poseProne(0, 0), push = poseCobra(1, 0), st = poseStand(up, .95, 0, .3, 0, 0);
+  const pike = Object.assign({}, push, { pel: [0, .635, -.29], hipAx: V.norm([1, 0, .15]), che: [0, .575, .155], shAx: [1, 0, .05], sp: [0, .055, 0], head: [0, .70, .325], look: [0, -.10, 1], haL: [.235, .08, .27], haR: [-.235, .08, .25], elL: [1, 0, -.5], elR: [-1, 0, -.5], ftL: [.07, .20, -.66], ftR: [-.05, .12, -.94], knL: [.15, -.35, 1], knR: [-.1, -.45, 1], toL: [0, -.95, .1], toR: [0, -.95, -.2] });
+  const tuck = Object.assign({}, st, { pel: [-.02, .51, -.22], sp: [0, .03, 0], che: [0, .59, .15], head: [0, .73, .31], haL: [.24, .08, .29], haR: [-.24, .08, .22], hipAx: V.norm([.8, 0, .6]), shAx: [1, 0, .2] });
+  let p = u < .28 ? blendPose(a, push, ss(0, .28, u)) : u < .54 ? blendPose(push, pike, ss(.28, .54, u)) : u < .80 ? blendPose(pike, tuck, ss(.54, .80, u)) : blendPose(tuck, st, ss(.80, 1, u));
+  if (u > .54 && u < .80) { const h = .07 * Math.sin(Math.PI * (u - .54) / .26); p = Object.assign({}, p, { ftL: V.add(p.ftL, [0, h, 0]), ftR: V.add(p.ftR, [0, h * .6, 0]) }); } // the feet are carried through, not dragged over the deck
+  return lookLine(p, dir, lerp(1, .55, ss(.7, 1, u)));
 }
 /* feet first, straight as a pencil: hands beside the hips, toes pointed, to get as deep as possible */
 const posePencil = () => ({ pel: [0, -.55, 0], hipAx: [1, 0, 0], che: [0, -.08, 0], shAx: [1, 0, 0], sp: [0, 0, 0], head: [0, .12, .03], look: [0, .02, 1], haL: [.205, -.62, .03], haR: [-.205, -.62, .03], ftL: [.055, -1.47, .0], ftR: [-.055, -1.47, -.02], knL: [.05, 0, 1], knR: [-.05, 0, 1], elL: [.7, 0, -1], elR: [-.7, 0, -1], toL: [.02, -.95, .3], toR: [-.02, -.95, .3] });
