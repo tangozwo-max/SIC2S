@@ -27,7 +27,7 @@ function arrowStep(o) { // the four arrows: up to two at a time, SPRINT and SNAP
   const k = o.on && o.m > .28, x = k ? o.x : 0, y = k ? o.y : 0; inp.l = x < -.38 ? 1 : 0; inp.r = x > .38 ? 1 : 0; inp.u = y > .38 ? 1 : 0; inp.d = y < -.38 || o.sn && G.state === "RIDE" ? 1 : 0; inp.q = o.run && G.state !== "RIDE" ? 1 : 0; if (inp.q && G.state !== "RIDE") inp.u = 1; o.was = 1;
 }
 function dialStep(dt = STEP) {
-  if (!TOUCH || G.auto || G.title) return; const o = dial, wa = CTL === 0 && G.state === "RIDE" ? waveA(dt) : 0; if (CTL === 1) { arrowStep(o); return; } if (!o.on) { if (o.was) { o.was = o.spin = 0; inp.l = inp.r = inp.u = inp.d = inp.q = 0; } return; }
+  if (!TOUCH || G.auto || G.title) return; const o = dial, wa = CTL === 0 && G.state === "RIDE" ? waveA(dt) : 0; if (CTL === 1) { arrowStep(o); return; } if (!o.on && o.run && (G.state === "PADDLE" || G.state === "WALK")) { inp.u = inp.q = o.was = 1; return; } if (!o.on) { if (o.was) { o.was = o.spin = 0; inp.l = inp.r = inp.u = inp.d = inp.q = 0; } return; }
   o.was = 1; inp.l = inp.r = inp.u = inp.d = inp.q = 0; if (o.m < .22) { o.spin = 0; return; }
   if (G.state === "RIDE" && R) {
     const st0 = v => { const st = clamp(v, -1, 1); if (st * D.dir > 0) inp.l = Math.abs(st); else inp.r = Math.abs(st); }; if (R.air || R.flo) { if (Math.abs(o.y) > .3) st0(o.y * 1.4); return; }
@@ -37,12 +37,12 @@ function dialStep(dt = STEP) {
     return;
   }
   if (G.state !== "PADDLE" && G.state !== "WALK") return; const s = Math.atan2(o.x, o.y), go = o.m > .5 ? 1 : 0; const turn = (e, k) => { const t = clamp(e * k, -1, 1); if (t > 0) inp.r = t; else inp.l = -t; };
-  if (P.wm) { inp.u = 1; return; } if (P.under) { const e = wrapPi(s - P.under.a); turn(e, 1.6); if (Math.abs(e) < 1.2) { inp.u = go; inp.q = o.ring; } return; } // under water you see her from the side
+  const spr = o.ring || o.run ? 1 : 0; if (P.wm) { inp.u = 1; return; } if (P.under) { const e = wrapPi(s - P.under.a); turn(e, 1.6); if (Math.abs(e) < 1.2) { inp.u = go; inp.q = spr; } return; } // under water you see her from the side
   if (P.foamW) { turn(o.x, 1.2); if (o.y > .75 && go) inp.d = 1; return; }
   const to = wrapPi(camYaw() + s), e = wrapPi(to - P.psi), E = Math.abs(e); o.to = to;
-  if (P.swim) { turn(e, 1.6); if (E < 1.2) { inp.u = go; inp.q = o.ring; } if (!P.loose && Math.abs(wrapPi(Math.atan2(P.bx - P.x, P.z - P.bz) - to)) < .7) inp.d = 1; return; } // towards the board: she pulls the leash as well
-  if (G.state === "WALK") { turn(e, 2.2); if (E < 1.6) { inp.u = go; inp.q = o.ring; } return; }
-  if (P.sit > .5 && E > .5 || E > 1.9 || o.spin && E > .35) { o.spin = 1; inp.d = 1; turn(e, 3); } else { o.spin = 0; if (E > .04) turn(e, 1.8); inp.u = go; inp.q = o.ring; } // far round: she sits back and spins the board
+  if (P.swim) { turn(e, 1.6); if (E < 1.2) { inp.u = go; inp.q = spr; } if (!P.loose && Math.abs(wrapPi(Math.atan2(P.bx - P.x, P.z - P.bz) - to)) < .7) inp.d = 1; return; } // towards the board: she pulls the leash as well
+  if (G.state === "WALK") { turn(e, 2.2); if (E < 1.6) { inp.u = go; inp.q = spr; } return; }
+  if (P.sit > .5 && E > .5 || E > 1.9 || o.spin && E > .35) { o.spin = 1; inp.d = 1; turn(e, 3); } else { o.spin = 0; if (E > .04) turn(e, 1.8); inp.u = go; inp.q = spr; } // far round: she sits back and spins the board
 }
 const press = () => { inp.act = 1; inp.actT = 0; onAct(); }, release = () => { inp.act = 0; };
 const isPlay = () => G.state !== "TITLE" && G.state !== "END";
@@ -97,14 +97,17 @@ function onAct() {
 }
 /* the wave has the surfer: he slides down the face on his belly until he stands up */
 /* call out. Somebody in front of you on your wave looks round, says sorry and leaves it. Whoever is deeper than you has priority and shouts back */
+/* somebody surfs in front of you on your wave (a friend, too) */
+const inFront = () => !!R && (crowd.some(n => n.w === R.w && n.dir === D.dir && n.st === "RIDE" && !n.out && ahead(n) > 0 && ahead(n) < 45) || !!(FR.ride && FR.pos && FR.ride.w === R.w && FR.ride.dir === D.dir && D.dir * (FR.pos[0] - R.x) > 0));
 function shout() {
   if (canClaim()) { claim(); return; }
+  if (G.state === "RIDE" && !inFront()) { if (G.t - (P.yT || -9) < 1.1) return; P.yT = G.t; const L = CHEER.f, n = L[shout.i = ((shout.i || 0) + 1) % L.length]; MP.ev({ k: "say", n }); UI.speak(VOICES[n].t); if (!clip(n, .85, rnd(.98, 1.06))) sfx.yell(1, .9); return; } // the wave is hers alone: yuhuu
   if (CHAT) { byeChat(); P.yT = G.t; return; } const cm = chatMate(); if (cm) { startChat(cm); P.yT = G.t; return; }
   if (G.t - (P.yT || -9) < 1.1 || P.wm || P.under || !(G.state === "RIDE" || G.state === "PADDLE" || G.state === "WALK")) return; P.yT = G.t; if (SCENE && G.state === "PADDLE") { const q = pickSay("sorry"); UI.speak(VOICES[q].t); if (!clip(q, 1)) sfx.yell(4, 1); SCENE.t += 14; return; } const s = pickSay("me"); MP.ev({ k: "say", n: s }); UI.speak(VOICES[s].t); if (!clip(s, 1.1)) sfx.yell(3, 1.05); crowdHears();
 }
 /* ---------------- claiming a wave ----------------
    At the end of the ride, when she runs out over the back, glides out in front of the wave or stands far out on the shoulder: both arms up, proud. Same button (and key F) as calling out */
-let CLAIM = null; const canClaim = () => !CLAIM && !G.auto && (G.state === "KICK" ? !!K && !K.lose && K.tl < 1.45 : G.state === "RIDE" && !!R && !R.prone && !R.air && !R.flo && !(R.sn > 0) && R.pop > 1 && R.t > 4 && R.tube < .3 && (R.run || R.p > 13));
+let CLAIM = null; const canClaim = () => !CLAIM && !G.auto && G.state === "KICK" && !!K && !K.lose && K.tl < 1.45;
 function claim() { CLAIM = { t: 0 }; if (K) K.cl = 1; const L = CHEER.f, n = L[claim.i = ((claim.i || 0) + 1) % L.length]; MP.ev({ k: "say", n }); UI.speak(VOICES[n].t); if (!clip(n, .9)) sfx.yell(1, .9); setTimeout(() => crowdCheers(), 500); }
 function claimStep(dt) {
   const q = CLAIM; q.t += dt; const lie = K && K.tl > 2.9; if (q.t > 2.6 || lie || G.state !== "KICK" && G.state !== "RIDE" || R && (R.prone || R.air)) { CLAIM = null; return; } if (!actor.pose || !actor.X) return;
@@ -367,10 +370,11 @@ function updateRide(dt) {
   if (!pr && BT.snap && !(R.sn > 0) && st < -.05 && R.m > .56 && R.v > 5 && (bf ? R.rl < -.30 && R.th > .15 && (R.thUp || 0) > (rad ? .5 : .78) : R.th > (rad ? .5 : .85)) && (!DIAL() || rad)) { R.sn = .7; R.snR = DIAL() ? 0 : rad; R.snP = 0; R.snH = R.th; R.snq = DIAL() ? null : { v: Math.max(R.th, R.thUp || 0), rad }; R.snT = R.t; if (R.snR) snapStart(); sfx.carve(1); cam.shake = Math.max(cam.shake, .35 + .3 * rad); }
   // back arrow = snap: at once near the top, or loaded while coming up from the bottom turn and thrown as soon as she gets there. Everywhere else it stalls
   /* on a phone: off the lip = only turning hard with the dial. The snap = a top turn with the SNAP button: going up the face, press it and turn the dial down (in any order, within half a second). The tail lets go and is kicked through the water, she comes round to where the dial points */
-  if (DIAL() && !G.auto) { if (dial.on && dial.tg !== undefined) R.snA = clamp(dial.tg, -2.5, .1); /* the further down and back the dial, the further she comes round */ if (R.snB > 0) { R.snB -= dt; if (!pr && !popping && canSnap() && st < -.25 && dial.on && dial.tg < R.th - .5) { R.snB = 0; R.snP = .10; R.snH = Math.min(1.42, R.th + .2); R.sn = .8; R.snR = 1; R.snq = { v: Math.max(R.th, R.thUp || 0), rad: 1 }; R.snT = R.t; snapStart(); R.redir = 0; sfx.carve(1); cam.shake = Math.max(cam.shake, .65); } else if (R.snB <= 0 && G.t > (G.snHint || 0)) { G.snHint = G.t + 25; UI.say("Snap", "Upper part of the wave: SNAP and turn the dial down"); } } }
+  if (DIAL() && !G.auto) { if (dial.on && dial.tg !== undefined) R.snA = clamp(dial.tg, -2.5, .1); if (R.sn > 0 && R.snF && !(dial.on && dial.tg < -.5) || R.post > 0 && R.snF && !(dial.on && dial.tg < -.5)) R.snA = -1.42; /* the further down and back the dial, the further she comes round */ if (R.arm > 0 && !(R.sn > 0)) { R.arm -= dt; const s = pr || popping ? 0 : snapReady(); if (!s) R.arm = 0; else if (s === 2) { R.arm = R.snB = 0; R.snF = 1; R.snA = -1.42; R.snP = bf ? .34 : .24; R.snH = Math.min(1.42, Math.max(R.th, .2) + .75); R.sn = (bf ? .8 : .7) + R.snP; R.snR = 1; R.snq = { v: Math.max(R.th, R.thUp || 0), rad: 1 }; R.snT = R.t; snapStart(); R.redir = 0; sfx.carve(1); cam.shake = Math.max(cam.shake, .65); } else om = clamp((1.08 - R.th) * 5, -1, 2.4); } /* SNAP alone is enough, like Q on the computer. Pressed while she climbs it waits until she is up there */
+    if (R.snB > 0) { R.snB -= dt; if (!pr && !popping && canSnap() && snapReady() === 2 && st < -.25 && dial.on && dial.tg < R.th - .5) { R.snB = R.arm = 0; R.snF = 0; R.snP = .10; R.snH = Math.min(1.42, R.th + .2); R.sn = .8; R.snR = 1; R.snq = { v: Math.max(R.th, R.thUp || 0), rad: 1 }; R.snT = R.t; snapStart(); R.redir = 0; sfx.carve(1); cam.shake = Math.max(cam.shake, .65); } else if (R.snB <= 0 && !(R.arm > 0) && !(R.sn > 0) && G.t > (G.snHint || 0)) { G.snHint = G.t + 25; UI.say("Snap", "On the way up, in the upper third of the wave"); } } }
   else { const dn = inp.d && !R.dnP; R.dnP = inp.d; const s = pr || popping || G.auto ? 0 : snapReady(); if (!(R.sn > 0)) { if (s && (dn || s === 1 && inp.d && st > .05 && R.th > .6)) R.arm = 1.5; if (R.arm > 0) { R.arm -= dt; if (!s || st < -.05 && s === 1) R.arm = 0; else if (s === 2) { R.arm = 0; R.snP = bf ? .34 : .24; R.snH = Math.min(1.42, Math.max(R.th, .2) + .75); R.sn = (bf ? .8 : .7) + R.snP; R.snR = 1; R.snq = { v: Math.max(R.th, R.thUp || 0), rad: 1 }; R.snT = R.t; snapStart(); R.redir = 0; sfx.carve(1); cam.shake = Math.max(cam.shake, .65); } else om = clamp((1.08 - R.th) * 5, -1, 2.4); } } else R.arm = 0; }
   if (R.sn > 0) { R.sn -= dt; const q = R.t - R.snT; if (R.snR && q < R.snP) om = clamp((R.snH - R.th) * 9, -1, 5.5); /* pre-snap: the board goes straight up while head and chest already turn */ else om = -(R.snR ? bf ? 7.8 : 9.2 : bf ? 4.6 : 7) * BT.snap * ss(0, (R.snR ? .10 : .16) * (bf ? 1.8 : 1), R.snR ? q - R.snP : q); /* then it whips round */ if (st >= -.05 && !R.snR || q > .1 && (DIAL() && !G.auto && R.snR ? q > R.snP + .05 && R.th + R.om * .085 < R.snA : R.th < (R.snR ? -1.35 : -1.05))) { R.sn = 0; if (R.snR && q > R.snP) R.post = .62; } if (!R.snR || q > R.snP * .7) { for (let i = 0; i < (R.snR ? 5 : 3); i++) spray(1.35, Fr, 1.25); snapFan(Fr); } } else if (R.post > 0) { // after the snap: she hangs there folded over the board, the tail still sliding, while the spray flies; then she drops in again. Steering up ends it earlier
-    R.post -= dt * (st > .05 && R.post < .40 ? 2.5 : 1); om = clamp(((DIAL() && !G.auto ? R.snA : -1.42) - R.th) * 5, -2.5, 2.5); if (R.post > .28) snapFan(Fr); } R.pst = damp(R.pst || 0, R.post > 0 ? 1 : 0, 6, dt); R.slide = damp(R.slide || 0, R.sn > 0 ? (R.snR ? R.t - R.snT < R.snP ? .10 : -.75 : -.25) : R.post > 0 ? -.35 : 0, 9, dt); R.thUp = Math.max((R.thUp || 0) - dt * 1.5, R.th);
+    R.post -= dt * (st > .05 && R.post < .40 && !(DIAL() && R.snF) ? 2.5 : 1); om = clamp(((DIAL() && !G.auto ? R.snA : -1.42) - R.th) * 5, -2.5, 2.5); if (R.post > .28) snapFan(Fr); } R.pst = damp(R.pst || 0, R.post > 0 ? 1 : 0, 6, dt); R.slide = damp(R.slide || 0, R.sn > 0 ? (R.snR ? R.t - R.snT < R.snP ? .10 : -.75 : -.25) : R.post > 0 ? -.35 : 0, 9, dt); R.thUp = Math.max((R.thUp || 0) - dt * 1.5, R.th);
   if (R.t < 1.0 && om > 0 && R.m > .35) om *= .25; if (R.sn > 0 || pr || G.auto) R.omT = om; else om = R.omT = damp(R.omT === undefined ? R.om : R.omT, om, 13, dt); /* arm, chest and hips go first, the board follows a moment later */ R.om = damp(R.om, om, R.sn > 0 || R.t - (R.snT || -9) < .75 && om > R.om ? 18 : 8 * BT.resp, dt); /* the snap also stops crisply: nose down the face, not back into the white water */
   if (!pr && (Math.sign(R.om) !== Math.sign(R.rot) && Math.abs(R.rot) > .05 && Math.abs(R.om) > .3 || Math.abs(R.om) < .22 && Math.abs(R.rot) > .5)) endTurn(); if (pr) R.rot = 0;
   R.rot += R.om * dt; R.th = wrapPi(R.th + R.om * dt); R.m0 = Math.min(R.m0, R.m); R.m1 = Math.max(R.m1, R.m); R.vMax = Math.max(R.vMax || 0, R.v); R.thx = Math.max(R.thx, Math.abs(R.th));
@@ -411,7 +415,7 @@ const canSnap = () => BT.snap && R.th > .3 && R.th < 2 && R.m > .12 && R.v > 4 &
    3 too late: no water behind the tail, no resistance. It kicks through, she keeps her speed and shoots out over the back (R.snU = the way up that she keeps) */
 const snapWater = () => ss(.84, .73, R.m), snapSpot = () => canSnap() && R.m > .50 && R.m < .74;
 function snapStart() { R.snV = R.v; R.snW = snapWater(); /* always together with R.sn and R.snR = 1, otherwise the speed becomes NaN */ R.snL = ss(.52, .34, R.m); R.snU = R.v * Math.sin(Math.min(R.th, 1.5)) * (1 - R.snW); R.bog = lerp(0, 1, R.snL); }
-function snapKey() { if (!R || R.prone || R.air || R.flo || R.pop < .6 || R.sn > 0 || R.post > 0) return; if (!BT.snap) { UI.say("No snap", "This board is too long for it"); return; } R.snB = .5; }
+function snapKey() { if (!R || R.prone || R.air || R.flo || R.pop < .6 || R.sn > 0 || R.post > 0) return; if (snapReady()) R.arm = 1.5; if (!BT.snap) { UI.say("No snap", "This board is too long for it"); return; } R.snB = .5; }
 /* the best wave ever, for every break on its own */
 /* the five best waves of every break, with the conditions they were surfed in: s = score, ft, per, w = wind */
 function bestWave(sc) {
