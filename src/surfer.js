@@ -428,4 +428,6 @@ function buildBody(P, look = 0, det = 1) {
 }
 function drawObj(vao, n, M, ter, shade = 1) { gl.uniformMatrix4fv(pObj.u("uM"), false, M); gl.uniform1f(pObj.u("uTer"), ter); gl.uniform1f(pObj.u("uShade"), shade); gl.bindVertexArray(vao.vao); gl.drawArrays(gl.TRIANGLES, 0, n); }
 const setGrav = M => { const k = cam.under ? .25 : 1; GRAV = [-M[1] * k, -M[5] * k, -M[9] * k]; if (k < 1) GRAV = V.add(GRAV, [.3 * Math.sin(G.t * 1.1), .35 * Math.sin(G.t * .8 + 1), -.55]); }; // under water the hair floats
-function drawSurfer(M, pose, shade) { setGrav(M); buildBody(pose); gl.bindBuffer(gl.ARRAY_BUFFER, body.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, bodyBuf.subarray(0, bodyN * 10)); drawObj(body, bodyN, M, 0, shade); }
+/* real sizes: the body is modelled 1.66 m tall. Women 1.74 m, men 1.80 m, against a 5'8 board of 1.73 m */
+const TALL = { f: 1.046, m: 1.083 }, tall = (M, k = TALL.f) => { const o = Array.from(M); for (let i = 0; i < 11; i++) if (i % 4 < 3) o[i] *= k; return o; };
+function drawSurfer(M, pose, shade) { setGrav(M); buildBody(pose); gl.bindBuffer(gl.ARRAY_BUFFER, body.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, bodyBuf.subarray(0, bodyN * 10)); drawObj(body, bodyN, tall(M), 0, shade); }
