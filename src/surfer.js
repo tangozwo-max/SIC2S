@@ -140,7 +140,14 @@ function poseFrontBottom(v, b, n, h, t, th = -.75) { // v = the real vertical in
 /* the leading arm: a = direction seen from above (0 = right, pi/2 = nose, pi = left), e = up; q 0..1 = how far the other arm has swung back */
 function poseArc(u, b, a, e, q) {
   const f = V.norm(V.sub([0, 0, 1], V.mul(u, u[2]))), l = V.cross(u, f), n3 = (x, y, z) => V.norm(V.add(V.add(V.mul(l, x), V.mul(u, y)), V.mul(f, z))), dir = (g, k) => n3(-Math.cos(g) * Math.cos(k), Math.sin(k), Math.sin(g) * Math.cos(k));
-  return Object.assign({}, b, { haR: V.mad(V.mad(b.che, b.shAx, -.175), dir(a, e), .54), elR: n3(0, -.8, -.5), haL: V.mad(V.mad(b.che, b.shAx, .175), dir(lerp(2.0, 3.7, q), lerp(-.75, -.15, q)), .50), elL: n3(.3, -.8, -.4), look: dir(lerp(1.05, 2.0, q), lerp(.55, -.12, q)) });
+  return Object.assign({}, b, { haR: V.mad(V.mad(b.che, b.shAx, -.175), dir(a, e), .54), elR: n3(0, -.8, -.5), haL: V.mad(V.mad(b.che, b.shAx, .175), dir(lerp(2.25, 3.7, q), lerp(-.95, -.15, q)), .50), elL: n3(.3, -.8, -.4), look: dir(lerp(1.05, 2.0, q), lerp(.55, -.12, q)) });
+}
+/* Frontside top turn, after Alessandro's stills: the eyes go first, over the front shoulder to where she wants to go, then waist and hips turn ahead of the board, she drops low early with the weight on the back foot, the front arm stays down and the back arm swings round wide.
+   k = how much of it, e = the first part of the turn, l = the middle. Board axes: x = to the heels, y = up, z = to the nose */
+function poseTopLead(p, k, e, l) {
+  const U = [0, 1, 0], o = Object.assign({}, p), mv = [.02 * k, -.11 * k - .07 * e, -.15 * l], sp = V.norm(V.sub(p.che, p.pel)), tr = .36 * k, C = V.add(p.che, mv), sw = q => V.add(C, rotAx(V.sub(p[q], p.che), sp, tr));
+  o.pel = V.add(p.pel, mv); o.che = C; o.hipAx = rotAx(p.hipAx, U, .62 * k + .30 * e); for (const q of ["knL", "knR"]) o[q] = rotAx(p[q], U, .22 * k); o.head = sw("head"); o.shAx = rotAx(p.shAx, sp, tr); o.elL = rotAx(p.elL, sp, tr); o.elR = rotAx(p.elR, sp, tr); o.look = rotAx(p.look, U, tr + .92 * e);
+  o.haL = V.add(sw("haL"), [-.14 * k, -.30 * k, .05 * l]); o.haR = V.add(sw("haR"), [-.26 * e, -.10 * k, -.04 * k]); return o;
 }
 /* In the air, from a photo: feet wide apart, the back foot in front of the tail pad, the front foot well forward, knees pulled up, hips hanging out over the heel side, chest folded down over the board, front hand next to the back foot, back arm over the tail */
 const poseAir = t => ({ pel: [.40, .40, -.10], hipAx: V.norm([.15, .10, 1]), che: [.27, .72, -.38], shAx: V.norm([.10, -.35, .85]), sp: [.06, .03, 0], head: [.10, .80, -.44], look: V.norm([-.72, -.45, .50]), haL: [-.02, .30 + .02 * Math.sin(t * 7), -.62], haR: [-.10, .62, -.98], elL: [.5, .4, -.6], elR: [.5, 1, -.3], ftL: [.04, .085, .34], ftR: [.02, .085, -.50], knL: V.norm([-.55, .75, .45]), knR: V.norm([-.6, .8, -.15]), toL: [-.95, 0, .30], toR: [-1, 0, .05] });
