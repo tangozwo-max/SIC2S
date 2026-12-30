@@ -37,7 +37,7 @@ const TUT = {
   // ---- what is on the screen
   cap(k) {
     if (TOUCH && CTL === 1) { const L = { l: "◀", r: "▶", u: "▲", d: "▼", q: "SPRINT", act: BT.duck ? "DIVE" : "TURTLE", push: "PUSH UP", f: "CLAIM", fwd: "▲", snap: "SNAP" }; return k === "up" ? L[this.up()] : k === "down" ? L[this.down()] : L[k] || k; }
-    if (TOUCH) { const f = D.dir > 0 ? "▶" : "◀", b = D.dir > 0 ? "◀" : "▶", m = { l: "Dial ◀", r: "Dial ▶", u: "Dial ▲", d: "Dial ▼", q: "Outer ring", act: "DIVE", push: "PUSH UP", up: "Dial ▲", down: "Dial ▼", fwd: "Dial " + f, back: "Dial " + b, f: "CLAIM", snap: "SNAP", bch: "Dial " + arr(Math.PI), sea: "Dial " + arr(0) }; return m[k] || k; }
+    if (TOUCH) { const f = D.dir > 0 ? "▶" : "◀", b = D.dir > 0 ? "◀" : "▶", m = { l: "Dial ◀", r: "Dial ▶", u: "Dial ▲", d: "Dial ▼", q: "Pull it far", act: "DIVE", push: "PUSH UP", up: "Dial ▲", down: "Dial ▼", fwd: "Dial " + f, back: "Dial " + b, f: "CLAIM", snap: "SNAP", bch: "Dial " + arr(Math.PI), sea: "Dial " + arr(0) }; return m[k] || k; }
     const L = { l: "←", r: "→", u: "↑", d: "↓", q: "W", act: "Space", push: "Space", f: "E", fwd: "↑", snap: "Q" }; return k === "up" ? L[this.up()] : k === "down" ? L[this.down()] : L[k] || k;
   },
   v: x => avText(typeof x === "function" ? x.call(TUT) : x || ""),

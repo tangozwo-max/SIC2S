@@ -121,10 +121,18 @@ function lipHit(kind) { const w = R.w, v = R.v, tb = R.tube > .25; wipe(kind ===
 /* ---------------- what happens to the board in heavy water ---------------- */
 const mkPart = lo => BT[lo ? "mT" : "mN"] || (BT[lo ? "mT" : "mN"] = mkBoard(Object.assign({}, BT, { cut: lo ? -1 : 1 })));
 function newBoard() { pickBoard(myBoard()); P.fateT = 0; P.brk = P.loose = P.noB = P.noLeash = P.ding = P.bru = 0; P.nose = null; }
+/* damage from a hit: n dings, p = chance that it snaps at once (Simulation). From 4 dings on it takes water: slower, and only a new one from the beach helps. In Arcade dings are only scars */
+const hurt = () => G.xp && !P.brk && P.ding >= 4 ? lerp(.88, .70, clamp((P.ding - 4) / 5, 0, 1)) : 1;
+function damage(n, p) {
+  const was = P.ding || 0; P.ding = Math.min(9, was + n); if (!G.xp || P.brk || P.loose || G.auto) return ""; if (Math.random() < p * (1 + .10 * was)) { P.brk = 1; P.nose = { x: actor.pos[0] + rnd(-1, 1), z: actor.pos[2] + 1.5, a: rnd(6) }; sfx.crack(); setTimeout(() => UI.say("Board snapped", "Swim or paddle the half to the beach for a new one", "bad must"), 700); return "brk"; }
+  if (was < 4 && P.ding >= 4) setTimeout(() => UI.say("Board damaged", "It takes water and gets slow. Get out and fetch a new one on the beach", "bad must"), 700); return "ding";
+}
+/* The Wedge and The Reef are shallow over the rocks: a wipeout there can end on them */
+function reefHit(w) { const r = SPOTS[D.si].reef; if (!r || !G.xp || !w || G.auto || Math.abs(P.x - SPOTS[D.si].x) > r[1] * 1.3 || Math.abs(P.z - r[0]) > r[2] || Math.random() > (D.si === 1 ? .34 : .20)) return; P.bru = Math.min(3, (P.bru || 0) + 1); sfx.thud(); cam.shake = 1.4; if (damage(3, .12) === "ding") UI.say("You hit the reef", "", "bad must"); }
 /* k = how directly the wave hit it */
 function boardFate(w, k) {
-  if (!G.real || P.brk || P.loose || !w || G.t < (P.fateT || 0)) return ""; P.fateT = G.t + 12; // one hard hit counts once
-  const H = Math.max(w.H, .1), brk = clamp((H - 3.4) * .11 * D.pow * k, 0, .22), snap = P.noLeash ? 0 : clamp((H - 2.7) * .055 * D.pow * k, 0, .13), r = Math.random(); /* boards only break in really big surf */
+  if (!G.xp || P.brk || P.loose || !w || G.t < (P.fateT || 0)) return ""; P.fateT = G.t + 12; // one hard hit counts once
+  const H = Math.max(w.H, .1), brk = clamp((H - 2.1) * .10 * D.pow * k * (1 + .12 * (P.ding || 0)), 0, .34), snap = P.noLeash ? 0 : clamp((H - 2.3) * .055 * D.pow * k, 0, .13), r = Math.random(); /* only in Simulation. A board that already has dings goes sooner */
   if (r < brk) { P.brk = 1; P.nose = { x: P.bx + rnd(-1, 1), z: P.bz + 1.5, a: rnd(6) }; P.fate = "brk"; sfx.crack(); } else if (r < brk + snap) { P.loose = P.noLeash = 1; P.fate = "snap"; sfx.crack(); } return P.fate || "";
 }
 const FATE = { brk: ["Board broken in two", "You only have the tail half – get to the beach for a new one"], snap: ["Leash snapped", "The waves take the board – follow the arrow"] };
@@ -143,9 +151,9 @@ function rocks(dt) {
   if (near > 0) { const c = near * (.55 + .75 * Math.min(f, 3)) * dt; if (P.x > -545) { P.x -= c; P.bx -= c; } if (!busy() && P.z < -58) { P.z += c * .9; P.bz += c * .9; } if (f > .5 && !G.rkS) { G.rkS = 1; UI.say("The current pulls you to the rocks", "Paddle out or away from the cliff", "bad"); } } else if (P.x > -380) G.rkS = 0;
   P.rkT = Math.max(0, (P.rkT || 0) - dt); const d = rockDepth(P.x, P.z), dv = P.dive >= 0 || P.chg >= 0 || P.tr ? Math.max(0, seaY(P.x, P.z) - actor.pos[1]) : 0, own = P.wm || P.swim || P.under ? 1.05 + (P.swim ? Math.min(.6, P.swim.dep * .6) : 0) : dv > .25 ? dv + .32 : .55, /* a duck dive pushes the board down onto the stones */ b = P.swim || P.wm || P.under ? rockDepth(P.bx, P.bz) : 99; if (d > own && b > .30) return;
   let gx = bottomH(P.x + 1, P.z) - bottomH(P.x - 1, P.z), gz = bottomH(P.x, P.z + 1) - bottomH(P.x, P.z - 1); const l = Math.hypot(gx, gz) || 1; if (d <= own) { P.x -= gx / l * 2.4 * dt; P.z -= gz / l * 2.4 * dt + dt * .6; P.v *= Math.exp(-dt * 4); } if (P.rkT > 0) return;
-  const hard = clamp(.35 + .22 * f, .3, 1.1); P.rkT = 2.6; cam.shake = .5 + .5 * hard; sfx.thud(); if (d <= own + .9) { P.bru = Math.min(3, (P.bru || 0) + 1); spend(.10 + .14 * hard); if (P.foamW) { P.foamW = null; P.fst = -1; } } if (!P.loose) P.ding = Math.min(9, (P.ding || 0) + 2 + Math.round(3 * hard));
+  const hard = clamp(.35 + .22 * f, .3, 1.1); P.rkT = 2.6; cam.shake = .5 + .5 * hard; sfx.thud(); if (d <= own + .9) { P.bru = Math.min(3, (P.bru || 0) + 1); spend(.10 + .14 * hard); if (P.foamW) { P.foamW = null; P.fst = -1; } } const dm = P.loose ? "" : damage(2 + Math.round(2 * hard), .10 + .28 * hard); if (dm === "brk") return;
   for (let i = 0; i < 26; i++) emit(i % 3 ? 1 : 0, [P.x + rnd(-.6, .6), seaY(P.x, P.z) + .1, P.z + rnd(-.6, .6)], [rnd(-1.8, 1.8), rnd(1, 3.4), rnd(-1.8, 1.8)], i % 3 ? rnd(.015, .04) : rnd(.15, .35), .8, .8, .4, i % 3 ? 9.8 : 4);
-  if (G.real && !P.brk && !P.loose && P.ding > 4 && Math.random() < .55 * hard) { P.brk = 1; P.nose = { x: P.x + rnd(-1, 1), z: P.z + 1.5, a: rnd(6) }; sfx.crack(); UI.say("Board broken on the rocks", "Get to the beach for a new one", "bad"); } else UI.say(dv > .25 ? "You dived onto a rock" : "On the rocks", d <= own + .9 ? "Bruises for you, dings in the board" : "Dings in the board", "bad");
+  UI.say(dv > .25 ? "You dived onto a rock" : "On the rocks", d <= own + .9 ? "Bruises for you, dings in the board" : "Dings in the board", "bad");
 }
 /* dings: small dark spots pressed into the deck, exactly on the surface of the board. On a broken board only those on the half that is left */
 const DINGS = [[.70, .20], [-.74, -.22], [.36, .08], [-.66, .30], [.72, -.30], [-.30, -.06], [.12, .34], [-.76, .06], [.28, -.20]]; const dingV = new Map();

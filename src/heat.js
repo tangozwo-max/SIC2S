@@ -92,7 +92,7 @@ const HT = {
     if (this.stop) { n.w = null; n.home = { x: n.x, z: -16 }; if (st === "SIT") n.st = "OUT"; } else if (this.away[1] && st === "OUT" && this.t - this.oend > 13 && n.pos && Math.hypot(n.x - cam.eye[0], n.z - cam.eye[2]) > 42) { n.home = crowdSpot(0); n.x = n.home.x + D.dir * 14; n.z = n.home.z + 6; n.v = 1; n.dv = n.ld = -1; } // the jet ski brings him back when you are not looking
   },
   /* the first opponent is not that good, each one after a heat you won is a bit better */
-  mark(fell) { const [a, b] = [[1.6, 4.6], [2.6, 6], [3.6, 7.8], [5, 9.2]][MENU.level()], v = lerp(a, b, Math.random()) * clamp(.35 + this.ot / 13, .35, 1.04) * (fell ? .62 : 1) * Math.min(1.25, .62 + .08 * this.round); return Math.round(clamp(v, .3, 9.8) * 30) / 30; },
+  mark(fell) { const [a, b] = [[1.6, 4.6], [2.6, 6], [3.6, 7.8], [5, 9.2]][G.xp ? 3 : { easy: 0, mid: 1 }[myBoard()] === undefined ? 2 : { easy: 0, mid: 1 }[myBoard()]], v = lerp(a, b, Math.random()) * clamp(.35 + this.ot / 13, .35, 1.04) * (fell ? .62 : 1) * Math.min(1.25, .62 + .08 * this.round); return Math.round(clamp(v, .3, 9.8) * 30) / 30; },
   // ---- every step
   step(dt) {
     if (!this.on || G.state === "END" || G.title) return; this.t += dt; if (this.solo) this.opponent(dt); if (this.battle) this.battling(dt); ARENA.tick(dt);

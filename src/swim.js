@@ -1,12 +1,14 @@
 "use strict";
 /* swim.js - difficulty, energy, and everything that happens without the board under you:
    washing machine -> (deep) swim to the light -> surface -> get the board back on the leash. */
+/* cost of energy, how fast it comes back, paddling speed, time held under, how far waves drag you, how often the board is torn away, depth a duck dive needs, pause between the sets */
 const DIFF = {
-  easy: { cost: .30, regen: 2.2, speed: 1.35, hold: .5, drag: .75, loss: 0, deep: false, lull: .30 },
-  mid: { cost: .6, regen: 1.6, speed: 1.15, hold: .75, drag: .85, loss: .5, deep: true, lull: .7 },
-  real: { cost: 1, regen: 1, speed: 1, hold: 1, drag: 1, loss: 1, deep: true, lull: 1 },
+  easy: { cost: .30, regen: 2.2, speed: 1.35, hold: .5, drag: .75, loss: 0, deep: false, need: .8 },
+  mid: { cost: .6, regen: 1.6, speed: 1.15, hold: .75, drag: .85, loss: .5, deep: true, need: .85 }, // Arcade, softy and funboard
+  arc: { cost: .75, regen: 1.3, speed: 1.06, hold: .85, drag: .9, loss: .7, deep: true, need: .85 }, // Arcade, shortboards
+  real: { cost: 1, regen: 1, speed: 1, hold: 1, drag: 1, loss: 1, deep: true, need: 1 }, // Simulation
 };
-const DF = () => G.real ? G.mid ? DIFF.mid : DIFF.real : DIFF.easy;
+const DF = () => !G.real ? DIFF.easy : G.xp ? DIFF.real : G.mid ? DIFF.mid : DIFF.arc;
 const spend = e => { P.stam = clamp(P.stam - e * DF().cost, 0, 1); }, rest = (perSec, dt) => { P.stam = clamp(P.stam + perSec * DF().regen * dt, 0, 1); };
 /* holding the breath: goes down every second under water, faster while she is thrown about. Arrow keys cost extra, whether they help or not */
 const BREATH = { wash: .042, calm: .034, fight: .050, turn: .016, swim: .024, sprint: .050 };
@@ -48,7 +50,7 @@ function washed(title, sub, w, mult = 1, opt = {}) {
   const T = clamp((1.5 + .27 * SW.ft) * Math.pow(D.pow, .9) * clamp(fh / (D.H * D.fm * .8), .35, 1.1) * (deep0 ? 1 : lerp(.6, 1, ss(.27 * LINEUP_0, .68 * LINEUP_0, P.z - coast(P.x)))) * mult, 1, 11) * f.hold, deep = !!opt.deep && f.deep, lost = deep || (opt.lost !== undefined ? opt.lost && f.loss > 0 : Math.random() < f.loss * clamp((fh - .55) * .55 * D.pow, 0, .75));
   const seq = [["tumble", deep ? T * .62 : T]]; if (opt.pitch && f.loss) seq.unshift(["lift", 1.7]); // only somebody close to the surface is drawn up and pitched, and only once at the start. Once he is down he stays down and floats up
   P.tug = null; P.wm = { grip: !!opt.grip, seq, i: 0, t: 0, e: 0, deep, lost, y: actor.pos[1], vel: D.c * Math.min(.97, lerp(.25, .95, clamp((D.pow - .5) / 1.1, 0, 1)) * (P.loose || P.noLeash ? .8 : lerp(1, sail(), .6))), H: w ? section(w, P.x).H : D.H, w }; P.heldMax = P.held = seq.reduce((a, s) => a + s[1], 0); P.bx = P.x + 1; P.bz = P.z + 1.4; P.ba = rnd(6.28); if (P.noLeash && !opt.grip) P.loose = 1;
-  cam.shake = .6 + .7 * D.pow; if (title) UI.say(title, sub, "bad"); if (opt.grip) sfx.rumble(); else sfx.wipe(); if (lost) { spend(.02); boardFate(w, opt.k || .5); }
+  cam.shake = .6 + .7 * D.pow; if (title) UI.say(title, sub, "bad"); if (opt.grip) sfx.rumble(); else sfx.wipe(); if (lost) { spend(.02); boardFate(w, opt.k || .5); } reefHit(w);
 }
 function updateWash(dt) {
   const M = P.wm, [kind, T] = M.seq[M.i]; M.t += dt; M.e += dt; P.held = Math.max(.001, P.held - dt); const y = seaY(P.x, P.z), floor = landH(P.x, P.z) + .32, u = M.t / T, big = M.big === undefined ? M.big = ss(.9, 2.5, M.H) * ss(.4, 1.1, D.pow) : M.big; if (M.y < y - .25) breath(BREATH.wash + (keysDown() && M.e > .35 ? BREATH.fight : 0), dt); if (keysDown() && M.e > .35) { M.fy = (M.fy || 0) + dt; if (M.fy > .7 && !P.fyT) { P.fyT = 1; UI.say("Don't fight it", "Swimming does not help now, it only costs breath", "bad"); } } P.z += M.vel * dt * .9; P.v = 0;
