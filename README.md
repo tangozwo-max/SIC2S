@@ -26,6 +26,7 @@ Open `index.html` in a browser (needs WebGL 2). No build step, no libraries, no 
 | `src/multi.js` | Surfing with a friend: the room (`create`, `join`), the direct connection between the two browsers (WebRTC), one clock and one ocean for both (`sea`, `ocean`, `rng`), the friend (`FR`). Raise `ver` when the messages change |
 | `api/room.mjs`, `vercel.json`, `package.json` | Vercel function that introduces the two browsers to each other (offer and answer lie in the Runtime Cache of one region for 90 s, rooms for 4 h). The only part with a dependency; without it the game runs, but only for one |
 | `icons/` | Browser logo (`icon.svg`, png versions for phones) and the preview picture that chats show for the link (`preview.jpg`, 1200 x 630) |
+| `src/tutor.js` | The tutorial behind "How to play": a list of steps (`TUT.S`), the game stands still at every step until the right key is pressed |
 | `src/audio.js`, `src/ui.js` | Sound, menus and HUD |
 
 Beginner, Intermediate, Advanced or Expert is chosen on the title screen (`G.real`, `G.mid`, `G.xp`). Each mode has its own board (`MYBOARDS` in `src/surfer.js`: 8'0 softboard and 7'6 funboard with turtle roll instead of duck dive, 5'8 hybrid, 5'8 shortboard) with its own turning, speed and diving values. In Advanced and Expert (`FREE()`) nothing keeps the board in the wave. Expert is the sea of Advanced without text or help; `XP()` in `src/game.js` marks the places where the board is no longer kept in the wave. Most balance numbers are in `DIFF` at the top of `src/swim.js`.

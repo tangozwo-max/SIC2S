@@ -37,10 +37,11 @@ const press = () => { inp.act = 1; inp.actT = 0; onAct(); }, release = () => { i
 const isPlay = () => G.state !== "TITLE" && G.state !== "END";
 addEventListener("keydown", e => {
   const k = e.key.toLowerCase(); audioInit(); if (MENU.key(e)) return; if (G.title && k !== "m" && k !== "n" && k !== "escape" && k !== "g" && k !== "b") return;
-  if (k === "f") shout();
+  if (TUT.hold && !G.paused) { if (!e.repeat) TUT.fresh = true; if ((k === " " || k === "enter") && !e.repeat) TUT.goOn(); if (k === "enter") e.preventDefault(); if (e.repeat || "eclhtgb".includes(k)) { if (e.code === "Space" || k.startsWith("arrow")) e.preventDefault(); return; } }
+  if (k === "f" && TUT.can("f")) shout();
   if (k === "e" && !e.repeat && !G.paused && G.state === "PADDLE" && !P.held && !P.under && !P.swim) chickenDive();
   if (e.code === "Space") { e.preventDefault(); if (!e.repeat) { if (UI.studyOpen()) return; if (G.title) return; if (G.state === "END") UI.again(); else press(); } return; }
-  if (k.startsWith("arrow")) e.preventDefault(); if (k === "shift" && !e.repeat && G.state === "RIDE" && !G.paused) { bailKey(); return; } if (KEYMAP[k] && isPlay()) inp[KEYMAP[k]] = 1; if (e.repeat) return;
+  if (k.startsWith("arrow")) e.preventDefault(); if (k === "shift" && !e.repeat && G.state === "RIDE" && !G.paused) { if (TUT.can("bail")) bailKey(); return; } if (KEYMAP[k] && isPlay()) inp[KEYMAP[k]] = 1; if (e.repeat) return;
   if (k === "escape" || k === "p") { if (UI.studyOpen()) UI.study(false); else if (isPlay()) UI.pause(!G.paused); }
   if (k === "c") { G.camMode = (G.camMode + 1) % 3; UI.toast(["Chase camera", "Beach camera", "Front camera"][G.camMode]); }
   if (k === "m") { UI.sound(); if (G.title || G.paused) MENU.optShow(); else UI.toast(soundOn ? "Sound on" : "Sound off"); } if (k === "n") { musicNext(); if (isPlay()) UI.toast(MU.n < 0 ? "Music off" : "Music " + (MU.n + 1) + "/" + TRACKS.length); } if (k === "h") UI.toggleKeys(); if (k === "l" && (G.state === "PADDLE" || G.state === "WALK" || G.state === "CARD")) { UI.card(null); card = null; toLineup(); } if (k === "t" && isPlay()) UI.pause(!G.paused); if (k === "g" || k === "b") UI.study(!UI.studyOpen());
@@ -73,7 +74,7 @@ const foamH = w => { const c = section(w, P.x); return boreH(c.H, c.q) * Math.ma
 const needDepth = w => clamp(.30 + .42 * foamH(w), .32, 1.25); // small foam: a shallow dive is enough
 function nextFoam() { let best = null; for (const w of waves) { const c = section(w, P.x); if (c.b < .4 && c.a < .5 || c.H < .3) continue; const d = P.z - .95 - foamFront(w, P.x); if (d > -2.6 && (!best || d < best.d)) best = { w, d, T: d / (D.c + Math.max(0, P.v * Math.cos(P.psi))), hit: w === P.hit }; } return best; }
 function onAct() {
-  if (G.paused) return; if (G.state === "PADDLE") {
+  if (G.paused || !TUT.can("act")) return; if (G.state === "PADDLE") {
     if (P.held > 0 || P.under || P.swim || P.popT >= 0) return; if (P.foamW) { if (P.fst < 0 && !P.brk) P.cob = Math.max(P.cob, .01); return; } if (P.push > 0) return;
     if (!busy() && Math.cos(P.psi) < -.3 && P.sit < .4 && P.next && P.next.T < 3) { P.cob = .01; return; } /* a wave is coming from behind: hands on the deck, ready to jump up */
     if (!busy() && !BT.duck && Math.cos(P.psi) > .2) { turtleRoll(); return; }
@@ -369,7 +370,7 @@ const snapWater = () => ss(.84, .73, R.m), snapSpot = () => canSnap() && R.m > .
 function snapStart() { R.snV = R.v; R.snW = snapWater(); R.snL = ss(.52, .34, R.m); R.snU = R.v * Math.sin(Math.min(R.th, 1.5)) * (1 - R.snW); R.bog = lerp(0, 1, R.snL); }
 function snapKey() { if (!R || R.prone || R.air || R.flo || R.pop < .6 || R.sn > 0 || R.post > 0) return; if (!BT.snap) { UI.say("No snap", "This board is too long for it"); return; } R.snB = .5; }
 /* the best wave ever, for every break on its own */
-function bestWave(sc) { const L = G.bests; if (!(sc > L[D.si])) return false; L[D.si] = sc; try { localStorage.setItem("surfgame.bests", JSON.stringify(L.map(v => +v.toFixed(2)))); } catch (e) { } return true; }
+function bestWave(sc) { const L = G.bests; if (TUT.on || !(sc > L[D.si])) return false; L[D.si] = sc; try { localStorage.setItem("surfgame.bests", JSON.stringify(L.map(v => +v.toFixed(2)))); } catch (e) { } return true; }
 function snapReady() { if (!BT.snap || !R || R.prone || R.air || R.flo || R.tube > .4 || R.v < 4) return 0; return R.m > .52 && R.th > .05 || R.m > .64 && R.th > -.35 ? 2 : R.th > .35 && R.m > -.3 ? 1 : 0; }
 function snapFan(Fr) {
   if (R.snR) { // the sheet: the drops leave the tail as a fan, from straight behind the board to where the tail is swinging, so that over the whole turn a curved wall of water stands in the air
@@ -550,7 +551,7 @@ function step(dt) {
   if (CHAT) chatPose(); waveSpray(dt); updateParts(dt); if (G.menu) MENU.view(dt); else updateCamera(dt); if (G.auto && !G.title) G.auto = false;
 }
 function frame(now) {
-  requestAnimationFrame(frame); let raw = Math.min(.1, (now - last) / 1000); last = now; pollPad(); musicTick(raw); if (!UI.studyOpen() && !document.hidden) MENU.tick(raw); if (G.paused && !MP.on || UI.studyOpen() && !MP.on || document.hidden) return; MP.tick(raw);
+  requestAnimationFrame(frame); let raw = Math.min(.1, (now - last) / 1000); last = now; pollPad(); musicTick(raw); if (!UI.studyOpen() && !document.hidden) MENU.tick(raw); if (G.paused && !MP.on || UI.studyOpen() && !MP.on || document.hidden) return; if (TUT.on) { TUT.tick(raw); if (TUT.hold) { hudT += raw; if (hudT > .05) { UI.tick(hudT); hudT = 0; } return; } } MP.tick(raw);
   acc += raw * (MP.live() ? MP.rate() : G.slow); let n = 0; while (acc >= STEP && n < 12) { step(STEP); acc -= STEP; n++; } if (n === 12) acc = 0; heal(); render(); audioTick(); hudT += raw; if (hudT > .05) { UI.tick(hudT); hudT = 0; }
   fpsT += raw; fpsN++; if (fpsT > 1.2) { const f = fpsN / fpsT; G.fps = f; fpsT = fpsN = 0; const o = resScale; if (f < 42) resScale = Math.max(.45, resScale * .85); else if (f > 57 && resScale < 1) resScale = Math.min(1, resScale * 1.08); if (Math.abs(o - resScale) > .01) resize(); }
 }
