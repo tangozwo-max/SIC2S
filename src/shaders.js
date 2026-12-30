@@ -18,7 +18,8 @@ uniform vec4 uWB[${NW * NS}];/* for each break: curl to +x, curl to -x, lip on, 
 uniform vec4 uWC[${NW}];/* closing section: centre x, half width, steepness, lip */
 uniform vec2 uWF[${NW}];/* its foam, at which break */
 uniform vec4 uS1[${NS}],uS2[${NS}],uS3[${NS}];/* wall to -x, wall to +x, length of the throwing lip, length of the tube | from, to, bump, lip | centre, extra height of the peak, its width */
-uniform vec2 uSB;/* where the whole wall closes out near the beach */
+uniform vec4 uWE[${NW}];/* Shorebreak, every wave is different: wall to -x, wall to +x, centre, 1 left / -1 right / 0 closeout, 9 = beginners */
+uniform float uSbp;uniform vec2 uSB;/* where the whole wall closes out near the beach */
 uniform float uFw,uFx,uMs,uTb[${NS}];/* width and curve of the face, onshore crumble, size of the tubes: all from the wind */
 uniform float uSw,uChop,uOn,uShr,uBs,uFm,uFl,uFb,uFz;/* uSw = width of the unbroken swell */uniform int uFoc;/* only the nearest wave gets the fine lip rows */
 const float LS=3.0;
@@ -26,7 +27,7 @@ float wr(float x){return -34.*(1.-smoothstep(-640.,-360.,x))-24.*smoothstep(640.
 struct Sec{float H,st,a,b,p,q,tb;};
 float sm(float a,float b,float x){return smoothstep(a,b,x);}
 int spot(float x){for(int j=0;j<${NS - 1};j++)if(x<uS2[j].y)return j;return ${NS - 1};}
-Sec section(int i,float x){int j=spot(x);vec4 A=uWA[i],B=uWB[j*${NW}+i],P=uS1[j],Q=uS2[j],U=uS3[j];Sec s;bool up=x>=(B.x+B.y)*.5;s.p=up?x-B.x:B.y-x;
+Sec section(int i,float x){int j=spot(x);vec4 A=uWA[i],B=uWB[j*${NW}+i],P=uS1[j],Q=uS2[j],U=uS3[j];if(j==2&&uWE[i].w<8.){vec4 E=uWE[i];P.xy=E.xy;U.x=E.z;if(E.w==0.){U.y=0.;U.z=30.;Q.z=0.;P.z*=2.;}else{U.y=.20;U.z=(x<E.z)==(E.w>0.)?11.:44.;Q.z*=.7/max(uSbp,.01);}}Sec s;bool up=x>=(B.x+B.y)*.5;s.p=up?x-B.x:B.y-x;
  float e=sm(0.,24.,min(x-Q.x,Q.y-x)),bE=sm(uSB.x,uSB.y,(A.x+wr(x))*(1.+.7*sm(-55.,-20.,x)*(1.-sm(90.,125.,x)))),ux=(x-U.x)/U.z,ds=x-U.x,sml=uShr*sm(9.,42.,abs(ds)),dr=U.w>1.5?-ds:ds,ml=min(1.1,min(U.w,1.)*(exp(-pow(abs(dr-18.)/26.,2.))+exp(-pow(abs(dr-(U.w>1.5?222.:268.))/30.,2.)))+sml);
  float k=exp(-pow(max(s.p-2.,0.)/((up?P.y:P.x)*(1.-.42*uShr)*(1.-.55*ml)),1.6))*B.w*(1.-.16*ml-.26*sml),bump=.34*A.z*Q.z*exp(-(s.p+1.)*(s.p+1.)/130.)*(1.-k)+.10*Q.z*B.w*exp(-(s.p-3.5)*(s.p-3.5)/22.),hg=U.y*exp(-ux*ux)*(.45*A.z+.55*B.w)*(1.-bE);
  vec4 C=uWC[i];bool sc=C.y>.1&&int(uWF[i].y)==j;float dx=abs(x-C.x),g=1.-sm(C.y*.55,C.y,dx);if(sc)k=max(k,(1.-sm(C.y*.8,C.y*1.7,dx))*C.z);

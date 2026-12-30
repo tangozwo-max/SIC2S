@@ -315,6 +315,11 @@ function poseWalk(ph, k) {
   return { pel: [0, .940 + bob, 0], hipAx: V.norm([1, 0, -.18 * sn]), che: [.01, 1.415 + bob, .045], shAx: V.norm([1, .03, .16 * sn]), sp: [0, 0, .015], head: [.01, 1.605 + bob, .08], look: [.05, -.03, 1],
     haL: [.27, .86 + .05 * Math.abs(sn), .06 - .26 * sn], haR: [-.30, .86, .10], ftL: L, ftR: Rr, knL: [.05, 0, 1], knR: [-.05, 0, 1], elL: [.4, -.2, -1], elR: [-1, 0, -.35], toL: V.norm([.12, -.5 * Math.max(0, -Math.sin(ph)) * k, 1]), toR: V.norm([-.12, -.5 * Math.max(0, Math.sin(ph)) * k, 1]) };
 }
+/* k = careful steps on rocks: knees soft, looking down, the free arm out for balance. s = a stumble: she pitches forward, one foot slips away (d = which), the arm flies up */
+function poseRocks(p, k, s, d) {
+  const q = Object.assign({}, p), a = .55 * k + s, L = d > 0; q.pel = V.add(p.pel, [.02 * d * s, -.07 * k - .13 * s, -.03 * k - .05 * s]); q.che = V.add(p.che, [.09 * d * s, -.09 * k - .22 * s, .07 * k + .23 * s]); q.head = V.add(p.head, [.11 * d * s, -.10 * k - .27 * s, .11 * k + .32 * s]); q.look = V.norm([.05, -.75 * k - .2 * s, .8]);
+  q.haL = V.add(q.che, V.lerp([.44, -.22, .12], [.56, .24, .14], s)); q.haL = V.lerp(p.haL, q.haL, Math.min(1, a)); q.elL = V.norm([.5, -.5, -.6]); q.haR = V.add(p.haR, [0, -.09 * k - .12 * s, .05 * k + .08 * s]); q[L ? "ftL" : "ftR"] = V.add(p[L ? "ftL" : "ftR"], [.13 * d * s, .10 * s, .20 * s]); return q;
+}
 /* jogging with the board under the arm: long stride, heel up behind, knee up in front, free arm pumps. hi = extra knee lift for running through water */
 function poseRun(ph, hi) {
   const leg = (s, a) => { const c = Math.sin(a), sw = Math.max(0, Math.cos(a)), bk = Math.max(0, -c); return [s * .08, .03 + (.20 + .24 * hi) * sw + .20 * bk * bk, .03 + .47 * c]; }, sn = Math.sin(ph), bob = .045 * Math.cos(ph * 2 + .5), L = leg(1, ph), Rr = leg(-1, ph + Math.PI);
