@@ -530,6 +530,11 @@ function curlSpray(dt) {
 
 // ================= autopilot (title screen, tests) =================
 function startAuto() { newBoard(); G.auto = true; G.mode = "free"; seedCrowd(); resetP({ x: SPOTS[D.si].x, z: LINEUP_Z + 2 }); waves = []; SET.q = []; SET.end = 99; const w = addWave(LINEUP_Z - 2 - wrapZ(P.x), 1.05, P.x - D.dir * 7.5); w.grow = w.amp = 1; w.H = w.base; P.psi = Math.PI; actor.pos = [P.x, 1, P.z]; takeWave(w, .84); R.t = .6; R.load = 1; popUp(); R.t = 0; R.th = -.75; R.v = 7.5; cam.cut = true; R.plan = 0; }
+/* the game plays by itself: as soon as the wave gets flat or she has left it, cut to the next one. Nobody wants to see her glide over calm water */
+function showEnd(dt) {
+  if (G.state === "RIDE" && R) { if (R.air) return; const w = R.w, c = section(w, R.x); R.H0 = Math.max(R.H0 || 0, c.H); const weak = !waves.includes(w) || c.H < R.H0 * .5 || c.st < .55 || R.p > 15 || R.t > 32 && R.m > .3; R.wk = weak && R.t > 2 ? (R.wk || 0) + dt : 0; if (R.wk > .3) startAuto(); }
+  else if (G.state === "WIPE") return; else if (G.state !== "CARD" || W && W.clean || card && card.t > 1.6) startAuto();
+}
 function autopilot() {
   inp.l = inp.r = inp.u = inp.d = 0; inp.q = inp.e = 0; if (G.state === "RIDE") inp.act = 0; if (G.state === "WALK") { inp.u = inp.q = 1; const d = depthAt(P.x, P.z); if (d > .3 && P.v > 1.2 && P.jump < 0 && P.wk > 1) { inp.act = 1; onAct(); inp.act = 0; } } else if (G.state === "CARD" && !G.auto && card.t > 1) { UI.card(null); card = null; toLineup(); } else if (G.state === "PADDLE") { const f = P.thr && P.thr.blue ? null : P.foam, out = P.z > LINEUP_IDEAL + 3; if (P.under) { const a = P.under.a; if (Math.abs(a) > .15) inp[a > 0 ? "l" : "r"] = 1; if (Math.abs(a) < 1.2) inp.u = 1; return; } if (P.swim) { const F = P.foam; inp.act = F && !F.hit && F.T < 1.7 ? 1 : 0; const e = wrapPi(Math.atan2(P.bx - P.x, -(P.bz - P.z)) - P.psi); if (Math.abs(e) > .2) inp[e > 0 ? "r" : "l"] = 1; else inp.u = 1; inp.d = 1; return; } if (P.wm) return; if (P.thr && P.thr.blue && P.dive < 0 && out) { if (P.chg < 0 && P.thr.T < 1.9) { inp.act = 1; onAct(); } if (P.chg >= 0) inp.act = P.thr.T < .85 ? 0 : 1; if (P.chg >= 0) return; } if (P.foamW) { inp.d = 1; return; }
     if (P.chg >= 0) { inp.act = !f || f.hit || f.T < 1.0 ? 0 : 1; return; } if (f && !f.hit && f.d > 0 && f.T < 2.1 && P.dive < 0 && Math.abs(P.psi) < .5) { inp.act = 1; onAct(); return; }
@@ -554,7 +559,7 @@ function step(dt) {
   G.t += dt; inp.actT += dt; dialStep(); if (G.auto) autopilot(); followSpot(); rocks(dt); current(dt); if (MP.on) { if (G.paused) for (const k in inp) if (k !== "actT") inp[k] = 0; } updateWaves(dt); if (MP.on) MP.step(dt); updateCrowd(dt); updateBirds(dt); updateDolphins(dt); paddleWake(dt); for (const q of trail) { q.age += dt; q.m += D.c / Math.max(2.4, D.H * 2) * .55 * dt; } trail = trail.filter(q => q.age < 3.1);
   if (G.state === "PADDLE") updatePaddle(dt); else if (G.state === "WALK") updateWalk(dt); else if (G.state === "RIDE") updateRide(dt); else if (G.state === "WIPE") updateWipe(dt); else if (G.state === "CARD") updateCard(dt); else if (G.state === "KICK") updateKick(dt); else if (G.state === "BAIL") updateBail(dt); if (CLAIM) claimStep(dt); cardTimer(dt); driftBoards(dt);
   if (G.mode === "heat" && !G.auto && isPlay() && G.clock > 0 && !HT.stop && !HT.battle) { G.clock -= dt; if (G.clock <= 0) { G.clock = 0; UI.say("Heat over", G.state === "RIDE" ? "This wave still counts" : ""); if (G.state === "PADDLE" || G.state === "WALK") setTimeout(() => UI.end(), 1200); } }
-  HT.step(dt); if (P.panS && (G.state !== "PADDLE" || P.wm || P.under)) stopPant();
+  HT.step(dt); if (G.auto && G.title) showEnd(dt); if (P.panS && (G.state !== "PADDLE" || P.wm || P.under)) stopPant();
   if (CHAT) chatPose(); waveSpray(dt); updateParts(dt); if (G.menu) MENU.view(dt); else updateCamera(dt); if (G.auto && !G.title) G.auto = false;
 }
 function frame(now) {
