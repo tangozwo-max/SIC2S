@@ -305,6 +305,14 @@ function poseBackKick(b, t, u) {
   return Object.assign({}, b, { pel: at(-.21, .67 + y, -.27), hipAx: n(.55, .10, .83), che: at(-.60, .62 + y, -.04), shAx: n(.95, .05, .30), sp: d(-.04, -.05, -.02), head: at(-.625, .755 + y, .08), look: n(.22, -.42, .88),
     haL: at(-.36, .15 + 2 * y, .10), elL: n(.5, .1, .6), haR: at(-.96, .31 - 2 * y, .12), elR: n(-.8, .5, -.1), ftR: [-.02, .078, b.ftL[2] - .68], knL: V.norm([-.90, .25, .35]), knR: V.norm([-.70, .10, .75]), toL: V.norm([-.95, 0, .30]), toR: V.norm([-.99, 0, .05]) });
 }
+/* THE frame of the vertical backside top turn, after his photo: the board stands straight up, the nose through the lip, the tail about to be kicked. She sits very low and tight over the tail, back to the beach and the curl, the shoulders already turned, the front arm over the head up to the front rail, the back arm bent close to the hip, the head turned along the wave.
+   Worked out in 3D from the photo, axes of the photo: x = to the right in the picture (open wave), y = up, z = to the camera, metres from the front ankle. u = up in board axes */
+const VTZ = [-.46, .78, -.42], VTU = [.37, .60, .71];
+function poseBackVert(b, t, u) {
+  const U = V.norm(V.lerp(VTU, u, .85)), Z = V.norm(V.mad(VTZ, U, -V.dot(VTZ, U))), X = V.cross(U, Z), d = (x, y, z) => V.add(V.add(V.mul(X, x), V.mul(U, y)), V.mul(Z, z)), n = (x, y, z) => V.norm(d(x, y, z)), at = (x, y, z) => V.add(b.ftL, d(x, y, z));
+  return Object.assign({}, b, { pel: at(-.13, -.22, .43), hipAx: n(.10, .62, -.75), che: at(-.04, .235, .42), shAx: n(-.24, .55, -.80), sp: d(-.03, 0, .03), head: at(.05, .36, .36), look: n(.85, -.30, .30),
+    haL: at(.15, .58, .10), elL: n(-.50, .85, .15), haR: at(-.01, -.10, .62), elR: n(-.55, -.25, .60), ftR: [-.01, .078, b.ftL[2] - .68], knL: n(.75, .30, .45), knR: n(.35, .85, .20), toL: V.norm([-.97, 0, .20]), toR: V.norm([-.99, 0, .05]) });
+}
 /* On the nose of a longboard, origin = where the feet are. k = 0 hang five (one foot at the tip) .. 1 hang ten (both), standing tall, slightly arched, arms low and quiet */
 function poseNose(k, t) {
   const s = .03 * Math.sin(t * 1.3), b = .025 * Math.sin(t * 1.9 + 1), bk = lerp(-.40, -.02, k); return { pel: [s, .845 - .05 * (1 - k), lerp(-.21, -.10, k)], hipAx: V.norm([1, 0, lerp(-.55, -.08, k)]), che: [s * 1.6, 1.30 - .05 * (1 - k), lerp(-.25, -.17, k)], shAx: V.norm([1, 0, lerp(-.35, -.05, k)]), sp: [0, 0, .035], head: [s * 1.8, 1.49 - .05 * (1 - k), lerp(-.20, -.12, k)], look: [0, -.12, 1],
