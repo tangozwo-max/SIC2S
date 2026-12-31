@@ -17,6 +17,7 @@ Open `index.html` in a browser (needs WebGL 2). No build step, no libraries, no 
 | `src/moves.js` | Sections that close out ahead (`planSection`), riding out over the back (`kick`), bailing (`bail`), lip hits (`lipContact`), broken board and snapped leash (`boardFate`), chicken dive |
 | `src/crowd.js` | The other surfers: line-up, two or three on one wave (`squabble`), getting out of the way (`dodge`, `jumpOff`), trouble after a collision, conversations in the line-up (`updateTalks`), cheering (`crowdCheers`). How each one surfs: `STYLES` |
 | `src/voices.js` | Recorded shouts, conversations, cheers, breathing and coughing (mp3 as text). Which clip is used when: `SAY`, `TEMPER` (angry, by language) and `CHEER` in `src/audio.js`. Open `sounds.html` to listen to every clip |
+| `src/dance.js` | The dancing avatars: About page (`DN`) and the party on the ledge in the cliff of The Point (`CLIFF`, place: `LEDGE` in `src/world.js`) |
 | `src/voices2.js` | Spoken lines made with the open speech model Kokoro-82M (Apache 2.0): hello, my wave, sorry, bye and four conversations, for men and women; plus the recorded screams, coughs and breaths turned into a man's voice. Which one is used: `MYV` and `mv()` (you), `MANS` (other men) in `src/audio.js` |
 | `src/music.js`, `music/` | The music of the menu (made with Suno). There is no music while surfing |
 | `src/student.js` | The surf student on the yellow foam board: about one in five of the others, at most four |

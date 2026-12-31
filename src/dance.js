@@ -72,3 +72,26 @@ const DN = {
 };
 addEventListener("keydown", e => { if (!DN.on) return; e.stopImmediatePropagation(); if (e.key === "Escape" || e.key === "?") DN.open(false); else if (e.key === " " || e.key === "Enter") { e.preventDefault(); DN.more(); } }, true);
 $("helpA").onclick = e => { e.currentTarget.blur(); DN.open(true); }; $("aX").onclick = () => DN.open(false); $("aNew").onclick = e => { e.currentTarget.blur(); DN.more(); };
+
+/* the party on the cliff of The Point: the avatars nobody plays right now dance on the ledge (LEDGE in world.js) above the take-off. Same moves as on the About page, here mostly the big ones, one can see them from the water.
+   Only one skin is worked out per frame, in between the others keep their last one */
+const CLIFF = {
+  now: 0, who: [], me: null, fr: 0, bt: 0, b0: 0, end: 16, round: -1, lt: 0, wait: 0,
+  next() { this.round++; const duo = this.round % 3 === 1 && this.who.length > 1, used = this.who.map(w => w.mv), K = Object.keys(DN.MOVES).concat("Groove", "Step touch"); this.who.forEach((w, i) => { w.old = w.mv; if (duo && i < 2) w.mv = "PULP"; else { const r = K.filter(k => !used.includes(k)); w.mv = r[Math.floor(Math.random() * r.length)]; } used.push(w.mv); }); },
+  cast() { this.me = AV.id; this.who = AVATARS.filter(a => a.id !== AV.id).map(a => ({ a, mv: null, old: null, M: null, pt: null, n: 0 })); this.round = -1; this.b0 = this.bt; this.end = Math.ceil((this.bt + 8) / 16) * 16; this.next(); this.who.forEach(w => { w.old = null; }); },
+  draw() {
+    const L = LEDGE, d = [L.x - cam.eye[0], L.y + 1 - cam.eye[1], L.z - cam.eye[2]], far = V.len(d), t = performance.now() / 1000, dt = clamp(t - this.lt, 0, .1); this.lt = t;
+    if (DN.on || cam.under || far > (G.menu ? 160 : 230)) { this.wait = 0; return; } this.bt += dt * MENU_TRACK.bpm / 60; if ((this.wait += dt) < (G.menu ? 1.5 : .3)) return;
+    if (this.me !== AV.id) this.cast(); if (this.bt >= this.end) { this.b0 = this.bt; this.end += 16; this.next(); } if (far > 12 && -V.dot(d, cam.Z) < far * .35) return; // not in the picture
+    const n = this.who.length, b = this.bt, k2 = G.state === "RIDE" ? 2 : 1, turn = this.fr++ % k2 ? -1 : (this.fr / k2 | 0) % n, /* on a wave only every second frame */ y0 = Math.atan2(L.nx, L.nz); seeThrough(null); this.now = 1;
+    this.who.forEach((w, i) => {
+      const o = avLoad(w.a.id); if (!o) return;
+      if (!w.M || i === turn || far < 14) {
+        let p = DN.move(w.mv)(b), y = p.yaw; const q = w.old ? ss(0, 1.4, b - this.b0) : 1; if (q < 1) { const o1 = DN.move(w.old)(b); y = lerp(o1.yaw, y, q); p = blendPose(o1, p, q); }
+        const u = (i - (n - 1) / 2) * 1.35 - .5, v = 2.0 + (i % 2 ? -.3 : .3), a = y + y0; w.M = M4.basis([Math.cos(a), 0, -Math.sin(a)], [0, 1, 0], [Math.sin(a), 0, Math.cos(a)], [L.x + L.tx * u + L.nx * v, L.y, L.z + L.tz * u + L.nz * v]);
+        setGrav(w.M); buildBody(p, w.a.look); AVON = null; w.n = Math.min(bodyN, 12000); if (w.n) { if (!w.pt) w.pt = makeVAO(new Float32Array(12000 * 10), [3, 3, 4], gl.DYNAMIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, w.pt.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, bodyBuf.subarray(0, w.n * 10)); }
+      }
+      const M = tall(w.M, w.a.k); avDraw(o, LOOKS_S[w.a.look], M, 1); if (w.n) drawObj(w.pt, w.n, M, 0, 1);
+    }); this.now = 0;
+  }
+};
