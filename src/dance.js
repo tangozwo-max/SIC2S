@@ -45,9 +45,10 @@ const DN = {
   },
   more() { this.b0 = this.bt; this.end = Math.ceil((this.bt + 12) / 16) * 16; this.next(); },
   move(k) { return k === "PULP" ? this.PULP : this.CALM[k] || this.MOVES[k]; },
+  /* all of them the same dance, in step: in turn a small one, the twist contest, a big one */
   next() {
-    const n = this.who.length, take = (deck, all, not) => { if (deck.length < n) { const r = Object.keys(all).filter(k => !deck.includes(k)); while (r.length) deck.unshift(r.splice(Math.floor(Math.random() * r.length), 1)[0]); } let i = deck.length - 1; while (i > 0 && not.includes(deck[i])) i--; return deck.splice(i, 1)[0]; };
-    this.round++; const duo = this.round % 3 === 1, big = Math.random() < .6 ? (duo ? 2 : 0) + Math.floor(Math.random() * (duo ? n - 2 : n)) : -1, used = this.who.map(w => w.mv); this.who.forEach((w, i) => { w.old = w.mv; w.mv = duo && i < 2 ? "PULP" : i === big ? take(this.deck, this.MOVES, used) : take(this.deck2, this.CALM, used); used.push(w.mv); });
+    const deal = (deck, all) => { if (!deck.length) { const r = Object.keys(all); while (r.length) deck.push(r.splice(Math.floor(Math.random() * r.length), 1)[0]); } return deck.pop(); };
+    this.round++; const k = this.round % 3, mv = k === 1 ? "PULP" : k === 2 ? deal(this.deck, this.MOVES) : deal(this.deck2, this.CALM); this.who.forEach(w => { w.old = w.mv; w.mv = mv; });
   },
   open(on) {
     if (on === this.on) return; this.on = on; document.documentElement.classList.toggle("about", on); if (!on) { this.land(); if (this.run) UI.pause(false); this.run = false; return; }
@@ -59,7 +60,7 @@ const DN = {
     const nw = performance.now() / 1000, dt = clamp(nw - (this.lt || nw), 0, .1); this.lt = nw; MENU.idle = 0; const b = this.beat(dt); if (b >= this.end) { this.b0 = b; this.end += 16; this.next(); }
     if (!this.cv) return; const { gap, F, R0 } = this.cv, n = this.who.length, back = V.mul(F, -1), I = M4.basis([1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, 0]), G0 = this.meadow || (this.meadow = this.grow());
     gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.useProgram(pObj); common(pObj); gl.uniform1f(pObj.u("uSee"), 0); drawObj(G0.g, G0.g.n, I, 1); drawObj(G0.b, G0.b.n, I, 0);
-    const at = i => { const x = (i - (n - 1) / 2) * gap; return [this.AT[0] + R0[0] * x, this.AT[1], this.AT[2] + R0[2] * x]; };
+    const at = i => { const x = (i - (n - 1) / 2) * gap; const z = this.dep(i); return [this.AT[0] + R0[0] * x - F[0] * z, this.AT[1], this.AT[2] + R0[2] * x - F[2] * z]; };
     /* soft shadows: a few dark discs on top of each other */
     gl.enable(gl.BLEND); gl.depthMask(false); gl.disable(gl.DEPTH_TEST); gl.blendColor(0, 0, 0, .13); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); for (let i = 0; i < n; i++) for (let q = 1; q <= 5; q++) { const r = .10 + .085 * q, p = at(i); drawObj(G0.d, G0.d.n, M4.basis([r * 1.25 * R0[0], 0, r * 1.25 * R0[2]], [0, 1, 0], [r * back[0], 0, r * back[2]], [p[0], p[1] + .02, p[2]]), 0, 1); }
     gl.disable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(true); gl.enable(gl.DEPTH_TEST);
@@ -72,9 +73,10 @@ const DN = {
   },
   /* ---- the place: a meadow at the edge of the hill above the bay of The Point. AT = the middle of the row, FW = where one looks. The camera stands so that the dancers fill the space between the texts, the horizon is above their heads */
   AT: [556, 32, -12], FW: (l => [.40 / l, 0, -.917 / l])(Math.hypot(.40, .917)), cv: null, meadow: null,
+  DZ: .50, dep(i) { return i % 2 ? this.DZ : -this.DZ; }, // staggered: every second one stands a metre further in front, so that nobody hits the other with his hands
   place() {
     const r = $("aRow").getBoundingClientRect(), H = innerHeight, asp = RW / RH, n = this.who.length, f = asp < 1 ? .74 : .56, k = 1 / Math.tan(f / 2), F = this.FW, R0 = [-F[2], 0, F[0]], eh = asp < 1 ? 3.3 : 2.45, h = 2.12, yb = 1 - 2 * (r.bottom - 22 - .024 * H) / H, yt = 1 - 2 * (r.top + 4) / H, wide = Math.min(r.width, 1100) / innerWidth; let d = 4, gap = .9, p = 0;
-    for (; d < 26; d += .15) { p = Math.atan(eh / d) + Math.atan(yb / k); const top = k * Math.tan(p - Math.atan((eh - h) / d)), hw = asp * wide * Math.hypot(d, eh) / k; gap = clamp((hw * 2 - 1.05) / (n - 1), .60, 1.12); if (top <= yt && hw * 2 >= (n - 1) * .66 + 1.05) break; }
+    for (; d < 26; d += .15) { p = Math.atan(eh / (d - this.DZ)) + Math.atan(yb / k); const top = k * Math.tan(p - Math.atan((eh - h) / (d + this.DZ))), hw = asp * wide * Math.hypot(d - this.DZ, eh) / k; gap = clamp((hw * 2 - 1.05) / (n - 1), .60, 1.12); if (top <= yt && hw * 2 >= (n - 1) * .66 + 1.05) break; }
     const A = this.AT, e = [A[0] - F[0] * d, A[1] + eh, A[2] - F[2] * d]; this.cv = { gap, F, R0, d }; cam.eye = e; cam.at = [e[0] + F[0] * 10, e[1] - 10 * Math.tan(p), e[2] + F[2] * 10]; cam.fov = asp < 1 ? f / 1.35 : f; cam.roll = 0; cam.shake = 0;
   },
   lab(p) { const m = VP, w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15], x = (m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12]) / w; return Math.round((x + 1) / 2 * innerWidth - $("aRow").getBoundingClientRect().left); },
