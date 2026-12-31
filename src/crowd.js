@@ -34,7 +34,7 @@ function seedSpot(all, home) {
 const isMan = n => !LOOKS_S[n.look].fem, tongue = n => ["en", "es", "de"][((n.i / 6 | 0) * 4 + [0, 0, 1, 0, 2, 3][n.i % 6]) % 3], next = (n, L, k) => { const i = n[k] = ((n[k] === undefined ? Math.floor(n.ag * L.length) - 1 : n[k]) + 1) % L.length; return L[i]; };
 function yell(n, kind) {
   const d = n.pos ? Math.hypot(n.pos[0] - actor.pos[0], n.pos[2] - actor.pos[2]) : 99, man = isMan(n), ch = kind === "woo"; if (d > (ch ? 80 : 60)) return 0; let s, own = 1; /* own = recorded with a voice that fits him */
-  if (kind === "mine" || kind === "nono") { s = next(n, kind === "mine" ? ["heymywave", "mywave", "heyhey", "mine", "hey"] : ["nono"], "miK"); own = !man; } else if (man && (kind === "angry" || kind === "hit" || kind === "pal")) s = next(n, TEMPER[tongue(n)][kind === "angry" ? "drop" : kind], kind); else if (!man && (kind === "hit" || kind === "pal")) { s = next(n, ["y1", "y4", "y5", "y3", "y6"], "yeK"); } else if (ch) s = next(n, CHEER[man ? "m" : "f"], "chK"); else { s = pickSay(kind === "hit" || kind === "pal" ? "angry" : kind); own = !man; }
+  if (man && MANS[kind]) s = manV(n) + next(n, MANS[kind].filter(q => D.dir > 0 || q !== "left"), "mn_" + kind); else if (kind === "mine" || kind === "nono") { s = next(n, kind === "mine" ? ["heymywave", "mywave", "heyhey", "mine", "hey"] : ["nono"], "miK"); own = !man; } else if (man && (kind === "angry" || kind === "hit" || kind === "pal")) s = next(n, TEMPER[tongue(n)][kind === "angry" ? "drop" : kind], kind); else if (!man && (kind === "hit" || kind === "pal")) { s = next(n, ["y1", "y4", "y5", "y3", "y6"], "yeK"); } else if (ch) s = next(n, CHEER[man ? "m" : "f"], "chK"); else { s = pickSay(kind === "hit" || kind === "pal" ? "angry" : kind); own = !man; }
   const k = (ch ? .75 : .85) / (1 + Math.pow(d / (ch ? 13 : 8), 2)); /* loud only next to you: a third at 11 m, hardly there at 30 m. Cheers carry further */ UI.speak(VOICES[s].t, n); if (!oClip(s, k, [1, .97, 1.03, .98, 1.02, .95, 1.05][n.i % 7] * (own ? 1 : .86), 0, clamp(d / 90, 0, 1), panOf(n.pos))) sfx.yell({ mine: 0, nono: 3, call: 0, angry: 3, hit: 3, pal: 3, sorry: 4, woo: 1 }[kind], k); return VOICES[s].s;
 }
 /* ---------------- talking in the line-up ----------------
@@ -45,26 +45,30 @@ function endTalk(k) { k.src && k.src.stop(); for (const n of [k.a, k.b]) n.tk2 =
 function endTalks() { endChat(); for (const k of TALKS.slice()) endTalk(k); }
 let talkT = 14; // most of the time nobody talks: a short chat, then a long pause
 /* whose voice: four men, one woman. Other women sound a little different from you */
-const DLG = { m: ["dlg1", "dlg2", "dlg3"], f: ["fem1", "fem2"] }; // recorded conversations woman + man, woman + woman
+const DLG = { m: ["dlg1", "dlg2", "dlg3"], f: ["fem1", "fem2"] }, DLM = ["qA", "qB", "qC", "qD"]; // recorded conversations woman + man, woman + woman; when a man surfs: spoken line by line, one file for each of the two
+/* the lines of one conversation: [clip, start, length, 1 = you] */
+function chatLines(n) { const fem = !isMan(n), c = chatN++; if (!AV.m) { const L = DLG[fem ? "f" : "m"], q = L[c % L.length]; return VOICES[q].g.map(g => [q, g[0], g[1], g[2]]); }
+  const q = DLM[c % DLM.length], a = q + "_pm", b = q + "_" + (fem ? "sf" : manV(n).slice(0, 2)), A = VOICES[a].g, B = VOICES[b].g, L = []; for (let i = 0; i < Math.max(A.length, B.length); i++) { if (A[i]) L.push([a, ...A[i], 1]); if (B[i]) L.push([b, ...B[i], 0]); } return L; }
 /* ---------------- you talk to somebody (F next to him) ----------------
    These are recorded conversations, line by line, one after the other: three with a man, two with a woman. It stops as soon as you paddle away, he goes for a wave or a wave comes in. F again ends it too */
 let CHAT = null; const ME = { me: 1, i: 0, tkA: 0, tkP: 0, get pos() { return actor.pos; }, get x() { return P.x; }, get z() { return P.z; }, get X() { return actor.X; }, get Y() { return actor.Y; }, get Z() { return actor.Z; }, get t() { return G.t; } };
 const canChat = () => !HT.on && G.state === "PADDLE" && !P.wm && !P.under && !P.swim && !P.foamW && !SCENE && !busy() && P.leap < 0 && P.popT < 0 && P.cob <= 0 && !(P.pad > .5);
 function chatMate() { if (!canChat() || CHAT) return null; let b = null, bd = 5.5; for (const n of crowd) { if (!calm(n) || n.sit < .9 || n.mad) continue; const d = Math.hypot(n.x - P.x, n.z - P.z); if (d < bd && setIn(n) > 2.2) { bd = d; b = n; } } return b; }
 let chatN = Math.floor(Math.random() * 3);
-function startChat(n) { for (const k of TALKS.slice()) endTalk(k); talkT = Math.max(talkT, 20); /* only one conversation can be heard at a time */ n.home = { x: n.x, z: n.z }; n.tk2 = ME.tk2 = CHAT = { a: n, b: ME, who: 1, gap: .05, left: 0, src: null, pd: 0, L: DLG[isMan(n) ? "m" : "f"], d: chatN++, i: 0, n: 0 }; }
+function startChat(n) { for (const k of TALKS.slice()) endTalk(k); talkT = Math.max(talkT, 20); /* only one conversation can be heard at a time */ n.home = { x: n.x, z: n.z }; n.tk2 = ME.tk2 = CHAT = { a: n, b: ME, who: 1, gap: .05, left: 0, src: null, pd: 0, L: chatLines(n), i: 0 }; }
 function endChat() { const k = CHAT; if (!k) return; k.src && k.src.stop(); k.a.tk2 = ME.tk2 = CHAT = null; }
 /* somebody leaves: the word is finished first, then it is over */
-function byeChat() { if (CHAT) CHAT.bye = 1; }
+/* you press BYE: the line stops, you say goodbye, the other one answers, over */
+function byeChat() { const k = CHAT; if (!k || k.out) return; k.src && k.src.stop(); const n = k.a, m = myLine("bye"), o = (isMan(n) ? manV(n) : "sf_") + "bye" + (1 + Math.floor(Math.random() * 2)); k.src = null; k.L = [[m, 0, VOICES[m].s, 1, 1], [o, 0, VOICES[o].s, 0, 1]]; k.i = 0; k.left = 0; k.gap = .12; k.out = 1; }
 function updateChat(dt) {
   const k = CHAT; ME.tkA = damp(ME.tkA, k && k.who && k.left > 0 ? 1 : 0, 6, dt); if (!k) return; const n = k.a, d = Math.hypot(n.x - P.x, n.z - P.z); k.pd = P.pad > .5 ? k.pd + dt : 0;
   if (!crowd.includes(n) || n.w || n.riv || n.mad || d > 9 || k.pd > .3 || SCENE || G.state !== "PADDLE" || P.wm || P.under || P.swim || P.foamW) k.bye = 1;
   const held = n.ld >= 0 || n.dv >= 0 || n.under > .2 || busy() || n.st !== "SIT" && n.st !== "OUT" || setIn(n) < 1.6; k.nc = held ? (k.nc || 0) + dt : 0; if (k.nc > 14) k.bye = 1; // a wave rolls through: they wait and go on talking afterwards
   if (!k.bye && d > 4.2 && P.pad < .2) n.home = { x: P.x + (n.x > P.x ? 2.7 : -2.7), z: P.z }; // stays next to you
   if (k.left > 0) { k.left -= dt; if (!k.who) n.tkE = 1; if (k.src) k.src.set(k.who ? .55 : .75 / (1 + Math.pow(d / 9, 2)), k.who ? 0 : panOf(n.pos), 0); if (k.left <= 0) { k.src = null; k.gap = rnd(.25, .6); } return; }
-  if (k.bye) { endChat(); return; } if (held) return;
-  k.gap -= dt; if (k.gap > 0) return; const c = k.L[k.d % k.L.length], g = VOICES[c].g; if (k.i >= g.length) { k.i = 0; k.d++; chatN = k.d + 1; k.gap = rnd(1.2, 2.4); if (++k.n >= 4) endChat(); return; }
-  const q = g[k.i++]; k.who = q[2]; k.src = (k.who ? talkClip : oTalk)(c, q[0], q[1]); k.left = q[1]; (k.who ? ME : n).tkP = Math.random() < .5 ? 1 : 0;
+  if (k.bye) { endChat(); return; } if (held && !k.out) return;
+  k.gap -= dt; if (k.gap > 0) return; if (k.i >= k.L.length) { endChat(); return; } /* one conversation, then it is over */
+  const q = k.L[k.i++]; k.who = q[3]; k.src = (k.who ? talkClip : oTalk)(q[0], q[1], q[2]); k.left = q[2]; if (q[4]) UI.speak(VOICES[q[0]].t, k.who ? undefined : n); (k.who ? ME : n).tkP = Math.random() < .5 ? 1 : 0;
 }
 function chatPose() { if (CHAT && actor.pose && actor.X && G.state === "PADDLE") actor.pose = P.sit > .9 ? talkPose(ME, actor.pose) : glance(ME, actor.pose, .8, [CHAT.a.pos[0], CHAT.a.pos[1] + .5, CHAT.a.pos[2]]); }
 function updateTalks(dt) {
@@ -112,9 +116,11 @@ function pullBack(n) { dropTk(n); n.riv = null; n.pbT = 0; n.nope = 0; n.st = "P
 const mates = n => crowd.filter(q => q !== n && q.st === "RIDE" && q.w === n.w && q.dir === n.dir);
 const dropTk = n => { const w = n.w; if (w && w.tk === n) w.tk = null; if (w && w.npc === n) w.npc = mates(n).sort((a, b) => D.dir * (a.x - b.x))[0] || null; n.w = null; n.two = 0; n.rk = 0; n.ev = null; };
 const ahead = n => D.dir * (n.x - (R ? R.x : P.x)); // metres in front of you along the wave, negative = deeper than you
+/* you said hello: the nearest one who has time looks round and answers */
+function crowdGreets() { const n = crowd.filter(n => n.pos && n.under < .3 && (n.st === "SIT" || n.st === "OUT") && !n.w && !n.mad && !n.tk2 && !n.coach && Math.hypot(n.x - P.x, n.z - P.z) < 20).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0]; if (!n) return; n.gl = 1.6; setTimeout(() => { if (!crowd.includes(n) || n.w || n.under > .3 || G.paused || G.title || CHAT || headUnder()) return; const s = (isMan(n) ? manV(n) : "sf_") + "hi" + (1 + Math.floor(Math.random() * 2)), d = Math.hypot(n.x - actor.pos[0], n.z - actor.pos[2]); UI.speak(VOICES[s].t, n); oClip(s, .8 / (1 + Math.pow(d / 9, 2)), 1, 0, clamp(d / 90, 0, 1), panOf(n.pos)); }, 1250); }
 /* you have shouted. Only somebody in front of you while you are surfing takes it seriously, and some need to hear it twice. While you just sit nobody cares; when you paddle for the same wave closer to the lip, most of them brake */
 function crowdHears() {
-  if (!R) { const n = crowd.filter(n => n.pos && n.under < .3 && Math.hypot(n.x - P.x, n.z - P.z) < 16 && !n.mad).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0]; if (P.next && mePaddles(P.next.w)) { let any = 0; for (const q of crowd) if ((q.w === P.next.w || q.stu && q.want === P.next.w) && q.st === "GO" && q.dir === D.dir && D.dir * (q.x - P.x) > 0 && Math.abs(q.x - P.x) < 30) { any = 1; hearsCall(q, { pos: actor.pos }); } if (any) return; } if (n) { n.gl = 1.6; if (n.w && Math.random() < .6) setTimeout(() => yell(n, "angry"), 1000); } return; } // looks round at most
+  if (!R) { const n = crowd.filter(n => n.pos && n.under < .3 && Math.hypot(n.x - P.x, n.z - P.z) < 16 && !n.mad).sort((a, b) => Math.hypot(a.x - P.x, a.z - P.z) - Math.hypot(b.x - P.x, b.z - P.z))[0]; if (P.next && mePaddles(P.next.w)) { let any = 0; for (const q of crowd) if ((q.w === P.next.w || q.stu && q.want === P.next.w) && q.st === "GO" && q.dir === D.dir && D.dir * (q.x - P.x) > 0 && Math.abs(q.x - P.x) < 30) { any = 1; hearsCall(q, { pos: actor.pos }); } if (any) return; } if (n) { n.gl = 1.6; if (P.next && mePaddles(P.next.w) && n.w && Math.random() < .6) setTimeout(() => yell(n, "angry"), 1000); } return; } // looks round at most
   for (const n of crowd) { if (n.w !== R.w || n.dir !== D.dir || n.hs >= 0 || !n.pos) continue; const a = ahead(n); if (Math.abs(a) > 45) continue; if (a <= 0) { setTimeout(() => yell(n, "angry"), 900); continue; } if (n.need === undefined) n.need = n.ag > .55 ? 2 : 1; n.heard = (n.heard || 0) + 1; if (n.heard >= n.need) n.hs = 0; else n.gl = 1.4; }
 }
 /* two or three on one wave. The deepest one has priority and shouts at the others. The polite ones leave, the hot-headed ones shout back and stay.

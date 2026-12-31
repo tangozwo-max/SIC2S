@@ -47,10 +47,10 @@ const UI = {
     const st = G.state, ride = st === "RIDE", pr = ride && R.prone, stand = ride && !pr, walk = st === "WALK", tp = tapZone(), pad = st === "PADDLE" && !P.wm, free = pad && !P.under && !P.swim, card = st === "CARD", cl = canClaim(), z = ["", 0, 0], up = pr || pad && (P.foamW || P.cob > 0 || free && P.sit < .4 && Math.cos(P.psi) < -.3 && (TOUCH || P.next && P.next.T < 3)) || TOUCH && free && Math.cos(P.psi) < -.3;
     return { ph: ride || st === "KICK" ? "Surf" : walk ? "Walk" : st === "PADDLE" ? "Paddle" : "",
       q: stand && BT.snap ? ["Snap", !R.air && snapSpot() || R.snB > 0 || R.arm > 0, inp.sn || dial.sn] : z,
-      w: pad && !TOUCH || walk ? [walk ? "Run" : "Sprint", 0, inp.q] : z, tp,
-      e: cl || CLAIM ? ["Claim", 1, 0] : ride ? inFront() ? ["Shout", 1, 0] : ["Cheer", 0, 0] : free || walk ? [CHAT ? "Bye" : free && chatMate() ? "Talk" : "Shout", 0, 0] : z,
+      w: pad && !TOUCH && !P.under || walk ? [walk ? "Run" : "Sprint", 0, inp.q] : z, tp,
+      e: cl || CLAIM ? ["Claim", 1, 0] : ride ? inFront() ? ["Shout", 1, 0] : ["Cheer", 0, 0] : free || walk ? CHAT ? ["Bye", 0, CHAT.out] : free && chatMate() ? ["Talk", 0, 0] : [{ sorry: "Sorry", mine: "My wave", hi: "Say hi" }[voiceKind()], voiceKind() !== "hi", 0] : z,
       r: card ? ["Line-up", 0, 0] : stand ? ["Bail", 0, 0] : free && !P.foamW ? ["Jump off", 0, inp.e] : z,
-      s: up ? [inp.act ? "Let go" : "Push up", !inp.act, inp.act] : stand ? BT.snap ? ["Air", R.m > .72 && R.v * Math.sin(R.th) > 3, inp.act] : z : card ? ["Next", 0, 0] : walk ? ["Jump on", 0, 0] : pad ? [BT.duck || P.swim || P.under ? "Dive" : "Turtle", 0, inp.act] : z };
+      s: up ? [inp.act ? "Let go" : "Push up", !inp.act, inp.act] : stand ? BT.snap ? ["Air", R.m > .72 && R.v * Math.sin(R.th) > 3, inp.act] : z : card ? ["Next", 0, 0] : walk ? ["Jump on", 0, 0] : pad ? P.under ? z : [P.swim && TOUCH ? "Swim" : BT.duck || P.swim ? "Dive" : "Turtle", 0, inp.act] : z };
   },
   qwer(off) { // on the computer: bottom right
     const e = $("qwer"), B = off ? null : UI.btns(), on = !!B && ["q", "w", "e", "r", "s"].some(k => B[k][0]); e.hidden = !on; if (!on) return; if ($("qwP").textContent !== B.ph) $("qwP").textContent = B.ph;

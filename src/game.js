@@ -136,11 +136,13 @@ function onAct() {
 /* call out. Somebody in front of you on your wave looks round, says sorry and leaves it. Whoever is deeper than you has priority and shouts back */
 /* somebody surfs in front of you on your wave (a friend, too) */
 const inFront = () => !!R && (crowd.some(n => n.w === R.w && n.dir === D.dir && n.st === "RIDE" && !n.out && ahead(n) > 0 && ahead(n) < 45) || !!(FR.ride && FR.pos && FR.ride.w === R.w && FR.ride.dir === D.dir && D.dir * (FR.pos[0] - R.x) > 0));
+/* what the voice button says right now: sorry (somebody is angry with you), mine (you go for a wave), out (somebody is in front of you), hi (all other times) */
+const voiceKind = () => G.state === "RIDE" ? "out" : SCENE && G.state === "PADDLE" ? "sorry" : P.cob > 0 || P.next && mePaddles(P.next.w) ? "mine" : "hi";
 function shout() {
   if (canClaim()) { claim(); return; }
   if (G.state === "RIDE" && !inFront()) { if (G.t - (P.yT || -9) < 1.1) return; P.yT = G.t; const L = AV.m ? CHEER.m : CHEER.f, n = L[shout.i = ((shout.i || 0) + 1) % L.length]; MP.ev({ k: "say", n }); UI.speak(VOICES[n].t); if (!clip(n, .85, rnd(.98, 1.06))) sfx.yell(1, .9); return; } // the wave is hers alone: yuhuu
   if (CHAT) { byeChat(); P.yT = G.t; return; } const cm = chatMate(); if (cm) { startChat(cm); P.yT = G.t; return; }
-  if (G.t - (P.yT || -9) < 1.1 || P.wm || P.under || !(G.state === "RIDE" || G.state === "PADDLE" || G.state === "WALK")) return; P.yT = G.t; if (SCENE && G.state === "PADDLE") { const q = pickSay("sorry"); UI.speak(VOICES[q].t); if (!clip(q, 1)) sfx.yell(4, 1); SCENE.t += 14; return; } const s = pickSay("me"); MP.ev({ k: "say", n: s }); UI.speak(VOICES[s].t); if (!clip(s, 1.1)) sfx.yell(3, 1.05); crowdHears();
+  if (G.t - (P.yT || -9) < 1.1 || P.wm || P.under || !(G.state === "RIDE" || G.state === "PADDLE" || G.state === "WALK")) return; P.yT = G.t; const kd = voiceKind(), s = myLine(kd); MP.ev({ k: "say", n: s }); UI.speak(VOICES[s].t); if (!clip(s, kd === "hi" ? .8 : 1) && kd !== "hi") sfx.yell(kd === "sorry" ? 4 : 3, 1); if (kd === "sorry") SCENE.t += 14; else if (kd === "hi") crowdGreets(); else crowdHears();
 }
 /* ---------------- claiming a wave ----------------
    At the end of the ride, when she runs out over the back, glides out in front of the wave or stands far out on the shoulder: both arms up, proud. Same button (and key F) as calling out */
@@ -183,13 +185,13 @@ function impactCheck(dt) {
   P.uhT -= dt; if (HT.on || P.uhT > 0 || /* in a heat she is confident */ P.held > 0 || busy() || P.foamW) return; const S = SPOTS[D.si];
   for (const w of waves) {
     if (w.broken || w.base * w.dec / D.H * SW.ft < 6 || P.z < w.bz + 1) continue; const T = (P.z - crestZ(w, P.x)) / D.c; if (T < 1.6 || T > 6) continue; const px = w.px === undefined ? S.x : w.px, Tb = (w.bz - crestZ(w, px)) / D.c, dx = Math.max(0, Math.abs(P.x - px) - 2), front = (T - Tb - dx / D.Vp) * D.c; // so many metres in front of her it breaks at her place. Below 0 = only after it has passed her: nothing to be afraid of
-    if (front > -.5 && front < 10) { P.uhT = 22; P.uhN = (P.uhN + 1 + Math.floor(Math.random() * (UHOH.length - 1))) % UHOH.length; const n = UHOH[P.uhN]; UI.speak(VOICES[n].t); clip(n, .45, 1, 0, .25); return; }
+    if (front > -.5 && front < 10) { P.uhT = 22; P.uhN = (P.uhN + 1 + Math.floor(Math.random() * (UHOH.length - 1))) % UHOH.length; const n = mv(UHOH[P.uhN]); UI.speak(VOICES[n].t); clip(n, .45, 1, 0, .25); return; }
   }
 }
 /* out of breath: heavy breathing until recovered */
 const stopPant = () => { if (P.panS) { P.panS.stop(); P.panS = null; } };
 function breathing(dt) { P.hv = damp(P.hv || 0, P.puff && P.dive < 0 && P.chg < 0 && !P.swim ? (P.brN % 2 ? .011 : -.005) : 0, 3.2, dt); // chest rises with the in-breath, sinks with the out-breath
-  if (P.stam < .22) P.puff = true; if (P.stam > .5) P.puff = false; if (!P.puff || P.held > 0 || P.dive >= 0) { stopPant(); P.brT = .1; return; } P.brT -= dt; if (P.brT <= 0) { P.brN++; if (P.stam < .3 && P.brN % 2 && !P.panL) { P.panN = (P.panN || 0) + 1; const n = "pan" + (1 + P.panN % 2); if (P.panS = talkClip(n, 0, VOICES[n].s)) { P.panS.set(.55, 0, 0); P.panL = 5; P.brT = VOICES[n].s; return; } } /* a long stretch of panting, then single breaths again */ if (P.panL) P.panL--; { const o = P.brN % 2 === 0, tired = ss(.5, .05, P.stam), len = sfx.pant(o, lerp(.12, .34, tired)); if (len) { P.brT = len + (o ? lerp(.40, .16, tired) : lerp(1.15, .42, tired)); return; } } const out = P.brN % 2 === 0; sfx.breath(out, lerp(1.15, .45, P.stam)); P.brT = lerp(.52, .85, P.stam) * (out ? 1.15 : .9); } }
+  if (P.stam < .22) P.puff = true; if (P.stam > .5) P.puff = false; if (!P.puff || P.held > 0 || P.dive >= 0) { stopPant(); P.brT = .1; return; } P.brT -= dt; if (P.brT <= 0) { P.brN++; if (P.stam < .3 && P.brN % 2 && !P.panL) { P.panN = (P.panN || 0) + 1; const n = mv("pan" + (1 + P.panN % 2)); if (P.panS = talkClip(n, 0, VOICES[n].s)) { P.panS.set(.55, 0, 0); P.panL = 5; P.brT = VOICES[n].s; return; } } /* a long stretch of panting, then single breaths again */ if (P.panL) P.panL--; { const o = P.brN % 2 === 0, tired = ss(.5, .05, P.stam), len = sfx.pant(o, lerp(.12, .34, tired)); if (len) { P.brT = len + (o ? lerp(.40, .16, tired) : lerp(1.15, .42, tired)); return; } } const out = P.brN % 2 === 0; sfx.breath(out, lerp(1.15, .45, P.stam)); P.brT = lerp(.52, .85, P.stam) * (out ? 1.15 : .9); } }
 function sandCloud(n, z) { for (let i = 0; i < n; i++) { const g = landH(P.x, z); emit(3, [P.x + rnd(-.35, .35), g + rnd(.02, .15), z + rnd(-.3, .3)], [rnd(-.5, .5), rnd(.15, .6), rnd(-.3, .5)], rnd(.10, .28), rnd(1, 2), .5, .28, .25, 1.4); } }
 /* paddling out and the wave you want is already there: back arrow = stop, sit back on the tail, nose out of the water, spin round with left or right and leap straight into paddling for the beach. All in about two seconds, sitting up first takes twice as long */
 function quickTurn(dt) {
@@ -322,12 +324,13 @@ function posePaddle(dt) {
 const mixM = (a, b, t) => { const g = (m, i) => [m[i], m[i + 1], m[i + 2]], Z = V.norm(V.lerp(g(a, 8), g(b, 8), t)), y = V.lerp(g(a, 4), g(b, 4), t), X = V.norm(V.cross(y, Z)); return M4.basis(X, V.cross(Z, X), Z, V.lerp(g(a, 12), g(b, 12), t)); };
 /* barefoot in the shallow water between sharp rocks: slow, feeling her way, and every few steps a foot slips or a point hurts. Faster = more often */
 const amongRocks = (x, z) => (D.si === 0 ? BOULD : D.si === 5 ? SHARPS : []).some(b => b[3] > .1 && Math.hypot(x - b[0], z - b[1]) < b[2] + 8); // flat boulders do not count, only the pointed ones in the water
+const ouV = v => AV.m && v === "x_nono" ? "pm_no" : mv(v);
 const OUCH = [["Ouch!", "no2"], ["Ah!", "no1"], ["No, no!", "no6"], ["Not good!", ""], ["Argh!", "no2"], ["No, no, no!", "x_nono"]];
 function stumble(dt, rk) {
   P.rkK = damp(P.rkK || 0, rk ? 1 : 0, 5, dt); if (P.stT === undefined) P.stT = 9; P.stT += dt; if (!rk) { P.stN = rnd(.6, 1.4); return; }
   P.stN = (P.stN === undefined ? 1 : P.stN) - Math.abs(P.v) * dt * (inp.q ? 1.5 : 1); if (P.stT < 1.1) { const s = P.stS * .30 * Math.sin(Math.PI * clamp(P.stT / .8, 0, 1)) * dt; P.x += Math.cos(P.psi) * s; P.z += Math.sin(P.psi) * s; }
   if (P.stN > 0 || P.stT < 1.3) return; if (P.kn) { P.stN = .8; return; } P.stN = rnd(1.0, 2.4); P.stT = 0; P.stB = 1; P.stS = Math.random() < .5 ? 1 : -1; P.v *= .3; sfx.step(); cam.shake = Math.max(cam.shake, .25); P.ouN = ((P.ouN === undefined ? Math.floor(rnd(6)) : P.ouN) + 1 + Math.floor(rnd(3))) % OUCH.length;
-  if (Math.random() < .8) { const [t, v] = OUCH[P.ouN]; UI.speak(t); if (!v || !clip(v, .45, rnd(1.02, 1.12))) sfx.gasp(); }
+  if (Math.random() < .8) { const [t, v] = OUCH[P.ouN]; UI.speak(t); if (!v || !clip(ouV(v), .45, AV.m ? rnd(.97, 1.04) : rnd(1.02, 1.12))) sfx.gasp(); }
 }
 /* white water against somebody on foot. Small: she only leans into it. Middle: she staggers back. A wall of foam throws her over, among the rocks sooner: she lands on her backside, gets pushed towards the beach, waits until it has gone through and gets up again */
 function waveHit(dt, dep, rk) {
@@ -340,7 +343,7 @@ function waveHit(dt, dep, rk) {
     const x = P.x, z = P.z, y = seaY(x, z), n = 14 + 50 * p; for (let i = 0; i < n; i++) emit(i % 3 ? 1 : 0, [x + rnd(-.5, .5), y + rnd(0, .5), z + rnd(-.5, .2)], [rnd(-1.6, 1.6), rnd(.8, 3.6) * (.5 + p), rnd(0, 2.4)], i % 3 ? rnd(.015, .045) : rnd(.12, .3), rnd(.5, .9), .85, i % 3 ? 0 : .5, i % 3 ? 9.8 : 4); sfx.splash(.35 + .6 * p);
     if (p > (rk ? .30 : .52) + .06 * side || P.kn) { // over she goes
       const again = P.kn && P.kn.t < P.kn.T + .6; P.kn = { t: again ? .30 : 0, T: .45 + rnd(.9, 1.3) + .7 * p, fw: again ? P.kn.fw : Math.cos(P.psi) < -.35, s: Math.random() < .5 ? 1 : -1, r: rnd(6), g: 0 }; P.stT = 9; cam.shake = Math.max(cam.shake, .5 + .6 * p); sfx.rumble(); setTimeout(() => { if (P.kn) sfx.thud(); }, 380);
-      if (!again) { UI.say("Knocked over", rk ? "Watch the white water between the rocks" : "Wait on the beach for a gap, or jump on and dive under", "bad"); const v = OUCH[Math.floor(rnd(OUCH.length))][1]; if (!v || !clip(v, .5, rnd(1.0, 1.1))) sfx.gasp(); } if (rk && G.xp) P.bru = Math.min(3, (P.bru || 0) + 1);
+      if (!again) { UI.say("Knocked over", rk ? "Watch the white water between the rocks" : "Wait on the beach for a gap, or jump on and dive under", "bad"); const v = OUCH[Math.floor(rnd(OUCH.length))][1]; if (!v || !clip(ouV(v), .5, AV.m ? rnd(.97, 1.04) : rnd(1.0, 1.1))) sfx.gasp(); } if (rk && G.xp) P.bru = Math.min(3, (P.bru || 0) + 1);
     } else { P.stT = 0; P.stB = -1; P.stS = Math.random() < .5 ? 1 : -1; cam.shake = Math.max(cam.shake, .3 + .3 * p); }
     return;
   }
@@ -380,7 +383,7 @@ function updateWalk(dt) {
 const repeat = n => Math.pow(.72, n);
 function award(id, name, pts, quiet) { if (!R) return; const n = R.n[id] = (R.n[id] || 0) + 1, near = 1 + .45 * Math.exp(-Math.max(0, R.p) / 6), v = Math.round(pts * near * repeat(n - 1) * lerp(.72, 1.25, clamp((R.w.base - 1.2) / 4, 0, 1))); R.pts += v; R.lines.push(name); if (!quiet) UI.trick(name, v, near > 1.2 && id !== "take"); if (v > 70 && id !== "take" && id !== "bt" && id !== "tube" && !G.auto && Math.random() < .5) crowdCheers(); if (id !== "take" && id !== "bt") sfx.score(clamp(v / 150, .2, 1)); }
 /* she is happy about a good ride, a tube or a landed air */
-function happy(p = 1) { if (G.auto || G.t < (G.hpT || 0) || Math.random() > p || !(G.state === "RIDE" || G.state === "KICK" || G.state === "PADDLE") || P.wm || P.under) return; G.hpT = G.t + 14; const s = pickSay("happy"); UI.speak(VOICES[s].t); if (!clip(s, .5)) sfx.yell(1, .7); }
+function happy(p = 1) { if (G.auto || G.t < (G.hpT || 0) || Math.random() > p || !(G.state === "RIDE" || G.state === "KICK" || G.state === "PADDLE") || P.wm || P.under) return; G.hpT = G.t + 14; const s = myLine("happy"); UI.speak(VOICES[s].t); if (!clip(s, .5)) sfx.yell(1, .7); }
 const XP = () => G.xp && !G.auto, FREE = () => G.real && !G.mid && !G.auto; // XP: no text. FREE (advanced and expert): nothing brings the board back into the wave
 const judge = pts => 10 * (1 - Math.exp(-pts / 1350));
 /* a wave that was only ridden lying down gives no score */
