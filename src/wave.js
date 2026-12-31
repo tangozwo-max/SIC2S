@@ -147,9 +147,9 @@ const setSize = i => [1.06, 1.0, 1.05, .95][i % 4] * rnd(.93, 1.07);
 const tween = () => (G.real ? rnd(.42, .66 + .14 * D.shr) : rnd(.30, .42)) * lerp(1, .42, D.lng); // height of the in-between waves
 /* superset: every fourth or fifth set is 30 % bigger and breaks further out. SET.fr = sets until the next one.
    superset() = the one that is on its way at this break: T = seconds until its first wave is at the line-up, d = how many metres further out it breaks (negative) */
-const FREAK = 1.3, SUPM = 1.14;
+const FREAK = 1.3, SUPM = 1.14, SUPT = 30; // SUPT = seconds before it reaches the line-up from when on one can tell on the horizon that it is bigger
 function superset() { const S = SPOTS[D.si]; let d = 0, T = 99; for (const w of waves) { if (w.m <= SUPM || w.broken) continue; const t = (S.lu - 3 - crestZ(w, S.x)) / D.c; if (t < -4) continue; T = Math.min(T, t); d = Math.min(d, w.bz - S.lu); } return T < 99 ? { T, d } : null; }
-function freakSay(m) { if (m < 1.2 || G.t - (SET.said || -99) < 60 && G.t >= SET.said || !isPlay()) return; SET.said = G.t; UI.say("Superset!", "Look at the horizon: bigger than the others, and it breaks further out. Paddle out"); }
+function freakSay() { const s = superset(); if (!s || s.T > SUPT || s.T < 8 || G.t - (SET.said || -99) < 60 && G.t >= SET.said || !isPlay()) return; SET.said = G.t; UI.say("Superset!", D.si === 4 ? "It breaks further out. Paddle straight out, now!" : "It breaks further out. Paddle out now, straight or diagonally away from the peak"); }
 function queueSet(first) { if (!(SET.fr > 0)) SET.fr = 4 + (Math.random() < .5 ? 1 : 0); const big = --SET.fr === 0 ? FREAK : 1; let t = first; for (let i = 0; i < SET_SIZE; i++) { SET.q.push({ t, m: setSize(i) * big }); t += SW.per * rnd(.90, 1.10); } const end = t + D.lull; for (let u = t; u < end - SW.per * .6; u += SW.per * rnd(.93, 1.08)) SET.q.push({ t: u, m: tween() }); SET.end = end; }
 /* fill the ocean as if the swell had been running for a while; the next set wave reaches the line-up after eta seconds */
 function seedSea(eta) {
@@ -159,7 +159,7 @@ function seedSea(eta) {
   function put(m, age) { const z = LINEUP_0 - D.spawn + age * D.c, id = addWave(z, m).id; for (const S of SPOTS) inSpot(S.i, 0, () => { const w = waves.find(q => q.id === id); w.z0 = LINEUP_0 - D.spawn; w.amp = ss(0, 105, w.z - w.z0); const zc = crestZ(w, S.x); if (zc > w.bz + 4) { w.grow = w.on = 1; w.broken = true; w.brT = 9; if (!w.F) w.px = S.x; else shoreForm(w); eachDir(d => { w.xb = w.F ? w.cx + d * (w.kd && w.kd !== d ? 0 : 6 + (zc - w.bz) / D.c * D.Vp * (w.kd ? 1.4 : 2.7)) : S.run ? pathX(w.z - 6 - w.bz + S.lu) : S.x + d * (6 + (zc - w.bz) / D.c * D.Vp); }); } w.H = w.base * w.amp; }); }
   for (const S of SPOTS) inSpot(S.i, 0, () => waves.sort((a, b) => b.z - a.z)); foamSeed();
 }
-function updateSets(dt) { for (const q of SET.q) q.t -= dt; SET.end -= dt; while (SET.q.length && SET.q[0].t <= 0) { const m = SET.q.shift().m; addWave(LINEUP_0 - D.spawn, m); freakSay(m); } if (SET.end <= 0) queueSet(0); }
+function updateSets(dt) { for (const q of SET.q) q.t -= dt; SET.end -= dt; while (SET.q.length && SET.q[0].t <= 0) addWave(LINEUP_0 - D.spawn, SET.q.shift().m); freakSay(); if (SET.end <= 0) queueSet(0); }
 /* seconds until the next unbroken set wave reaches position z */
 function nextWaveIn(x, z) { let t = 1e9; for (const w of waves) if (!w.broken && w.m > .8) { const s = z - crestZ(w, x); if (s > 0) t = Math.min(t, s / D.c); } const q = SET.q.find(q => q.m > .8); return Math.min(t, (q ? q.t : Math.max(0, SET.end)) + (z - LINEUP_0 + D.spawn - wrapZ(x)) / D.c); }
 /* the line-up nearest to you. At The Point there are two: outside at the cliff, and the easy one in the bay */
