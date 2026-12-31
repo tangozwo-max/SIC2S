@@ -289,10 +289,13 @@ function poseBackSit(u, b) {
   return Object.assign({}, b, { pel, hipAx: d(.10, 0, .99), che, shAx: cL, sp: V.mul(d(.3, .9, 0), .06), head: V.mad(che, d(-.74, .20, .42), .19), look: d(-.60, -.72, .34), haL: V.mad(sL, d(-.30, -.38, .86), .37), elL: d(.1, 1, .5), haR: V.mad(sR, d(-.52, -.80, .34), .54), elR: d(-.2, .2, -1), knL: d(-.80, .40, .45), knR: d(-.80, .40, .10) });
 }
 /* The backside snap when the tail is kicked round, after his photo: the board points down the face, the tail is still up in the lip, and she hangs there for more than half a second. Seen from the board the hips are over the middle, the body is folded forward over the toes and towards the nose, the front knee far over the toes, the back leg folded in with the shin flat and pushed through to the tail. Both arms hang down round as a C, the front hand next to the front knee, the back hand further out.
-   Worked out in 3D from the photo (board, feet, length of the limbs), in board axes. t = clock, she keeps working a little */
-function poseBackKick(b, t) {
-  const y = .008 * Math.sin(t * 11), z = b.ftL[2] - .02; return Object.assign({}, b, { pel: [-.07, .66 + y, z - .33], hipAx: V.norm([.62, -.10, .78]), che: [-.33, .885 + y, z - .01], shAx: V.norm([.80, -.36, .48]), sp: [.02, .05, -.03], head: [-.29, .985 + y, z + .15], look: V.norm([.46, -.22, .84]),
-    haL: [-.23, .34 + 2 * y, z + .20], elL: V.norm([.75, .15, .30]), haR: [-.78, .71 - 2 * y, z + .20], elR: V.norm([-.35, .90, -.20]), ftR: [-.02, .078, z - .66], knL: V.norm([-.90, .25, .35]), knR: V.norm([-.70, .10, .75]), toL: V.norm([-.95, 0, .30]), toR: V.norm([-.99, 0, .05]) });
+   Hips stay with the board, but the shoulders are turned strongly to the left, the front shoulder pulled back: the chest opens to the beach and the back shoulder reaches out past the head.
+   Worked out in 3D from the photo. All in the axes of the photo: x = to the right in the picture, y = up, z = to the camera, metres from the front ankle. u = up in board axes: so the body hangs right in the air, however far the board is over. t = clock, she keeps working a little */
+const BKZ = [.589, .168, .790], BKU = [.38, .81, -.45];
+function poseBackKick(b, t, u) {
+  const U = V.norm(V.lerp(BKU, u, .96)), Z = V.norm(V.mad(BKZ, U, -V.dot(BKZ, U))), X = V.cross(U, Z), d = (x, y, z) => V.add(V.add(V.mul(X, x), V.mul(U, y)), V.mul(Z, z)), n = (x, y, z) => V.norm(d(x, y, z)), at = (x, y, z) => V.add(b.ftL, d(x, y, z)), y = .008 * Math.sin(t * 11);
+  return Object.assign({}, b, { pel: at(-.21, .67 + y, -.27), hipAx: n(.55, .10, .83), che: at(-.60, .62 + y, -.04), shAx: n(.95, .05, .30), sp: d(-.04, -.05, -.02), head: at(-.625, .755 + y, .08), look: n(.22, -.42, .88),
+    haL: at(-.36, .15 + 2 * y, .10), elL: n(.5, .1, .6), haR: at(-.96, .31 - 2 * y, .12), elR: n(-.8, .5, -.1), ftR: [-.02, .078, b.ftL[2] - .68], knL: V.norm([-.90, .25, .35]), knR: V.norm([-.70, .10, .75]), toL: V.norm([-.95, 0, .30]), toR: V.norm([-.99, 0, .05]) });
 }
 /* On the nose of a longboard, origin = where the feet are. k = 0 hang five (one foot at the tip) .. 1 hang ten (both), standing tall, slightly arched, arms low and quiet */
 function poseNose(k, t) {
