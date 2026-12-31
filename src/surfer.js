@@ -276,12 +276,20 @@ function poseSnapWind(p, k, g) {
   const o = Object.assign({}, p), sp = V.norm(V.sub(p.che, p.pel)), tr = -lerp(.25, .85, g), mv = [0, -.14 * g, -.04 * g], C = V.add(p.che, mv); o.pel = V.add(p.pel, mv); o.che = C; o.head = V.add(p.head, mv); o.shAx = rotAx(p.shAx, sp, tr); o.hipAx = rotAx(p.hipAx, [0, 1, 0], -.10 * g);
   o.haR = V.add(C, V.lerp([-.42, .30, -.16], [-.27, .10, .02], g)); o.haL = V.add(C, [.30, -.36, .42]); o.elR = V.norm([-.5, -.5, -.7]); o.elL = V.norm([.6, -.7, -.2]); return blendPose(p, o, k);
 }
-function poseSnapPhases(p, a, w, r, s) {
+/* THE position of the frontside snap, after his photo (a goofy surfer, mirrored): the board points down the face on its heel rail, the tail throws the lip. The hips hang far out beside the board, low, level with the front foot: the front leg is folded up, the back leg pushed through, nearly straight to the tail. The chest is open to the beach, both arms are up, the eyes go down to the board.
+   Worked out in 3D from the photo, axes of the photo: x = to the right in the picture, y = up, z = to the camera, metres from the front ankle. u = up in board axes */
+const FKZ = [-.55, .16, .81], FKU = [-.61, .55, -.54];
+function poseFrontKick(b, t, u) {
+  const U = V.norm(V.lerp(FKU, u, .85)), Z = V.norm(V.mad(FKZ, U, -V.dot(FKZ, U))), X = V.cross(U, Z), d = (x, y, z) => V.add(V.add(V.mul(X, x), V.mul(U, y)), V.mul(Z, z)), n = (x, y, z) => V.norm(d(x, y, z)), at = (x, y, z) => V.add(b.ftL, d(x, y, z)), y = .008 * Math.sin(t * 11);
+  return Object.assign({}, b, { pel: at(.47, .035 + y, -.12), hipAx: n(.75, -.35, .45), che: at(.675, .455 + y, -.10), shAx: n(.92, -.26, .12), sp: d(.02, 0, -.03), head: at(.63, .615 + y, -.02), look: n(-.35, -.55, .75),
+    haR: at(.30, 1.00 + 2 * y, .02), elR: n(-.8, -.3, .1), haL: at(.86, .84 - 2 * y, .10), elL: n(.75, -.2, .5), ftR: [-.02, .078, b.ftL[2] - .68], knL: n(-.30, .60, .75), knR: n(-.10, .60, .70), toL: V.norm([-.97, 0, .22]), toR: V.norm([-.99, 0, .10]) });
+}
+function poseSnapPhases(p, a, w, r, s, u) {
   const U = [0, 1, 0], o = Object.assign({}, p), sp = V.norm(V.sub(p.che, p.pel)), tr = .36 * r, mv = [.03 * r, -.02 * w - .12 * r, -.13 * w - .15 * r], C = V.add(p.che, V.add(mv, [.05 * r, 0, 0])), sw = q => V.add(C, rotAx(V.sub(p[q], p.che), sp, tr));
   o.pel = V.add(p.pel, mv); o.che = C; o.head = sw("head"); o.hipAx = rotAx(p.hipAx, U, .40 * r); o.shAx = rotAx(p.shAx, sp, tr); o.elL = rotAx(p.elL, sp, tr); o.elR = rotAx(p.elR, sp, tr); o.knL = rotAx(p.knL, U, .10 * r); o.knR = V.norm(V.lerp(p.knR, [-.95, .20, .14], .5 * r));
   o.haL = V.lerp([-.30, .64, -.10], [-.09, .63, .24], r); o.elL = V.norm(V.lerp([.55, -.70, .20], [.75, -.60, 0], r)); o.haR = V.add(sw("haR"), V.mul([-.06, .04, .06], r)); o.ftR = V.add(p.ftR, [0, 0, .09 * r]); o.look = V.norm(V.lerp(p.look, [-.42, -.30, .86], r)); if (a < .004) return o;
   const g = ss(0, .6, s), y = -.035 * g + .008 * Math.sin(s * 11), K = { pel: [.14, .43 + y, .19], che: [.05, .85 + y, .04 - .02 * g], hipAx: V.norm([-.45, .01, .89]), shAx: V.norm([-.87, -.17 - .05 * g, .34]), sp: p.sp, head: [.03, 1.02 + y, -.05 - .02 * g], look: V.norm([-.30, -.51, -.73]), haL: [-.49, .97 + 1.5 * y, -.15], haR: [.54, 1.19 + 2 * y, -.34], elL: rotAx(p.elL, sp, -1.2), elR: rotAx(p.elR, sp, -1.2), ftL: [-.01, p.ftL[1], .19], ftR: p.ftR, knL: V.norm([-.92, .40, .08]), knR: V.norm([-.95, .17, .14]), toL: [-.99, 0, .14], toR: [-.98, 0, .19] };
-  const q = blendPose(o, K, a), b = s < .05 ? .10 * 4 * a * (1 - a) : 0; if (b > .002) for (const k of ["pel", "che", "head", "haL", "haR"]) q[k] = V.add(q[k], [b, 0, 0]); return q; // on the way there the hips swing out to the heel side
+  const q = blendPose(o, u ? poseFrontKick(o, s, u) : K, a), b = s < .05 ? .10 * 4 * a * (1 - a) : 0; if (b > .002) for (const k of ["pel", "che", "head", "haL", "haR"]) q[k] = V.add(q[k], [b, 0, 0]); return q; // on the way there the hips swing out to the heel side
 }
 /* The backside snap while the tail slides (photo): legs only half bent, folded far forward over the toes, the front elbow high and the hand hanging, the back hand reaches down in front of the knees, eyes down past the front foot */
 function poseBackSit(u, b) {
