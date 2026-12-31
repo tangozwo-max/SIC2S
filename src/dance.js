@@ -1,6 +1,6 @@
 "use strict";
 /* dance.js - "About": the whole crew dances next to each other to the menu music (120 bpm).
-   A move is a function of the beat b (0, 1, 2 .. = on the beat) and gives a pose. Everybody gets another move every 8 beats, nobody the same as somebody else, and it is shuffled anew each time */
+   A move is a function of the beat b (0, 1, 2 .. = on the beat) and gives a pose. Every 16 beats they change: most of them dance something small (CALM), at most one something big (MOVES), nobody the same as somebody else, shuffled anew each time. In every third round Sarah and her neighbour do the twist from the diner (PULP) together */
 const DN = {
   on: false, t: 0, seg: -1, who: [], deck: [],
   /* small helpers: st = from one side to the other, reached just before the beat, sn = goes there fast and stays */
@@ -10,6 +10,22 @@ const DN = {
     const n = V.norm, x = o.x || 0, z = o.z || 0, dn = .035 + (o.dn || 0), che = [x + (o.cx || 0), 1.405 - dn - (o.cd || 0), z + .015 + (o.cz || 0)], at = (v, d) => V.add(che, v || d);
     return { pel: [x, .932 - dn, z + (o.pz || 0)], hipAx: n([1, o.ht || 0, -(o.hy || 0)]), che, shAx: n([1, o.sl || 0, -(o.sy || 0)]), sp: [0, 0, .008], head: V.add(che, [o.hx || 0, .198 - (o.hd || 0), .037 + (o.hz || 0)]), look: n([o.lx || 0, o.ly === undefined ? -.03 : o.ly, 1]),
       haL: at(o.L, [.26, -.50, .10]), haR: at(o.R, [-.26, -.50, .08]), elL: n(o.eL || [.5, -.5, -.6]), elR: n(o.eR || [-.5, -.5, -.6]), ftL: o.fL || [.13, .02, .05], ftR: o.fR || [-.13, .02, .02], knL: n(o.kL || [.14, 0, 1]), knR: n(o.kR || [-.14, 0, 1]), toL: n(o.tL || [.28, 0, 1]), toR: n(o.tR || [-.28, 0, 1]), yaw: o.yaw || 0 };
+  },
+  CALM: {
+    "Step touch": b => { const t = ((b % 4) + 4) % 4, s = (a, c) => ss(a, c, t), Lx = lerp(-.05, .23, s(0, .8) - s(3, 3.8)), Rx = lerp(-.23, .05, s(1, 1.8) - s(2, 2.8)), up = (a, k) => .035 * Math.sin(Math.PI * clamp((t - a) / .8, 0, 1)), h = DN.hit(b), w = Math.sin(b * Math.PI); return DN.pose({ x: lerp(-.13, .13, s(0, 1.8) - s(2, 3.8)), dn: .02 + .025 * h, sy: .10 * w, ht: .04 * w, L: [.23, -.33, .20 + .06 * w], R: [-.23, -.33, .20 - .06 * w], eL: [.7, -.5, -.7], eR: [-.7, -.5, -.7], fL: [Lx, .02 + up(0) + up(3), .03], fR: [Rx, .02 + up(1) + up(2), .02], hd: .008 * h, ly: -.04 - .08 * h }); },
+    "Groove": b => { const h = DN.hit(b), a = Math.sin(b * Math.PI / 2); return DN.pose({ x: .055 * a, dn: .02 + .035 * h, ht: .07 * a, sl: -.04 * a, sy: .08 * a, L: [.25, -.36 + .03 * h, .17 + .03 * a], R: [-.25, -.36 + .03 * h, .17 - .03 * a], eL: [.7, -.5, -.7], eR: [-.7, -.5, -.7], hd: .012 * h, hz: .015 * h, ly: -.05 - .16 * h, lx: .12 * a, fL: [.15, .02, .04], fR: [-.15, .02, .02] }); },
+    "Shoulders": b => { const w = Math.sin(b * Math.PI), q = Math.cos(b * Math.PI / 2); return DN.pose({ x: .02 * q, dn: .02 + .015 * DN.hit(b), sl: .11 * w, sy: .16 * w, L: [.24, -.47, .06 + .05 * w], R: [-.24, -.47, .06 - .05 * w], hx: -.012 * w, lx: .22 * q, ly: 0, fL: [.13, .02, .06], fR: [-.13, .02, -.02], kL: [.2, 0, 1] }); },
+    "Finger snaps": b => { const a = DN.alt(b / 1), h = DN.hit(b), u = (1 + a) / 2; return DN.pose({ x: .05 * a, dn: .02 + .015 * h, ht: .06 * a, sy: -.10 * a, L: V.lerp([.28, -.30, .16], [.36, -.16, .22], u), R: V.lerp([-.36, -.16, .22], [-.28, -.30, .16], u), eL: [.8, -.7, -.4], eR: [-.8, -.7, -.4], lx: .30 * a, ly: -.06, fL: [.15, .02 + .02 * Math.max(0, -a), .04], fR: [-.15, .02 + .02 * Math.max(0, a), .02] }); },
+    "Small twist": b => { const w = Math.sin(b * Math.PI); return DN.pose({ x: .02 * w, dn: .04, hy: .26 * w, sy: -.20 * w, L: [.24 - .03 * w, -.26, .22 - .07 * w], R: [-.24 - .03 * w, -.26, .22 + .07 * w], eL: [.9, -.5, -.5], eR: [-.9, -.5, -.5], tL: [.2 + .30 * w, .04, 1], tR: [-.2 + .30 * w, .04, 1], kL: [.12 + .22 * w, 0, 1], kR: [-.12 + .22 * w, 0, 1], ly: .01 }); },
+    "Rocking": b => { const w = Math.sin(b * Math.PI / 2), h = DN.hit(b); return DN.pose({ z: .05 * w, dn: .025 + .02 * h, cz: .015 * w, L: [.22, -.40, .14 - .10 * w], R: [-.22, -.40, .14 + .10 * w], eL: [.6, -.4, -.8], eR: [-.6, -.4, -.8], fL: [.12, .02, .17], fR: [-.12, .02 + .03 * Math.max(0, w), -.15], tR: [-.3, -.35 * Math.max(0, w), 1], ly: -.05 - .06 * h, sy: .08 * w }); },
+    "Hip sway": b => { const w = Math.sin(b * Math.PI / 2), c = Math.cos(b * Math.PI / 2); return DN.pose({ x: .06 * w, pz: .02 * c, cx: -.045 * w, dn: .035, ht: .11 * w, sl: -.05 * w, L: [.23, -.40, .10 + .03 * c], R: [-.23, -.40, .10 - .03 * c], eL: [.9, -.3, -.6], eR: [-.9, -.3, -.6], lx: -.18 * w, ly: .03, fL: [.12, .02, .04], fR: [-.12, .02, .02] }); }
+  },
+  /* the twist contest: four beats of twist on bent knees, four with the hand drawn past the eyes, first one, then the other, four of swimming, four of twist going down and up. Everything small and very cool */
+  PULP: b => {
+    const t = ((b % 16) + 16) % 16, w = Math.sin(b * Math.PI), tw = d => ({ x: .025 * w, dn: d, hy: .42 * w, sy: -.26 * w, L: [.24 - .05 * w, -.20, .27 - .09 * w], R: [-.24 - .05 * w, -.20, .27 + .09 * w], eL: [1, -.4, -.4], eR: [-1, -.4, -.4], tL: [.10 + .55 * w, .08, 1], tR: [-.10 + .55 * w, .08, 1], kL: [.08 + .40 * w, 0, 1], kR: [-.08 + .40 * w, 0, 1], ly: -.04 });
+    const eyes = () => { const u = (t - 4) % 2 / 2, s = t < 6 || t >= 8 ? -1 : 1, k = ss(.12, .88, u), hand = [s * lerp(-.10, .30, k), .205, .225 - .06 * k], low = [-s * .25, -.36, .12], a = Math.sin(b * Math.PI / 2); return { x: .05 * a, dn: .05, ht: .05 * a, sy: .10 * a, L: s > 0 ? hand : low, R: s > 0 ? low : hand, eL: s > 0 ? [1, .15, -.1] : [.7, -.4, -.7], eR: s > 0 ? [-.7, -.4, -.7] : [-1, .15, -.1], lx: .15 * s * (k - .5), ly: 0, fL: [.16, .02, .04], fR: [-.16, .02, .02] }; };
+    const swim = () => { const f = p => { const a = b * Math.PI + p; return [.02 + .18 * Math.sin(a), .24 + .20 * Math.cos(a)]; }, l = f(0), r = f(Math.PI); return { x: .035 * w, dn: .055, ht: .05 * w, sy: .20 * w, cz: .03, L: [.17, l[0], l[1]], R: [-.17, r[0], r[1]], eL: [1, .2, -.3], eR: [-1, .2, -.3], lx: .1 * w, fL: [.16, .02, .04], fR: [-.16, .02, .02] }; };
+    const part = i => DN.pose(i === 0 ? tw(.07) : i === 1 ? eyes() : i === 2 ? swim() : tw(.07 + .13 * Math.sin(Math.PI * clamp((t - 12) / 4, 0, 1)))), i = Math.floor(t / 4), k = ss(0, .7, t - i * 4); return k < 1 ? blendPose(part((i + 3) % 4), part(i), k) : part(i);
   },
   MOVES: {
     "Disco point": b => { const s = DN.sn(b / 1), a = DN.alt(b), u = (1 - a) / 2, h = DN.hit(b); return DN.pose({ x: .05 * a, dn: .03 * h, ht: .10 * a, sl: -.12 * a, sy: .25 * a, L: [.27, -.40, .02], eL: [1, .1, -.5], R: V.lerp([.16, -.42, .26], V.add([-.44, .44, .10], [0, 0, .06 * Math.sin(u * 3.14)]), u), eR: [-1, -.3, -.3], hx: -.02 * a, lx: -.45 * u + .25 * (1 - u), ly: .35 * u - .2 * (1 - u), fL: [.20, .02, .04], fR: [-.22, .02, .02], kL: [.2 + .2 * (1 - u), 0, 1], kR: [-.2 - .35 * u, 0, 1], tR: [-.4 - .4 * u, 0, 1] }); },
@@ -27,22 +43,28 @@ const DN = {
     "Air guitar": b => { const h = DN.hit(b), s = Math.sin(b * 2 * Math.PI), n = Math.floor(b / 2) & 1; return DN.pose({ dn: .07 + .02 * h, pz: .03, cz: -.02 + .06 * h, L: [.42, .00 + .06 * n, .28], eL: [.4, -1, -.3], R: [-.04, -.30 + .09 * s, .22], eR: [-1, -.1, -.4], sl: .14, sy: -.18, ly: -.08 - .42 * h, hd: .03 * h, hz: .05 * h, lx: .35, fL: [.24, .02, .12], fR: [-.22, .02 + .05 * h, -.05], tR: [-.4, .25 * h, 1], kL: [.45, 0, 1], kR: [-.4, 0, 1], yaw: -.25 }); },
     "Hula hips": b => { const a = b * Math.PI, w = Math.sin(a), c = Math.cos(a), f = Math.sin(a / 2), s = Math.floor(b / 4) & 1 ? -1 : 1; return DN.pose({ x: .09 * w, pz: .05 * c, cx: -.07 * w, dn: .06, ht: .16 * w, L: s > 0 ? [.50, .02 + .05 * f, .14] : [.10, .02, .30], R: s > 0 ? [-.06, -.02 + .05 * f, .32] : [-.50, .02 + .05 * f, .14], eL: [.5, -.6, -.4], eR: [-.5, -.6, -.4], lx: .6 * s, ly: .05, fL: [.14, .02, .03], fR: [-.14, .02, .03] }); }
   },
-  /* somebody new for everybody: first the moves that have not been danced yet */
-  next() { const used = []; for (const w of this.who) { if (this.deck.length < 5) { const all = Object.keys(this.MOVES), rest = all.filter(k => !this.deck.includes(k)); while (rest.length) this.deck.unshift(rest.splice(Math.floor(Math.random() * rest.length), 1)[0]); } let i = this.deck.length - 1; while (i > 0 && (used.includes(this.deck[i]) || this.deck[i] === w.mv)) i--; w.old = w.mv; w.mv = this.deck.splice(i, 1)[0]; used.push(w.mv); } this.who.forEach(w => { w.el.querySelector("span").textContent = w.mv; }); },
+  move(k) { return k === "PULP" ? this.PULP : this.CALM[k] || this.MOVES[k]; },
+  next() {
+    const n = this.who.length, take = (deck, all, not) => { if (deck.length < n) { const r = Object.keys(all).filter(k => !deck.includes(k)); while (r.length) deck.unshift(r.splice(Math.floor(Math.random() * r.length), 1)[0]); } let i = deck.length - 1; while (i > 0 && not.includes(deck[i])) i--; return deck.splice(i, 1)[0]; };
+    this.round++; const duo = this.round % 3 === 1, big = Math.random() < .6 ? (duo ? 2 : 0) + Math.floor(Math.random() * (duo ? n - 2 : n)) : -1, used = this.who.map(w => w.mv); this.who.forEach((w, i) => { w.old = w.mv; w.mv = duo && i < 2 ? "PULP" : i === big ? take(this.deck, this.MOVES, used) : take(this.deck2, this.CALM, used); used.push(w.mv); });
+  },
   open(on) {
     if (on === this.on) return; this.on = on; document.documentElement.classList.toggle("about", on); if (!on) { if (this.run) UI.pause(false); this.run = false; return; }
-    this.run = UI.helpRun; UI.helpRun = false; UI.help(false); MENU.optOpen(false); $("aVer").textContent = $("ver").textContent; $("aRow").innerHTML = ""; this.who = AVATARS.map(a => { avLoad(a.id); const el = document.createElement("div"); el.innerHTML = `<i></i><b>${a.name}</b><span></span>`; $("aRow").appendChild(el); return { a, el, mv: null, old: null }; }); this.deck = []; this.seg = -1; this.next(); this.who.forEach(w => { w.old = null; });
+    this.run = UI.helpRun; UI.helpRun = false; UI.help(false); MENU.optOpen(false); $("aVer").textContent = $("ver").textContent; $("aRow").innerHTML = ""; this.who = AVATARS.map(a => { avLoad(a.id); const el = document.createElement("span"); el.textContent = a.name; $("aRow").appendChild(el); return { a, el, mv: null, old: null }; }); this.deck = []; this.deck2 = []; this.round = -1; this.seg = -1; this.next(); this.who.forEach(w => { w.old = null; });
   },
   beat() { const m = menuBeat(); return m.a > .05 ? m.b : this.t * 2; },
   draw() {
-    this.t += Math.min(.1, performance.now() / 1000 - (this.lt || 0)); this.lt = performance.now() / 1000; MENU.idle = 0; const b = this.beat(), sg = Math.floor(b / 8); if (this.seg < 0) { this.seg = sg; this.b0 = b - 1; } else if (sg !== this.seg) { this.seg = sg; this.b0 = sg * 8; this.next(); }
+    this.t += Math.min(.1, performance.now() / 1000 - (this.lt || 0)); this.lt = performance.now() / 1000; MENU.idle = 0; const b = this.beat(), sg = Math.floor(b / 16); if (this.seg < 0) { this.seg = sg; this.b0 = b - 1; } else if (sg !== this.seg) { this.seg = sg; this.b0 = sg * 16; this.next(); }
     const k = RW / innerWidth, vp = VP, eye = cam.eye, un = cam.under, S = V.norm([-.45, .62, .70]); cam.under = false; gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
-    for (const w of this.who) {
-      const r = w.el.firstChild.getBoundingClientRect(); if (r.width < 30 || r.height < 40 || !AVB[w.a.id]) continue; const asp = r.width / r.height, h = Math.max(2.50, 1.22 / asp), E = [0, 1.30, h / 2 / Math.tan(.16)], L = M4.look(E, [0, 1.13, 0], 0); VP = M4.mul(M4.persp(.32, asp, .5, 60), L.m); cam.eye = E;
-      gl.viewport(Math.round(r.left * k), Math.round(RH - r.bottom * k), Math.round(r.width * k), Math.round(r.height * k)); gl.useProgram(pObj); common(pObj); gl.uniform3fv(pObj.u("uSun"), S); gl.uniform3fv(pObj.u("uSunC"), [1.55, 1.42, 1.22]); gl.uniform1f(pObj.u("uSee"), 0);
-      let p = this.MOVES[w.mv](Math.max(0, b)), y = p.yaw; const q = w.old ? ss(0, 1, b - this.b0) : 1; if (q < 1) { const o = this.MOVES[w.old](Math.max(0, b)); y = lerp(o.yaw, y, q); p = blendPose(o, p, q); }
-      const M = M4.basis([Math.cos(y), 0, -Math.sin(y)], [0, 1, 0], [Math.sin(y), 0, Math.cos(y)], [0, 0, 0]); setGrav(M); buildBody(p, w.a.look); gl.bindBuffer(gl.ARRAY_BUFFER, body.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, bodyBuf.subarray(0, bodyN * 10)); drawObj(body, bodyN, tall(M, w.a.k), 0, 1);
-    }
+    /* all on one stage, close together */
+    const r = $("aRow").getBoundingClientRect(), n = this.who.length, H = r.height - 20, asp = r.width / H; if (r.width > 60 && H > 60) {
+      const gap = clamp(asp * 2.15 / n, .66, .98), h = Math.max(2.12, ((n - 1) * gap + 1.0) / asp), E = [0, 1.30, h / 2 / Math.tan(.10)], L = M4.look(E, [0, h / 2 - .06, 0], 0); VP = M4.mul(M4.persp(.20, asp, .5, 80), L.m); cam.eye = E;
+      gl.viewport(Math.round(r.left * k), Math.round(RH - (r.top + H) * k), Math.round(r.width * k), Math.round(H * k)); gl.useProgram(pObj); common(pObj); gl.uniform3fv(pObj.u("uSun"), S); gl.uniform3fv(pObj.u("uSunC"), [1.55, 1.42, 1.22]); gl.uniform1f(pObj.u("uSee"), 0);
+      this.who.forEach((w, i) => {
+        const x = (i - (n - 1) / 2) * gap, l = r.width / 2 + x * H / h; if (w.l !== l) { w.l = l; w.el.style.left = l + "px"; } if (!AVB[w.a.id]) return; const B = Math.max(0, b);
+        let p = this.move(w.mv)(B), y = p.yaw; const q = w.old ? ss(0, 1.4, b - this.b0) : 1; if (q < 1) { const o = this.move(w.old)(B); y = lerp(o.yaw, y, q); p = blendPose(o, p, q); }
+        const M = M4.basis([Math.cos(y), 0, -Math.sin(y)], [0, 1, 0], [Math.sin(y), 0, Math.cos(y)], [x, 0, 0]); setGrav(M); buildBody(p, w.a.look); gl.bindBuffer(gl.ARRAY_BUFFER, body.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, bodyBuf.subarray(0, bodyN * 10)); drawObj(body, bodyN, tall(M, w.a.k), 0, 1);
+      }); }
     VP = vp; cam.eye = eye; cam.under = un; gl.viewport(0, 0, RW, RH);
   }
 };
