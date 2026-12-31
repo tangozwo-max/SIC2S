@@ -13,14 +13,17 @@ function musicInit() {
 function musicWire() { if (MU.g || !AC || !AU.lp || location.protocol === "file:") return; const g = MU.g = AC.createGain(); g.gain.value = 0; AC.createMediaElementSource(MU.menu).connect(g); g.connect(AU.lp); MU.menu.volume = 1; }
 const musicVol = v => { v = clamp(v, 0, 1); if (MU.g) MU.g.gain.setTargetAtTime(v, AC.currentTime, .03); else MU.menu.volume = v; };
 function musicSet(on) { MU.woke = true; MU.on = on; try { localStorage.setItem("surfgame.music", on ? 0 : -1); } catch (e) { } musicInit(); UI.icons(); }
-/* browsers only allow sound after the first click or key */
-function musicWake() { if (MU.woke) return; MU.woke = true; audioInit(); musicInit(); }
+/* Browsers only allow sound after the first touch, click or key. An iPhone counts the moment the finger is lifted, not when it comes down, so every one of these is tried until the music really plays */
+const WAKE = ["pointerdown", "pointerup", "touchend", "click", "keydown"];
+function musicWake() { MU.woke = true; audioInit(); musicInit(); if (G.title && MU.on && MU.menu.paused) plays(MU.menu, true); if (AC && AC.state === "running" && (!MU.menu.paused || !MU.on || !G.title)) WAKE.forEach(k => removeEventListener(k, musicWake, true)); }
+/* some computers allow it right away, for pages one often visits: then it plays from the first moment */
+function musicTry() { if (MU.menu || !MU.on) return; const e = new Audio(MENU_TRACK.src); e.loop = true; e.volume = 0; const p = e.play(); if (p) p.then(() => { if (MU.menu) e.pause(); else { MU.menu = e; MU.woke = true; } }).catch(() => { }); }
 /* fades out when she goes into the water */
 function musicTick(dt) {
-  PA.tick(dt); if (!MU.menu) return; dt = Math.min(dt, .1); const m = G.title && MU.on; MU.mvol = damp(MU.mvol, m && soundOn ? MENU_TRACK.vol : 0, m ? 2 : 3.5, dt); musicWire(); musicVol(MU.mvol); if (document.hidden) return; plays(MU.menu, m || MU.mvol > .005);
+  PA.tick(dt); if (!MU.menu) return; dt = Math.min(dt, .1); const m = (G.title || DN.on) && MU.on; MU.mvol = damp(MU.mvol, m && soundOn ? MENU_TRACK.vol : 0, m ? 2 : 3.5, dt); musicWire(); musicVol(MU.mvol); if (document.hidden) return; plays(MU.menu, m || MU.mvol > .005);
   const on = m && soundOn && !MU.menu.paused && MU.menu.currentTime > 0; MU.beat = damp(MU.beat || 0, on ? 1 : 0, 3, dt); if (on) { const c = MU.menu.currentTime; MU.bt += dt; MU.bt = Math.abs(c - MU.bt) > .15 ? c : MU.bt + (c - MU.bt) * .12; } // smooth clock that follows the playback
 }
 /* where we are in the beat: p 0..1 (0 = on the beat), k = accent (every second beat), a = how much she moves */
 const menuBeat = () => { const b = (MU.bt - MENU_TRACK.first) * MENU_TRACK.bpm / 60, n = Math.floor(b); return { b, p: b - n, k: n & 1 ? 1 : .75, k1: n & 1 ? .75 : 1, a: MU.beat || 0 }; };
-addEventListener("pointerdown", musicWake, true); addEventListener("keydown", musicWake, true);
+WAKE.forEach(k => addEventListener(k, musicWake, true)); addEventListener("load", musicTry);
 document.addEventListener("visibilitychange", () => { if (document.hidden) plays(MU.menu, false); }); // comes back with musicTick
