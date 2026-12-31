@@ -50,48 +50,54 @@ const DN = {
     this.round++; const duo = this.round % 3 === 1, big = Math.random() < .6 ? (duo ? 2 : 0) + Math.floor(Math.random() * (duo ? n - 2 : n)) : -1, used = this.who.map(w => w.mv); this.who.forEach((w, i) => { w.old = w.mv; w.mv = duo && i < 2 ? "PULP" : i === big ? take(this.deck, this.MOVES, used) : take(this.deck2, this.CALM, used); used.push(w.mv); });
   },
   open(on) {
-    if (on === this.on) return; this.on = on; document.documentElement.classList.toggle("about", on); if (!on) { if (this.run) UI.pause(false); this.run = false; return; }
+    if (on === this.on) return; this.on = on; document.documentElement.classList.toggle("about", on); if (!on) { this.land(); if (this.run) UI.pause(false); this.run = false; return; }
     this.run = UI.helpRun; UI.helpRun = false; UI.help(false); MENU.optOpen(false); $("aVer").textContent = $("ver").textContent; $("aRow").innerHTML = ""; this.who = AVATARS.map(a => { avLoad(a.id); const el = document.createElement("span"); el.textContent = a.name; $("aRow").appendChild(el); return { a, el, mv: null, old: null }; }); this.deck = []; this.deck2 = []; this.round = -1; this.bt = Math.max(0, menuBeat().b) % 16; this.b0 = this.bt; this.end = 32; this.next(); this.who.forEach(w => { w.old = null; });
   },
   /* an own clock at the speed of the music, it never jumps and never goes back. The position a phone reports for the music comes in steps and starts again at 0 when the track loops: the clock only leans gently towards its beat */
   bt: 0, beat(dt = 0) { const v = MENU_TRACK.bpm / 60; let c = 0; const m = menuBeat(); if (m.a > .3) { const e = m.b - this.bt; c = clamp((e - 2 * Math.round(e / 2)) * 1.2, -.25, .25); } return this.bt += dt * v * (1 + c); },
   draw() {
     const nw = performance.now() / 1000, dt = clamp(nw - (this.lt || nw), 0, .1); this.lt = nw; MENU.idle = 0; const b = this.beat(dt); if (b >= this.end) { this.b0 = b; this.end += 16; this.next(); }
-    const k = RW / innerWidth, vp = VP, eye = cam.eye, un = cam.under, S = V.norm([-.45, .62, .70]); cam.under = false; gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.clear(gl.DEPTH_BUFFER_BIT);
-    /* all on one stage, close together */
-    const r = $("aRow").getBoundingClientRect(), n = this.who.length, H = r.height - 20, asp = r.width / H; if (r.width > 60 && H > 60) {
-      const gap = clamp(asp * 2.15 / n, .66, .98), h = Math.max(2.12, ((n - 1) * gap + 1.0) / asp), E = [0, 1.30, h / 2 / Math.tan(.10)], L = M4.look(E, [0, h / 2 - .06, 0], 0); VP = M4.mul(M4.persp(.20, asp, .5, 80), L.m); cam.eye = E;
-      gl.viewport(Math.round(r.left * k), Math.round(RH - (r.top + H) * k), Math.round(r.width * k), Math.round(H * k)); gl.useProgram(pObj); common(pObj); gl.uniform3fv(pObj.u("uSun"), S); gl.uniform3fv(pObj.u("uSunC"), [1.55, 1.42, 1.22]); gl.uniform1f(pObj.u("uSee"), 0);
-      this.who.forEach((w, i) => {
-        const x = (i - (n - 1) / 2) * gap, l = r.width / 2 + x * H / h; if (w.l !== l) { w.l = l; w.el.style.left = l + "px"; } if (!AVB[w.a.id]) return; const B = Math.max(0, b);
-        let p = this.move(w.mv)(B), y = p.yaw; const q = w.old ? ss(0, 1.4, b - this.b0) : 1; if (q < 1) { const o = this.move(w.old)(B); y = lerp(o.yaw, y, q); p = blendPose(o, p, q); }
-        const M = M4.basis([Math.cos(y), 0, -Math.sin(y)], [0, 1, 0], [Math.sin(y), 0, Math.cos(y)], [x, 0, 0]); setGrav(M); buildBody(p, w.a.look); gl.bindBuffer(gl.ARRAY_BUFFER, body.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, bodyBuf.subarray(0, bodyN * 10)); drawObj(body, bodyN, tall(M, w.a.k), 0, 1);
-      }); }
-    VP = vp; cam.eye = eye; cam.under = un; gl.viewport(0, 0, RW, RH);
-  }
+    if (!this.cv) return; const { gap, F, R0 } = this.cv, n = this.who.length, back = V.mul(F, -1), I = M4.basis([1, 0, 0], [0, 1, 0], [0, 0, 1], [0, 0, 0]), G0 = this.meadow || (this.meadow = this.grow());
+    gl.disable(gl.BLEND); gl.enable(gl.DEPTH_TEST); gl.depthMask(true); gl.useProgram(pObj); common(pObj); gl.uniform1f(pObj.u("uSee"), 0); drawObj(G0.g, G0.g.n, I, 1); drawObj(G0.b, G0.b.n, I, 0);
+    const at = i => { const x = (i - (n - 1) / 2) * gap; return [this.AT[0] + R0[0] * x, this.AT[1], this.AT[2] + R0[2] * x]; };
+    /* soft shadows: a few dark discs on top of each other */
+    gl.enable(gl.BLEND); gl.depthMask(false); gl.disable(gl.DEPTH_TEST); gl.blendColor(0, 0, 0, .13); gl.blendFunc(gl.CONSTANT_ALPHA, gl.ONE_MINUS_CONSTANT_ALPHA); for (let i = 0; i < n; i++) for (let q = 1; q <= 5; q++) { const r = .10 + .085 * q, p = at(i); drawObj(G0.d, G0.d.n, M4.basis([r * 1.25 * R0[0], 0, r * 1.25 * R0[2]], [0, 1, 0], [r * back[0], 0, r * back[2]], [p[0], p[1] + .02, p[2]]), 0, 1); }
+    gl.disable(gl.BLEND); gl.blendFunc(gl.SRC_ALPHA, gl.ONE_MINUS_SRC_ALPHA); gl.depthMask(true); gl.enable(gl.DEPTH_TEST);
+    const w3 = v => V.add(V.add(V.mul(R0, v[0]), [0, v[1], 0]), V.mul(back, v[2])); gl.uniform3fv(pObj.u("uSun"), w3(V.norm([-.45, .62, .70]))); gl.uniform3fv(pObj.u("uSunC"), [1.55, 1.42, 1.22]);
+    this.who.forEach((w, i) => {
+      const P0 = at(i), l = this.lab(P0); if (w.l !== l) { w.l = l; w.el.style.left = l + "px"; } if (!AVB[w.a.id]) return; const B = Math.max(0, b);
+      let p = this.move(w.mv)(B), y = p.yaw; const q = w.old ? ss(0, 1.4, b - this.b0) : 1; if (q < 1) { const o = this.move(w.old)(B); y = lerp(o.yaw, y, q); p = blendPose(o, p, q); }
+      const M = M4.basis(w3([Math.cos(y), 0, -Math.sin(y)]), [0, 1, 0], w3([Math.sin(y), 0, Math.cos(y)]), P0); setGrav(M); buildBody(p, w.a.look); gl.bindBuffer(gl.ARRAY_BUFFER, body.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, bodyBuf.subarray(0, bodyN * 10)); drawObj(body, bodyN, tall(M, w.a.k), 0, 1);
+    });
+  },
+  /* ---- the place: a meadow at the edge of the hill above the bay of The Point. AT = the middle of the row, FW = where one looks. The camera stands so that the dancers fill the space between the texts, the horizon is above their heads */
+  AT: [556, 32, -12], FW: (l => [.40 / l, 0, -.917 / l])(Math.hypot(.40, .917)), cv: null, meadow: null,
+  place() {
+    const r = $("aRow").getBoundingClientRect(), H = innerHeight, asp = RW / RH, n = this.who.length, f = asp < 1 ? .74 : .56, k = 1 / Math.tan(f / 2), F = this.FW, R0 = [-F[2], 0, F[0]], eh = asp < 1 ? 3.3 : 2.45, h = 2.12, yb = 1 - 2 * (r.bottom - 22 - .024 * H) / H, yt = 1 - 2 * (r.top + 4) / H, wide = Math.min(r.width, 1100) / innerWidth; let d = 4, gap = .9, p = 0;
+    for (; d < 26; d += .15) { p = Math.atan(eh / d) + Math.atan(yb / k); const top = k * Math.tan(p - Math.atan((eh - h) / d)), hw = asp * wide * Math.hypot(d, eh) / k; gap = clamp((hw * 2 - 1.05) / (n - 1), .60, 1.12); if (top <= yt && hw * 2 >= (n - 1) * .66 + 1.05) break; }
+    const A = this.AT, e = [A[0] - F[0] * d, A[1] + eh, A[2] - F[2] * d]; this.cv = { gap, F, R0, d }; cam.eye = e; cam.at = [e[0] + F[0] * 10, e[1] - 10 * Math.tan(p), e[2] + F[2] * 10]; cam.fov = asp < 1 ? f / 1.35 : f; cam.roll = 0; cam.shake = 0;
+  },
+  lab(p) { const m = VP, w = m[3] * p[0] + m[7] * p[1] + m[11] * p[2] + m[15], x = (m[0] * p[0] + m[4] * p[1] + m[8] * p[2] + m[12]) / w; return Math.round((x + 1) / 2 * innerWidth - $("aRow").getBoundingClientRect().left); },
+  /* one picture: the camera of the game is put back afterwards */
+  shoot(f) { const c = { eye: cam.eye, at: cam.at, fov: cam.fov, roll: cam.roll, shake: cam.shake, under: cam.under, X: cam.X, Y: cam.Y, Z: cam.Z }; this.place(); f(); Object.assign(cam, c); },
+  /* the meadow: g = ground, b = blades of grass, d = a disc for the shadows */
+  grow() {
+    const F = this.FW, R0 = [-F[2], 0, F[0]], A = this.AT, edge = r => 2.3 + 1.1 * (vnoise(r * .35 + 9, 4) - .3) + .5 * vnoise(r * 1.3, 8), hy = (r, f) => { const o = f - edge(r); return .16 * (vnoise(r * .3 + 5, f * .3) - .5) * ss(1.2, 3, Math.hypot(r * .4, f)) + (o > 0 ? -.5 * o * o - .25 * o : 0) + .05 * Math.max(0, r - 5) * Math.max(0, r - 5) * .35 - .012 * Math.max(0, -5 - r) * Math.max(0, -5 - r); }, wp = (r, f, y) => [A[0] + R0[0] * r + F[0] * f, A[1] + y, A[2] + R0[2] * r + F[2] * f];
+    const v = [], rs = [], fs = []; for (let r = -26; r <= 26; r += .8) rs.push(r); for (let f = -26; f < -6; f += 2) fs.push(f); for (let f = -6; f <= 9; f += .35) fs.push(f);
+    const pt = (r, f) => { const e = .2, y = hy(r, f), gr = (hy(r + e, f) - hy(r - e, f)) / (2 * e), gf = (hy(r, f + e) - hy(r, f - e)) / (2 * e), N = V.norm([-(R0[0] * gr + F[0] * gf), 1, -(R0[2] * gr + F[2] * gf)]); return [...wp(r, f, y), ...N, 1, 1, 1, 0]; };
+    const gd = rs.map(r => fs.map(f => pt(r, f))); for (let i = 0; i < rs.length - 1; i++) for (let j = 0; j < fs.length - 1; j++) for (const [a, c] of [[0, 0], [1, 0], [1, 1], [0, 0], [1, 1], [0, 1]]) v.push(...gd[i + a][j + c]);
+    const g = makeVAO(new Float32Array(v), [3, 3, 4]); g.n = v.length / 10;
+    const b = []; for (let i = 0; i < 24000; i++) { const r = (hash2(i, 1) - .5) * 15, f = -5.5 + 8.6 * Math.sqrt(hash2(i, 2)); if (f > edge(r) + .5) continue; const tuft = vnoise(r * 1.1 + 3, f * 1.1), near = ss(.9, 0, Math.abs(f)) * ss(3, 2.2, Math.abs(r)), h = (.045 + .10 * hash2(i, 3) * (.4 + tuft)) * lerp(1, .55, near) + .16 * ss(-.7, .3, f - edge(r)) * hash2(i, 5), a = hash2(i, 4) * 6.283, w = .006 + .005 * hash2(i, 6), y = hy(r, f) - .01, lr = (hash2(i, 7) - .4) * h * .8, lf = (hash2(i, 8) - .5) * h * .7, c = [.085 + .085 * hash2(i, 9), .165 + .08 * tuft + .05 * hash2(i, 9), .035], N = [0, 1, 0];
+      const p = [wp(r - Math.cos(a) * w, f - Math.sin(a) * w, y), wp(r + Math.cos(a) * w, f + Math.sin(a) * w, y), wp(r + lr, f + lf, y + h)]; p.forEach((q, j) => b.push(...q, ...N, ...c.map(x => x * (j === 2 ? 1.55 : .70)), 0)); }
+    const B = makeVAO(new Float32Array(b), [3, 3, 4]); B.n = b.length / 10; const s = []; for (let i = 0; i < 24; i++) for (const q of [null, i, i + 1]) s.push(...(q === null ? [0, 0, 0] : [Math.cos(q * Math.PI / 12), 0, Math.sin(q * Math.PI / 12)]), 0, 1, 0, .004, .008, .004, 0); const d = makeVAO(new Float32Array(s), [3, 3, 4]); d.n = 72; return { g, b: B, d };
+  },
+  /* opened in the middle of a game: the game stands still, but the sea in this picture goes on. It runs on copies, close() puts the real waves back */
+  bak: null, sacc: 0,
+  sea(dt) {
+    if (!this.bak) { const cp = L => L.map(w => { const o = Object.assign({}, w); for (const k of ["sc_L", "sc_R"]) if (o[k]) o[k] = Object.assign({}, o[k]); return o; }); this.bak = { t: G.t, w: waves, s: SPOTS.map(S => S.waves), set: Object.assign({}, SET) }; const own = waves; for (const S of SPOTS) if (S.waves) S.waves = S.waves === own ? S.waves : cp(S.waves); waves = cp(own); SPOTS[D.si].waves = waves; SET.q = SET.q.map(q => Object.assign({}, q)); }
+    this.sacc = Math.min(this.sacc + dt * .5, .1); while (this.sacc >= STEP) { this.sacc -= STEP; G.t += STEP; updateWaves(STEP); }
+  },
+  land() { const k = this.bak; if (!k) return; this.bak = null; G.t = k.t; waves = k.w; SPOTS.forEach((S, i) => { S.waves = k.s[i]; }); for (const q in SET) delete SET[q]; Object.assign(SET, k.set); }
 };
 addEventListener("keydown", e => { if (!DN.on) return; e.stopImmediatePropagation(); if (e.key === "Escape" || e.key === "?") DN.open(false); else if (e.key === " " || e.key === "Enter") { e.preventDefault(); DN.more(); } }, true);
 $("helpA").onclick = e => { e.currentTarget.blur(); DN.open(true); }; $("aX").onclick = () => DN.open(false); $("aNew").onclick = e => { e.currentTarget.blur(); DN.more(); };
-
-/* the party on the cliff of The Point: the avatars nobody plays right now dance on the ledge (LEDGE in world.js) above the take-off. Same moves as on the About page, here mostly the big ones, one can see them from the water.
-   Only one skin is worked out per frame, in between the others keep their last one */
-const CLIFF = {
-  now: 0, who: [], me: null, fr: 0, bt: 0, b0: 0, end: 16, round: -1, lt: 0, wait: 0,
-  next() { this.round++; const duo = this.round % 3 === 1 && this.who.length > 1, used = this.who.map(w => w.mv), K = Object.keys(DN.MOVES).concat("Groove", "Step touch"); this.who.forEach((w, i) => { w.old = w.mv; if (duo && i < 2) w.mv = "PULP"; else { const r = K.filter(k => !used.includes(k)); w.mv = r[Math.floor(Math.random() * r.length)]; } used.push(w.mv); }); },
-  cast() { this.me = AV.id; this.who = AVATARS.filter(a => a.id !== AV.id).map(a => ({ a, mv: null, old: null, M: null, pt: null, n: 0 })); this.round = -1; this.b0 = this.bt; this.end = Math.ceil((this.bt + 8) / 16) * 16; this.next(); this.who.forEach(w => { w.old = null; }); },
-  draw() {
-    const L = LEDGE, d = [L.x - cam.eye[0], L.y + 1 - cam.eye[1], L.z - cam.eye[2]], far = V.len(d), t = performance.now() / 1000, dt = clamp(t - this.lt, 0, .1); this.lt = t;
-    if (DN.on || cam.under || far > (G.menu ? 160 : 230)) { this.wait = 0; return; } this.bt += dt * MENU_TRACK.bpm / 60; if ((this.wait += dt) < (G.menu ? 1.5 : .3)) return;
-    if (this.me !== AV.id) this.cast(); if (this.bt >= this.end) { this.b0 = this.bt; this.end += 16; this.next(); } if (far > 12 && -V.dot(d, cam.Z) < far * .35) return; // not in the picture
-    const n = this.who.length, b = this.bt, k2 = G.state === "RIDE" ? 2 : 1, turn = this.fr++ % k2 ? -1 : (this.fr / k2 | 0) % n, /* on a wave only every second frame */ y0 = Math.atan2(L.nx, L.nz); seeThrough(null); this.now = 1;
-    this.who.forEach((w, i) => {
-      const o = avLoad(w.a.id); if (!o) return;
-      if (!w.M || i === turn || far < 14) {
-        let p = DN.move(w.mv)(b), y = p.yaw; const q = w.old ? ss(0, 1.4, b - this.b0) : 1; if (q < 1) { const o1 = DN.move(w.old)(b); y = lerp(o1.yaw, y, q); p = blendPose(o1, p, q); }
-        const u = (i - (n - 1) / 2) * 1.35 - .5, v = 2.0 + (i % 2 ? -.3 : .3), a = y + y0; w.M = M4.basis([Math.cos(a), 0, -Math.sin(a)], [0, 1, 0], [Math.sin(a), 0, Math.cos(a)], [L.x + L.tx * u + L.nx * v, L.y, L.z + L.tz * u + L.nz * v]);
-        setGrav(w.M); buildBody(p, w.a.look); AVON = null; w.n = Math.min(bodyN, 12000); if (w.n) { if (!w.pt) w.pt = makeVAO(new Float32Array(12000 * 10), [3, 3, 4], gl.DYNAMIC_DRAW); gl.bindBuffer(gl.ARRAY_BUFFER, w.pt.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, bodyBuf.subarray(0, w.n * 10)); }
-      }
-      const M = tall(w.M, w.a.k); avDraw(o, LOOKS_S[w.a.look], M, 1); if (w.n) drawObj(w.pt, w.n, M, 0, 1);
-    }); this.now = 0;
-  }
-};

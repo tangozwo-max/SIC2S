@@ -540,7 +540,7 @@ function ponytail(P, hd, L, hu, sd, sx, fsx, hi) {
 let AVON = null;
 function avParts(o, l, P, look) {
   LK = l; DET = 1; bodyN = 0; const me = l === LOOKS_S[0], j = avBody(o, P, avFace(me)), [hd, sd, hu, L, sp, sx, fsx] = j.head; AVON = [o, l]; const LS = l.fem ? .92 : 1;
-  if (!DN.on && !CLIFF.now && !(me && (G.title ? MYBOARDS[myBoard()] : BT).nol)) { const [A, K, B, h] = j.leg, q = (t, e) => Object.assign(limbAt(A, K, B, h, t), { rx: .034 * LS + e, ry: .036 * LS + e, rb: .040 * LS + e, c: [.10, .11, .12, .3] }); loft([q(1.80, -.004), q(1.805, .005), q(1.90, .005), q(1.905, -.004)], 16); }
+  if (!DN.on && !(me && (G.title ? MYBOARDS[myBoard()] : BT).nol)) { const [A, K, B, h] = j.leg, q = (t, e) => Object.assign(limbAt(A, K, B, h, t), { rx: .034 * LS + e, ry: .036 * LS + e, rb: .040 * LS + e, c: [.10, .11, .12, .3] }); loft([q(1.80, -.004), q(1.805, .005), q(1.90, .005), q(1.905, -.004)], 16); }
   if (me && !G.title && bruN()) { const k = r => r.map(x => [x[0], x[1] * LS * .92, x[2] * LS * .92, x[3] * LS * .92]), n = bruN(); scratch(...j.legL, k(LEG_P), [[1.02, 1.3, .018, 0], [1.13, 1.45, .006, .045]]); if (n > 1) { scratch(...j.leg, k(LEG_P), [[1.35, 1.2, .014, 0], [1.45, 1.1, .005, .045]]); } scratch(...j.arm, ARM_P, [[1.30, 1.4, .013, 0], [1.40, 1.5, .005, .04]]); }
   if (l.fem) ponytail(P, hd, L, hu, sd, sx, fsx, 1);
 }
