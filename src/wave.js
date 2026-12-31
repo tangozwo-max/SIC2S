@@ -86,7 +86,7 @@ function derive() {
 }
 let waves = [];
 /* A wave breaks where the water gets too shallow for its height: set waves far out, small ones close to the beach. */
-const breakZ = (m, S) => S.run ? m <= .8 ? S.lu + lerp(14, 5, clamp((m - .32) / .34, 0, 1)) * D.k : S.lu - (m - 1) * 60 * D.k + 3 * D.off + 6 * D.hol - 10 * D.on : (S.i ? 0 : -60) - (m > .8 ? breakDist(S, D.H * m) : Math.max(35, bedInv(D.H * m / gammaB(slopeOf(S), D.H * m, SW.per)) / bedN(S.x))) + 3 * D.off + 5 * D.hol - 9 * D.on; // wind from the land holds the wave up, it breaks a little later
+const breakZ = (m, S) => S.run ? m <= .8 ? S.lu + lerp(14, 5, clamp((m - .32) / .34, 0, 1)) * D.k : S.lu - ((m - 1) * 60 + 45 * Math.max(0, m - 1.13)) * D.k + 3 * D.off + 6 * D.hol - 10 * D.on : (S.i ? 0 : -60) - (m > .8 ? breakDist(S, D.H * m) : Math.max(35, bedInv(D.H * m / gammaB(slopeOf(S), D.H * m, SW.per)) / bedN(S.x))) + 3 * D.off + 5 * D.hol - 9 * D.on; // wind from the land holds the wave up, it breaks a little later
 /* H = current height. base = full height, amp = fade-in far out at sea, dec = loss of height on the inside */
 /* One swell line = one object per spot, all with the same id, place and height. An A-frame has two curls, so everything that belongs to a curl exists twice; the name without _L / _R means the direction that is entered now */
 class Wave { constructor(o) { Object.assign(this, o); } set wd(v) { if (v > 900) this[D.dir > 0 ? "xb_R" : "xb_L"] = -D.dir * 2000; } get wd() { return Math.abs(this.xb_L - this.xb_R); } } // wd = 999: everything behind the curl is white already
@@ -145,9 +145,11 @@ function faceFrame(w, x, m) {
 const SET = { q: [] }, SET_SIZE = 4;
 const setSize = i => [1.06, 1.0, 1.05, .95][i % 4] * rnd(.93, 1.07);
 const tween = () => (G.real ? rnd(.42, .66 + .14 * D.shr) : rnd(.30, .42)) * lerp(1, .42, D.lng); // height of the in-between waves
-/* freak set: every fourth or fifth set is 30 % bigger and breaks further out. SET.fr = sets until the next one */
-const FREAK = 1.3;
-function freakSay(m) { if (m < 1.2 || G.t - (SET.said || -99) < 60 && G.t >= SET.said || !isPlay()) return; SET.said = G.t; UI.say("Freak set!", "30 % bigger, and it breaks further out. Paddle out now"); }
+/* superset: every fourth or fifth set is 30 % bigger and breaks further out. SET.fr = sets until the next one.
+   superset() = the one that is on its way at this break: T = seconds until its first wave is at the line-up, d = how many metres further out it breaks (negative) */
+const FREAK = 1.3, SUPM = 1.14;
+function superset() { const S = SPOTS[D.si]; let d = 0, T = 99; for (const w of waves) { if (w.m <= SUPM || w.broken) continue; const t = (S.lu - 3 - crestZ(w, S.x)) / D.c; if (t < -4) continue; T = Math.min(T, t); d = Math.min(d, w.bz - S.lu); } return T < 99 ? { T, d } : null; }
+function freakSay(m) { if (m < 1.2 || G.t - (SET.said || -99) < 60 && G.t >= SET.said || !isPlay()) return; SET.said = G.t; UI.say("Superset!", "Look at the horizon: bigger than the others, and it breaks further out. Paddle out"); }
 function queueSet(first) { if (!(SET.fr > 0)) SET.fr = 4 + (Math.random() < .5 ? 1 : 0); const big = --SET.fr === 0 ? FREAK : 1; let t = first; for (let i = 0; i < SET_SIZE; i++) { SET.q.push({ t, m: setSize(i) * big }); t += SW.per * rnd(.90, 1.10); } const end = t + D.lull; for (let u = t; u < end - SW.per * .6; u += SW.per * rnd(.93, 1.08)) SET.q.push({ t: u, m: tween() }); SET.end = end; }
 /* fill the ocean as if the swell had been running for a while; the next set wave reaches the line-up after eta seconds */
 function seedSea(eta) {
@@ -194,6 +196,7 @@ function spotWaves(dt, S, mine) {
     if (!w.broken && !rid && w.px !== undefined) { w.xb_L = damp(w.xb_L, w.px, 1.5, dt); w.xb_R = damp(w.xb_R, w.px, 1.5, dt); }
     if (zc > w.bz + 1.5 || rid) { w.on = Math.min(1, w.on + dt / 1.4); w.broken = true; w.brT = (w.brT || 0) + dt; eachDir(() => { if (w.sh) { const d = clamp(w.sh, -14 * dt, 14 * dt); w.sh -= d; w.xb += d; } }); }
     if (w.broken) eachDir(dir => { const my = R && R.w === w && D.dir === R.dir; w.xb += dir * D.Vp * (w.F ? shoreV(w, dir) : S.run ? runV(S.x - w.xb) + clamp((w.xb - pathX(crestZ(w, w.xb) - w.bz + S.lu)) * .05, -.12, .6) : S.point ? G.real ? pointV(w.xb - S.x) : lerp(.9, pointV(w.xb - S.x), .5) : 1) * dt * (my && R.t < 2.8 && !R.dr && S.v < 2 ? lerp(1, ss(3, 8, R.p), ss(2.8, 2, R.t)) : 1) /* a clean take-off: time to get going before the curl is there */ * (my ? 1 - (.5 * ss(.8, 1.35, Math.abs(R.th)) * ss(9, 3, R.p) + .45 * ss(6, 2, R.p) * (R.t - (R.snT || -9) < 1.6 ? 1 : 0) * (Math.abs(R.th) > 1.35 ? 0 : 1)) * (S.v > 1.1 ? .6 : 1) : 1) * (0.4 + 0.6 * w.on) * w.v1 * (1 + w.a1 * Math.sin(w.age * w.f1 + w.sd) + 0.10 * Math.sin(w.age * 1.7 + w.sd * 2)); }); // sections race and back off
+    if (w.broken && w.m > SUPM && S.dirs.length < 2 && !S.run) { if (S.dirs[0] < 0) w.xb_L = Math.min(w.xb_L + 7 * dt, S.x + 24); else w.xb_R = Math.max(w.xb_R - 7 * dt, S.x - 24); } /* a superset wave breaks on both sides of the peak: nobody sits safe on the shoulder */
     if (S.run && w.broken) w.xb_L = Math.min(w.xb_L + 9 * dt, 1040); // behind the peak it only breaks against the cliff: nothing but white water
     if (mine && R && R.w === w && R.eK && R.t < 4.5) { const p = D.dir * (R.x - w.xb); if (p > 6) w.xb += D.dir * Math.min((p - 6) * 1.6, 9) * ss(.2, 1, R.t) * dt; } // early take-off: she waits on the soft wall and it stands up right next to her
     w.dec = Math.max(0, Math.min(w.dec, hMax(w) / (w.base * Math.max(w.amp, .05)))); w.H = w.base * w.amp * w.dec * (w.fd || 1);
