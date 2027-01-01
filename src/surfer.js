@@ -200,10 +200,10 @@ const EWC = [
   { th: -2.85, bd: 1, p: [.0, .58, -.22], s: [-.36, .84, .24], r: [-.06, -.66, -.50], l: [.06, .10, .74], c: [.44, .18, .88], k: [-.30, -.45, .84], h: [.50, .0, .86] },
   { th: -2.40, bd: 1, p: [.18, .57, -.22], s: [.26, .93, .18], r: [.16, -.60, .36], l: [.46, -.30, .44], c: [.90, .05, .20], k: [.45, -.15, .88], h: [.80, .0, .60] },
   { th: -1.80, bd: 1, p: [.26, .54, -.26], s: [.46, .84, .10], r: [.28, -.30, .66], l: [.56, -.50, -.20], c: [.66, -.08, -.74], k: [.80, -.06, .55], h: [.92, .0, .38] }];
-const EWT2 = EWC.concat([
+const EWT2 = [].concat([
   { th: -1.15, bd: 1, p: [.12, .48, -.38], s: [.18, .96, -.06], r: [.16, -.02, .80], l: [.52, -.50, -.46], c: [.62, -.14, -.76], k: [.93, -.05, .20], h: [.94, .0, .34] },
   { th: -.55, bd: 1, p: [.10, .42, -.47], s: [.14, .96, -.20], r: [.04, .24, .78], l: [.46, -.56, -.52], c: [.70, -.25, -.66], k: [.92, -.05, -.30], h: [.94, .0, .34] }], EWT.slice(EWT.findIndex(k => k.th === 0)));
-{ const e = EWT.findIndex(k => k.th === -.85); EWT.splice(0, e, ...EWC); } /* the first one goes on into the cutback in the same way */
+
 function poseEwing(v, b, th, q, B2) {
   const f = V.norm(V.sub([0, 0, 1], V.mul(v, v[2]))), l = V.cross(v, f), at = a => V.add(V.add(V.mul(l, a[0]), V.mul(v, a[1])), V.mul(f, a[2]));
   const key = T => { const t = clamp(th, T[0].th, T[T.length - 1].th); let i = 0; while (i < T.length - 2 && t > T[i + 1].th) i++; const A = T[i], B = T[i + 1], k = ss(0, 1, (t - A.th) / (B.th - A.th)), o = {}; o.p = V.lerp(A.bd ? A.p : at(A.p), B.bd ? B.p : at(B.p), k); for (const n of ["s", "r", "l", "c", "k", "h"]) o[n] = at(V.lerp(A[n] || HIP0, B[n] || HIP0, k)); return o; };
