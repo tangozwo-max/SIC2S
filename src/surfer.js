@@ -174,16 +174,20 @@ function poseArc(u, b, a, e, q) {
    down the face: folded deep over the back foot, both hands low in front; the rear arm reaches for the water, and stays there until past the middle of the turn, the board high on its rail; then the legs get long and the rear arm is thrown behind her (coil);
    up the face she sits low over the tail, chest upright, front arm at the nose, rear arm straight behind. Top turn (q = 1): the board on its rail, she hangs beside it over the tail, front leg long, chest upright, front arm up
    v = real vertical in board space. Each key: heading, hips [x, y, z] (bd = in board axes), spine, rear hand and front hand from the chest, shoulder axis, look. x = away from the wave, y = up, z = to the nose */
-const EWB = [
+const HIP0 = [.45, .04, .89], EWB = [
   { th: -1.20, p: [.08, .44, -.42], s: [-.20, .58, .78], r: [-.06, -.36, .34], l: [.06, -.40, .24], c: [.82, .10, .40], k: [-.45, .15, .88] },
   { th: -.60, p: [-.02, .44, -.42], s: [-.30, .48, .80], r: [-.28, -.42, .24], l: [.04, -.38, .30], c: [.84, .20, .30], k: [-.58, .22, .78] },
   { th: .05, p: [-.20, .60, -.40], s: [-.42, .32, .84], r: [-.30, -.44, .10], l: [.02, -.42, .24], c: [.78, .24, .40], k: [-.60, .30, .74] },
   { th: .55, p: [-.30, .70, -.34], s: [-.50, .66, .46], r: [-.34, .06, -.74], l: [.10, -.62, .44], c: [.34, -.06, .94], k: [-.50, .45, .74] },
   { th: 1.10, bd: 1, p: [-.02, .38, -.50], s: [-.12, .98, .06], r: [-.30, -.16, -.76], l: [.10, -.34, .76], c: [.30, -.02, .95], k: [-.25, .50, .82] }], EWT = [
-  { th: -1.10, bd: 1, p: [.02, .42, -.40], s: [.10, .90, .30], r: [-.16, -.20, -.40], l: [.14, -.10, .48], c: [.45, 0, .89], k: [.15, -.25, .95] },
-  { th: -.20, bd: 1, p: [.02, .40, -.46], s: [.04, .96, .14], r: [-.06, -.36, -.34], l: [.02, .02, .52], c: [.35, .04, .93], k: [.30, -.20, .93] },
-  { th: .55, bd: 1, p: [0, .38, -.50], s: [-.02, .99, .04], r: [-.10, -.26, -.42], l: [-.04, .10, .50], c: [.28, .04, .95], k: [.20, 0, .97] },
-  { th: 1.10, bd: 1, p: [-.02, .38, -.50], s: [-.12, .98, .06], r: [-.20, -.04, -.48], l: [.02, -.12, .50], c: [.30, -.02, .95], k: [-.10, .35, .93] }];
+  /* top turn, after his real footage of 01.01.2027, 14:54 (without the snap at its end). The shoulders turn through almost half a circle while the board comes round: up the face she still shows her back, the rear arm straight behind, the front hand low at the knee; the rear arm swings up over the head to the front, chest and shoulders follow it, hips low beside the board; pointing down the chest faces the beach, both arms spread wide, the rear one ahead to the nose, the front one behind */
+  { th: -1.30, bd: 1, p: [.04, .44, -.36], s: [.10, .84, .46], r: [-.10, -.30, .66], l: [.40, -.44, .20], c: [.86, .0, .30], k: [.20, -.15, .96], h: [.72, .02, .69] },
+  { th: -.85, bd: 1, p: [.06, .43, -.42], s: [.06, .97, .16], r: [.16, .06, .82], l: [.26, -.10, -.80], c: [.48, -.08, -.87], k: [.50, -.25, .82], h: [.94, .0, .34] },
+  { th: -.40, bd: 1, p: [.06, .41, -.47], s: [.02, .99, .06], r: [.06, .42, .72], l: [.40, -.46, -.50], c: [.72, -.25, -.65], k: [.50, -.28, .82], h: [.94, .0, .34] },
+  { th: 0, bd: 1, p: [.04, .39, -.50], s: [.0, .99, -.04], r: [-.06, .60, .45], l: [.36, -.66, .05], c: [.94, -.30, .0], k: [.42, -.22, .88], h: [.86, .0, .50] },
+  { th: .40, bd: 1, p: [.02, .38, -.50], s: [-.02, .99, -.06], r: [-.24, .66, .06], l: [.22, -.66, .36], c: [.80, -.32, .50], k: [.28, -.08, .95], h: [.70, .02, .71] },
+  { th: .78, bd: 1, p: [0, .40, -.48], s: [-.08, .99, .0], r: [-.40, .38, -.55], l: [.12, -.58, .52], c: [.48, -.22, .85], k: [.05, .12, .99], h: [.52, .04, .85] },
+  { th: 1.15, bd: 1, p: [-.02, .44, -.46], s: [-.12, .98, .08], r: [-.28, .04, -.78], l: [.08, -.52, .60], c: [.30, -.05, .95], k: [-.20, .40, .89], h: [.45, .04, .89] }];
 /* second style, from his second set of stills: the same deep reach and the inside rail, then the legs push long early, front arm stretched ahead at shoulder height, the rear arm drawn back with a bent elbow, and she stays tall on the way up. Every bottom turn picks one of the two */
 const EWB2 = [
   { th: -1.20, p: [.06, .48, -.42], s: [-.16, .34, .92], r: [-.10, -.44, .26], l: [.08, -.42, .10], c: [.86, .06, .30], k: [-.45, .15, .88] },
@@ -191,11 +195,20 @@ const EWB2 = [
   { th: .05, p: [-.20, .58, -.42], s: [-.40, .34, .84], r: [-.28, -.38, .24], l: [.0, -.36, .34], c: [.80, .20, .36], k: [-.62, .30, .72] },
   { th: .55, p: [-.28, .74, -.34], s: [-.38, .84, .36], r: [-.34, -.30, -.56], l: [-.10, -.24, .78], c: [.38, -.02, .92], k: [-.52, .42, .74] },
   { th: 1.10, bd: 1, p: [-.02, .64, -.40], s: [-.14, .97, .16], r: [-.34, -.26, -.66], l: [.04, -.32, .76], c: [.34, -.02, .94], k: [-.25, .50, .82] }];
+/* second top turn, after his footage of 01.01.2027, 14:58: the upper body starts the turn, the weight goes back and to the heels, then she looks back over the front shoulder to the curl and the front hand reaches for the water. It goes on into the cutback (also after the first one): she pushes through the back leg, lying far beside the board, then the upper body turns against it, and she is square and low again (that last part is EWB) */
+const EWC = [
+  { th: -2.85, bd: 1, p: [.0, .58, -.22], s: [-.36, .84, .24], r: [-.06, -.66, -.50], l: [.06, .10, .74], c: [.44, .18, .88], k: [-.30, -.45, .84], h: [.50, .0, .86] },
+  { th: -2.40, bd: 1, p: [.18, .57, -.22], s: [.26, .93, .18], r: [.16, -.60, .36], l: [.46, -.30, .44], c: [.90, .05, .20], k: [.45, -.15, .88], h: [.80, .0, .60] },
+  { th: -1.80, bd: 1, p: [.26, .54, -.26], s: [.46, .84, .10], r: [.28, -.30, .66], l: [.56, -.50, -.20], c: [.66, -.08, -.74], k: [.80, -.06, .55], h: [.92, .0, .38] }];
+const EWT2 = EWC.concat([
+  { th: -1.15, bd: 1, p: [.12, .48, -.38], s: [.18, .96, -.06], r: [.16, -.02, .80], l: [.52, -.50, -.46], c: [.62, -.14, -.76], k: [.93, -.05, .20], h: [.94, .0, .34] },
+  { th: -.55, bd: 1, p: [.10, .42, -.47], s: [.14, .96, -.20], r: [.04, .24, .78], l: [.46, -.56, -.52], c: [.70, -.25, -.66], k: [.92, -.05, -.30], h: [.94, .0, .34] }], EWT.slice(EWT.findIndex(k => k.th === 0)));
+{ const e = EWT.findIndex(k => k.th === -.85); EWT.splice(0, e, ...EWC); } /* the first one goes on into the cutback in the same way */
 function poseEwing(v, b, th, q, B2) {
   const f = V.norm(V.sub([0, 0, 1], V.mul(v, v[2]))), l = V.cross(v, f), at = a => V.add(V.add(V.mul(l, a[0]), V.mul(v, a[1])), V.mul(f, a[2]));
-  const key = T => { const t = clamp(th, T[0].th, T[T.length - 1].th); let i = 0; while (i < T.length - 2 && t > T[i + 1].th) i++; const A = T[i], B = T[i + 1], k = ss(0, 1, (t - A.th) / (B.th - A.th)), o = {}; o.p = V.lerp(A.bd ? A.p : at(A.p), B.bd ? B.p : at(B.p), k); for (const n of ["s", "r", "l", "c", "k"]) o[n] = at(V.lerp(A[n], B[n], k)); return o; };
-  const a = q < 1 ? key(B2 ? EWB2 : EWB) : null, c = q > 0 ? key(EWT) : null, g = n => !a ? c[n] : !c ? a[n] : V.lerp(a[n], c[n], q), pel = g("p"); pel[1] = Math.max(pel[1], .30); const che = V.mad(pel, V.norm(g("s")), .47), cL = V.norm(g("c")), lim = (s, p) => { const d = V.sub(p, s), n = Math.hypot(...d); return n > .55 ? V.mad(s, d, .55 / n) : p; }, haR = lim(V.mad(che, cL, -.175), V.add(che, g("r"))), haL = lim(V.mad(che, cL, .175), V.add(che, g("l")));
-  return Object.assign({}, b, { pel, hipAx: V.norm(at([.45, .04, .89])), che, shAx: cL, sp: V.mul(V.norm(at([.2, 1, -.1])), .03), head: V.add(V.mad(che, V.norm(g("s")), .10), at([-.02, .10, .06])), look: V.norm(g("k")), haR, haL, elR: V.norm(at(V.lerp([-.75, .10, -.60], [-.35, -.90, .05], ss(.15, .6, th)))), elL: V.norm(at(V.lerp([.75, .10, -.60], [.35, -.90, -.10], ss(.15, .6, th)))), knL: V.norm(at([-.55, .35, .75])), knR: V.norm(at([-.60, -.05, .80])), toL: [-.90, 0, .42], toR: [-.95, 0, .30] });
+  const key = T => { const t = clamp(th, T[0].th, T[T.length - 1].th); let i = 0; while (i < T.length - 2 && t > T[i + 1].th) i++; const A = T[i], B = T[i + 1], k = ss(0, 1, (t - A.th) / (B.th - A.th)), o = {}; o.p = V.lerp(A.bd ? A.p : at(A.p), B.bd ? B.p : at(B.p), k); for (const n of ["s", "r", "l", "c", "k", "h"]) o[n] = at(V.lerp(A[n] || HIP0, B[n] || HIP0, k)); return o; };
+  const a = q < 1 ? key(B2 ? EWB2 : EWB) : null, c = q > 0 ? key(B2 ? EWT2 : EWT) : null, g = n => !a ? c[n] : !c ? a[n] : V.lerp(a[n], c[n], q), pel = g("p"); pel[1] = Math.max(pel[1], .30); const che = V.mad(pel, V.norm(g("s")), .47), cL = V.norm(g("c")), lim = (s, p) => { const d = V.sub(p, s), n = Math.hypot(...d); return n > .585 ? V.mad(s, d, .585 / n) : p; }, haR = lim(V.mad(che, cL, -.175), V.add(che, g("r"))), haL = lim(V.mad(che, cL, .175), V.add(che, g("l")));
+  return Object.assign({}, b, { pel, hipAx: V.norm(g("h")), che, shAx: cL, sp: V.mul(V.norm(at([.2, 1, -.1])), .03), head: V.add(V.mad(che, V.norm(g("s")), .10), at([-.02, .10, .06])), look: V.norm(g("k")), haR, haL, elR: V.norm(at(V.lerp([-.75, .10, -.60], [-.35, -.90, .05], ss(.15, .6, th)))), elL: V.norm(at(V.lerp([.75, .10, -.60], [.35, -.90, -.10], ss(.15, .6, th)))), knL: V.norm(at([-.55, .35, .75])), knR: V.norm(at([-.60, -.05, .80])), toL: [-.90, 0, .42], toR: [-.95, 0, .30] });
 }
 /* Frontside top turn, after Alessandro's stills: the eyes go first, over the front shoulder to where she wants to go, then waist and hips turn ahead of the board, she drops low early with the weight on the back foot, the front arm stays down and the back arm swings round wide.
    In the second half (x, and x1 until the board points down) the chest goes on opening down the line, the front knee turns out with it, the front arm swings up behind her and the back arm stays low and bent.
