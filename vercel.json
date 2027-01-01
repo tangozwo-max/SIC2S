@@ -12,11 +12,24 @@
     {
       "source": "/admin",
       "destination": "/index.html"
+    },
+    {
+      "source": "/stills",
+      "destination": "/index.html"
     }
   ],
   "headers": [
     {
       "source": "/admin",
+      "headers": [
+        {
+          "key": "X-Robots-Tag",
+          "value": "noindex"
+        }
+      ]
+    },
+    {
+      "source": "/stills",
       "headers": [
         {
           "key": "X-Robots-Tag",
