@@ -16,12 +16,12 @@ const HT = {
   // ---- start and end
   begin() {
     this.round = this.more ? this.round : 1; this.more = 0; const w = ["Lani", "Skye", "Ines", "Mara", "Noa", "Tess"]; Object.assign(this, { on: true, solo: !MP.on, pri: 0, sc: [[], []], pend: [], pen: [[], []], away: [0, 0], used: 0, opp: null, stop: null, ended: 0, wait: 0, n0: 0, n1: 0, lastR: null, tryW: null, fw: null, ot: 0, ost: "", clash: {}, bar: null, m1: 0, h: "", t: 0, over: 0, won: 0, battle: null });
-    this.who = w[Math.floor(Math.random() * w.length)]; this.stopAt = this.solo && (/[?&]stop/.test(location.search) || Math.random() < .08 && !/[?&]nostop/.test(location.search)) ? /[?&]stop/.test(location.search) ? 285 : rnd(110, 210) : -1; this.dress(); FR.look = this.LOOK + 2 * this.RB.length + (this.side(1) ? 2 : 0) + FR.av;
+    this.who = w[Math.floor(Math.random() * w.length)]; this.stopAt = this.solo && (/[?&]stop/.test(location.search) || Math.random() < .08 && !/[?&]nostop/.test(location.search)) ? /[?&]stop/.test(location.search) ? 285 : rnd(110, 210) : -1; this.dress(); FR.look = this.LOOK + 2 * this.RB.length + (this.side(1) ? AVATARS.length : 0) + FR.av;
   },
   off() { if (!this.on) return; this.on = this.solo = false; this.opp = null; FR.look = 10 + FR.av; this.dress(); $("ht").hidden = true; $("hud").classList.remove("hh"); this.quiet(); },
   /* the lycras: your own wetsuit gets one, the others are extra looks */
   dress() {
-    const L = LOOKS_S[0]; if (!this.LOOK) { this.LOOK = LOOKS_S.length; for (const I of [[5, 6], [10, 11]]) for (const r of this.RB) for (const i of I) LOOKS_S.push(Object.assign({}, LOOKS_S[i], { top: r.c, top2: r.c, vest: 1 })); }
+    const L = LOOKS_S[0]; if (!this.LOOK) { this.LOOK = LOOKS_S.length; for (const I of [[5, 6], AVATARS.map(a => a.look)]) for (const r of this.RB) for (const i of I) LOOKS_S.push(Object.assign({}, LOOKS_S[i], { top: r.c, top2: r.c, vest: 1 })); }
     if (this.on) { const c = this.col(0).c; L.top = L.top2 = c; L.vest = 1; } else settings();
   },
   /* the opponent: same class, so the same kind of board in other colours */

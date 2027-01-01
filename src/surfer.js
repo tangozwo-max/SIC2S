@@ -681,7 +681,7 @@ function ponytail(P, hd, L, hu, sd, sx, fsx, hi) {
 let AVON = null;
 function avParts(o, l, P, look) {
   LK = l; DET = 1; bodyN = 0; const me = l === LOOKS_S[0], j = avBody(o, P, avFace(me)), [hd, sd, hu, L, sp, sx, fsx] = j.head; AVON = [o, l]; const LS = l.fem ? .92 : 1;
-  if (!DN.on && !(me && (G.title ? MYBOARDS[myBoard()] : BT).nol)) { const [A, K, B, h] = j.leg, q = (t, e) => Object.assign(limbAt(A, K, B, h, t), { rx: .034 * LS + e, ry: .036 * LS + e, rb: .040 * LS + e, c: [.10, .11, .12, .3] }); loft([q(1.80, -.004), q(1.805, .005), q(1.90, .005), q(1.905, -.004)], 16); }
+  if (!DN.on && !(me ? (G.title ? MYBOARDS[myBoard()] : BT).nol : FR.cuff === 0)) { const [A, K, B, h] = j.leg, q = (t, e) => Object.assign(limbAt(A, K, B, h, t), { rx: .034 * LS + e, ry: .036 * LS + e, rb: .040 * LS + e, c: [.10, .11, .12, .3] }); loft([q(1.80, -.004), q(1.805, .005), q(1.90, .005), q(1.905, -.004)], 16); }
   if (me && !G.title && bruN()) { const k = r => r.map(x => [x[0], x[1] * LS * .92, x[2] * LS * .92, x[3] * LS * .92]), n = bruN(); scratch(...j.legL, k(LEG_P), [[1.02, 1.3, .018, 0], [1.13, 1.45, .006, .045]]); if (n > 1) { scratch(...j.leg, k(LEG_P), [[1.35, 1.2, .014, 0], [1.45, 1.1, .005, .045]]); } scratch(...j.arm, ARM_P, [[1.30, 1.4, .013, 0], [1.40, 1.5, .005, .04]]); }
   if (l.fem) ponytail(P, hd, L, hu, sd, sx, fsx, 1);
 }
@@ -689,7 +689,7 @@ function drawObj(vao, n, M, ter, shade = 1) { if (vao === body && AVON) { avDraw
 const setGrav = M => { const k = cam.under ? .25 : 1; GRAV = [-M[1] * k, -M[5] * k, -M[9] * k]; if (k < 1) GRAV = V.add(GRAV, [.3 * Math.sin(G.t * 1.1), .35 * Math.sin(G.t * .8 + 1), -.55]); }; // under water the hair floats
 /* real sizes: the body is modelled 1.66 m tall. Women 1.74 m, men 1.80 m, against a 5'8 board of 1.73 m */
 const TALL = { f: 1.046, m: 1.083, me: 1.07 }, tall = (M, k = TALL.me) => { const o = Array.from(M); for (let i = 0; i < 11; i++) if (i % 4 < 3) o[i] *= k; return o; };
-function drawSurfer(M, pose, shade) { setGrav(M); buildBody(pose); gl.bindBuffer(gl.ARRAY_BUFFER, body.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, bodyBuf.subarray(0, bodyN * 10)); drawObj(body, bodyN, tall(M), 0, shade); }
+function drawSurfer(M, pose, shade, look = 0, k = TALL.me) { setGrav(M); buildBody(pose, look); gl.bindBuffer(gl.ARRAY_BUFFER, body.buf); gl.bufferSubData(gl.ARRAY_BUFFER, 0, bodyBuf.subarray(0, bodyN * 10)); drawObj(body, bodyN, tall(M, k), 0, shade); }
 
 /* ---------------- who you are ----------------
    h = height in metres, k = scale of the body model, m = man (voice, he / she) */
