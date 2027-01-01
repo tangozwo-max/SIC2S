@@ -38,7 +38,7 @@ const SAND = (() => {
   return {
     TRICKS, can: () => G.state === "WALK" && !G.auto && !TUT.on && !TRN.on && !HT.battle && !P.noB && !P.loose && !P.kn && P.jump < 0 && P.wk > .95,
     /* only sand around her: no water for a jump */
-    dry: () => landH(P.x, P.z) > .12 && pathTop(P.x, P.z) < .2, close: () => !!P.sd && Math.hypot(P.sd.x - P.x, P.sd.z - P.z) < 1.9,
+    dry: () => landH(P.x, P.z) > .12 && pathTop(P.x, P.z) < .2, close: () => !!P.sd && Math.hypot(P.sd.x - P.x, P.sd.z - P.z) < 2.6,
     label() { const q = P.sd; return q ? q.m !== "free" ? "" : this.close() && !q.tr ? "Grab board" : "Fool around" : this.can() && this.dry() ? "Drop board" : ""; },
     act() {
       const q = P.sd; if (!q) { if (!this.can() || !this.dry()) return false; const s = Math.sin(P.psi), c = Math.cos(P.psi), x = P.x + c * .62 + s * .15, z = P.z + s * .62 - c * .15, N = V.norm([landH(x - .5, z) - landH(x + .5, z), 1, landH(x, z - .5) - landH(x, z + .5)]), F = [s, 0, -c]; P.sd = { m: "down", t: 0, x, z, psi: P.psi, B: bodyFrame([x, landH(x, z) + .085, z], V.norm(V.sub(F, V.mul(N, V.dot(F, N)))), N), off: BT.nol ? 1 : 0, tr: null }; P.bx = x; P.bz = z; return true; }
@@ -61,7 +61,7 @@ const SAND = (() => {
       }
       q.t += dt; const t = q.t, wr = Math.sin(t * 15);
       if (q.m === "down") { // the board first, then the leash
-        const k = sm(.15, .85, t); actor.board = mixM(carry, q.B, k); let p = mix(w, lay(), sm(0, .6, t)); p = mix(p, ankle(wr), sm(.95, 1.35, t)); actor.pose = mix(p, stand(), sm(2.0, 2.45, t)); if (k > .97 && !q.snd) { q.snd = 1; sfx.thud(); puff(q.x, q.z, 8); } if (t > 1.95 && !q.off) { q.off = 1; sfx.step(); } if (t > 2.45) { q.m = "free"; if (!this.told) { this.told = 1; UI.say("Leash off", TOUCH ? "Run around. The big button: fool around" : "Run around. Space: fool around"); } } return;
+        const k = sm(.15, .85, t); actor.board = mixM(carry, q.B, k); let p = mix(w, lay(), sm(0, .6, t)); p = mix(p, ankle(wr), sm(.95, 1.35, t)); actor.pose = mix(p, stand(), sm(2.0, 2.45, t)); if (k > .97 && !q.snd) { q.snd = 1; sfx.thud(); puff(q.x, q.z, 8); } if (t > 1.95 && !q.off) { q.off = 1; sfx.step(); } if (t > 2.45) { q.m = "free"; if (!this.told) { this.told = 1; UI.say("Leash off", TOUCH ? "Tap: run. Hold: fool around" : "Run around. Space: fool around"); } } return;
       }
       /* up: she steps next to it, leash on, then the board comes under the arm */
       const s = Math.sin(q.psi), c = Math.cos(q.psi), k = sm(0, .45, t); P.x = lerp(q.x0, q.x - c * .62 - s * .15, k); P.z = lerp(q.z0, q.z - s * .62 + c * .15, k); P.psi = q.p0 + wrapPi(q.psi - q.p0) * k; { const s = Math.sin(P.psi), c = Math.cos(P.psi), g = landH(P.x, P.z); actor.X = [-c, 0, -s]; actor.Z = [s, 0, -c]; actor.pos = [P.x, g, P.z]; actor.bodyM = M4.basis(actor.X, [0, 1, 0], actor.Z, actor.pos); }

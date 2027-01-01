@@ -70,7 +70,7 @@ function holdTo(o, s, dt) {
   if (!o.hm) return wrapPi(o.hto + d); o.h0 = s; o.hto = c; o.hq = (o.mv || 0) < .8 ? o.hq + dt : 0; if (o.hq > .12) o.hm = 0; return c;
 }
 function dialStep(dt = STEP) {
-  inp.st = 0; if (!TOUCH || G.auto || G.title) return; inp.st = dial.run && DIAL() && G.state === "RIDE" && R && !R.prone && !R.air && !R.flo ? 1 : 0; const o = dial, wa = CTL === 0 && G.state === "RIDE" ? waveA(dt) : 0; if (CTL === 1) { arrowStep(o); return; } if (!o.on && (o.run && G.state === "WALK" || TAP.s > 0 && (G.state === "PADDLE" || G.state === "RIDE" && R && R.prone))) { inp.u = inp.q = o.was = 1; return; } if (!o.on) { o.sd = undefined; if (o.was) { o.was = o.spin = 0; inp.l = inp.r = inp.u = inp.d = inp.q = 0; } return; }
+  inp.st = 0; if (!TOUCH || G.auto || G.title) return; inp.st = dial.run && DIAL() && G.state === "RIDE" && R && !R.prone && !R.air && !R.flo ? 1 : 0; const o = dial, wa = CTL === 0 && G.state === "RIDE" ? waveA(dt) : 0; if (CTL === 1) { arrowStep(o); return; } if (!o.on && (o.run && G.state === "WALK" || TAP.s > 0 && (G.state === "PADDLE" || G.state === "WALK" || G.state === "RIDE" && R && R.prone))) { inp.u = inp.q = o.was = 1; return; } if (!o.on) { o.sd = undefined; if (o.was) { o.was = o.spin = 0; inp.l = inp.r = inp.u = inp.d = inp.q = 0; } return; }
   o.was = 1; inp.l = inp.r = inp.u = inp.d = inp.q = 0; if (o.m < .22) { o.spin = 0; return; }
   if (G.state === "RIDE" && R) {
     const st0 = v => { const st = clamp(v, -1, 1); if (st * D.dir > 0) inp.l = Math.abs(st); else inp.r = Math.abs(st); }; if (R.air || R.flo) { if (Math.abs(o.y) > .3) st0(o.y * 1.4); return; }
@@ -85,7 +85,7 @@ function dialStep(dt = STEP) {
     return;
   }
   if (G.state !== "PADDLE" && G.state !== "WALK") return; const s = Math.atan2(o.x, o.y), go = 1; /* as soon as the thumb is off the middle she moves */ const turn = (e, k) => { const t = clamp(e * k, -1, 1); if (t > 0) inp.r = t; else inp.l = -t; };
-  const spr = o.run && G.state === "WALK" || TAP.s > 0 && G.state === "PADDLE" ? 1 : 0; if (P.wm) { inp.u = 1; return; } if (P.under) { const e = wrapPi(s - P.under.a); turn(e, 1.6); if (Math.abs(e) < 1.2) { inp.u = go; inp.q = spr; } return; } // under water you see her from the side
+  const spr = o.run && G.state === "WALK" || TAP.s > 0 && (G.state === "PADDLE" || G.state === "WALK") ? 1 : 0; if (P.wm) { inp.u = 1; return; } if (P.under) { const e = wrapPi(s - P.under.a); turn(e, 1.6); if (Math.abs(e) < 1.2) { inp.u = go; inp.q = spr; } return; } // under water you see her from the side
   if (P.foamW) { turn(o.x, 1.2); if (o.y > .75 && go) inp.d = 1; return; }
   if (o.lk && (Math.abs(wrapPi(s - o.lk.s)) > .35 || (o.lk.t -= dt) < 0)) o.lk = null; const hd = G.state === "PADDLE" && !P.swim ? holdTo(o, s, dt) : wrapPi(camYaw() + s), to = o.lk ? o.lk.to : hd, e = wrapPi(to - P.psi), E = Math.abs(e); o.to = to; if (G.state === "PADDLE") { o.yp = wrapPi(to - s); o.yt = G.t; }
   if (P.swim) { turn(e, 1.6); if (E < 1.2) { inp.u = go; inp.q = spr; } if (!P.loose && Math.abs(wrapPi(Math.atan2(P.bx - P.x, P.z - P.bz) - to)) < .7) inp.d = 1; return; } // towards the board: she pulls the leash as well
@@ -96,15 +96,15 @@ function dialStep(dt = STEP) {
   if (o.spin) { inp.d = 1; turn(e, 3); } else { if (E > .04) turn(e, (E > 2.0 || E > 1.2 && o.mv > 2.2) && !(o.spW > 0) ? .25 : 1.8); /* almost straight behind her: she waits a moment whether the thumb stays there, then she sits up and spins */ if (!(P.pv && bch && Math.abs(wrapPi(Math.PI - P.psi)) < .6)) { inp.u = go; inp.q = spr; } o.cv = ss(.5, 1.5, E); }
 }
 /* The big button on the phone, lying on the board: tapping = sprint, each tap is a few strong strokes, tap on and she keeps sprinting. Held longer than TAPT = what it always did: load the duck dive, or with a wave behind her hands on the deck and load the pop-up, let go = go.
-   on = the finger is down and it is not clear yet which of the two it is, s = seconds of sprint left. Standing on the wave, on foot and in the white water it works at once, as before */
-const TAPT = .18, TAP = { on: 0, t: 0, s: 0 }, tapZone = () => TOUCH && !G.auto && (G.state === "PADDLE" && !P.foamW && !P.wm && !(P.held > 0) && !(P.popT >= 0) || G.state === "RIDE" && !!R && !!R.prone);
+   on = the finger is down and it is not clear yet which of the two it is, s = seconds of sprint left. On foot: tapping = run, held = put the board down, fool around, grab it, or in the water jump on. Standing on the wave and in the white water it works at once */
+const TAPT = .18, TAP = { on: 0, t: 0, s: 0 }, tapZone = () => TOUCH && !G.auto && (G.state === "PADDLE" && !P.foamW && !P.wm && !(P.held > 0) && !(P.popT >= 0) || G.state === "RIDE" && !!R && !!R.prone || G.state === "WALK" && !TUT.on && P.jump < 0);
 const pressNow = () => { inp.act = 1; inp.actT = 0; onAct(); }, press = () => { if (tapZone()) { TAP.on = 1; TAP.t = 0; return; } pressNow(); }, release = () => { if (TAP.on) { TAP.on = 0; tapSprint(); return; } inp.act = 0; };
 function tapSprint() {
   if (!tapZone()) return; if (!TUT.can("tap")) { if (TUT.can("act") && TUT.hold) { TUT.note = "That was a tap. Keep it pressed"; TUT.show(); } return; }
-  TAP.s = Math.min(.95, TAP.s * .5 + .62); if (G.state === "RIDE") { R.v += .30; return; } if (P.stam > 0 && !P.tired && !busy() && !P.under && !P.swim && !P.pv && P.sit < .5 && P.v < 3.4 * BT.pad) P.v += .20;
+  TAP.s = Math.min(.95, TAP.s * .5 + .62); if (G.state === "RIDE") { R.v += .30; return; } if (G.state === "WALK") { if (P.v > .5 && P.v < 5 && !SAND.busy() && depthAt(P.x, P.z) < .3) P.v += .35; return; } if (P.stam > 0 && !P.tired && !busy() && !P.under && !P.swim && !P.pv && P.sit < .5 && P.v < 3.4 * BT.pad) P.v += .20;
 }
 function tapTick(raw) {
-  if (G.paused) return; TAP.s = Math.max(0, TAP.s - raw); if (TAP.on && (TAP.t += raw) >= TAPT) { TAP.on = 0; if (isPlay() && (G.state === "PADDLE" || G.state === "RIDE" && R && R.prone)) { pressNow(); if (P.chg === 0) P.chT = TAPT; } }
+  if (G.paused) return; TAP.s = Math.max(0, TAP.s - raw); if (TAP.on && (TAP.t += raw) >= TAPT) { TAP.on = 0; if (isPlay() && (G.state === "PADDLE" || G.state === "WALK" || G.state === "RIDE" && R && R.prone)) { pressNow(); if (P.chg === 0) P.chT = TAPT; } }
   /* held, but the wave is still too far away: she paddles on, and the hands go onto the deck as soon as it is close */
   if (TOUCH && !G.auto && !TUT.hold && inp.act && G.state === "PADDLE" && !busy() && !P.foamW && !P.under && !P.swim && !(P.held > 0) && !(P.cob > 0) && !(P.cobQ > 0) && P.push <= 0 && Math.cos(P.psi) < -.3 && P.sit < .4 && P.next && P.next.T < 3) P.cob = .01;
 }
