@@ -238,6 +238,40 @@ const CUT = [[
   { th: -.50, bd: 1, p: [.0, .54, -.36], s: [-.18, .76, .62], r: [-.34, -.28, .32], l: [.28, -.26, .34], c: [.84, .04, .40], k: [-.30, .0, .95], h: [.54, .03, .84] }]];
 /* th, c2 = how far she is already turning the other way, h = hard */
 const poseCut = (v, b, th, c2, h) => { const one = s => h > .99 ? poseEwing(v, b, th, 1, CUT[s]) : h < .01 ? poseEwing(v, b, th, 1, CUT[s + 1]) : blendPose(poseEwing(v, b, th, 1, CUT[s + 1]), poseEwing(v, b, th, 1, CUT[s]), h); return c2 < .01 ? one(0) : c2 > .99 ? one(2) : blendPose(one(0), one(2), c2); };
+/* Backside (regular on a left), after his stills of 01.01.2027: 17:45 = the radical one, 17:46 = the softer one from the other side. Same axes: x = heels, y = up, z = nose; going up the face the toes point down the line.
+   BSB = out of the bottom turn: she sits far out over the heel rail, shoulders open to the wave, the back arm reaches ahead down the line, the front arm lies out towards the curl; then the legs get long and the front arm swings up behind her.
+   BST[0] = radical: the back shoulder leads, she folds over her toes, the back hand goes down into the water and she turns round it, the front arm is thrown up; the head hangs low beside the board, looks back down the wave; then the weight comes forward.
+   BST[1] = soft: compressed over the toes, head up, eyes down the line; the front hand goes down to the board, the back arm up behind; then she stands up on long legs.
+   BSH = the end, by time as in HANG: absorbs it in a crouch, back arm behind, front arm before the chest, eyes down the line */
+const BSB = [ /* the bottom turn itself after the stills of 17:50 (goofy, mirrored): eyes down the line first, a hand over each rail; then back on the back foot and the heel rail; the front hand touches the water, the back arm is held out against it */
+  { th: -1.30, bd: 1, p: [.05, .49, -.30], s: [.0, .86, .50], r: [-.34, -.46, .14], l: [.30, -.46, .20], c: [.58, .0, .81], k: [.84, .02, .54], h: [.45, .0, .89] },
+  { th: -.85, bd: 1, p: [.19, .38, -.43], s: [.10, .90, .42], r: [-.66, -.02, .22], l: [.32, -.52, .14], c: [.74, -.08, .67], k: [.80, .04, .60], h: [.56, .0, .83] },
+  { th: -.35, bd: 1, p: [.26, .37, -.43], s: [.30, .93, .18], r: [-.72, .26, .14], l: [.44, -.66, -.04], c: [.84, -.38, .38], k: [.64, .02, .77], h: [.66, .0, .75] },
+  { th: .10, bd: 1, p: [.25, .40, -.42], s: [.20, .94, .28], r: [-.54, .0, .46], l: [.58, -.40, .02], c: [.92, -.14, .06], k: [.26, .16, .95], h: [.72, .0, .69] },
+  { th: .55, bd: 1, p: [.30, .41, -.42], s: [.08, .96, .20], r: [-.48, -.04, .52], l: [.72, -.08, -.26], c: [.88, .02, -.46], k: [-.08, .14, .98], h: [.78, .0, .62] },
+  { th: 1.05, bd: 1, p: [.17, .52, -.38], s: [.0, .99, .10], r: [-.60, -.24, .30], l: [.66, .22, -.34], c: [.92, .16, -.34], k: [-.50, .0, .86], h: [.78, .0, .62] }];
+const BST = [[
+  { th: -1.30, bd: 1, p: [.03, .48, -.36], s: [-.74, .52, .36], r: [-.48, .04, -.26], l: [-.04, -.50, .26], c: [.20, .0, .98], k: [-.35, -.25, .90], h: [.40, .0, .92] },
+  { th: -.90, bd: 1, p: [.01, .48, -.40], s: [-.90, .24, .08], r: [-.42, -.22, -.38], l: [.10, -.44, .36], c: [-.02, .02, .99], k: [-.50, -.55, .62], h: [.36, .0, .93] },
+  { th: -.50, bd: 1, p: [.01, .49, -.44], s: [-.88, .12, .18], r: [-.30, -.22, -.46], l: [.08, -.02, .56], c: [.06, .10, .99], k: [-.50, -.68, .50], h: [.40, .0, .92] },
+  { th: -.10, bd: 1, p: [.0, .50, -.48], s: [-.66, .12, .72], r: [-.30, -.50, -.10], l: [.14, .56, .08], c: [.42, .62, .50], k: [-.58, -.50, .62], h: [.50, .0, .86] },
+  { th: .40, bd: 1, p: [.02, .48, -.46], s: [-.80, .30, .50], r: [-.20, -.55, .0], l: [.24, .46, .16], c: [.46, .48, .62], k: [-.78, -.32, .52], h: [.56, .0, .83] },
+  { th: .85, bd: 1, p: [.05, .49, -.44], s: [-.72, .56, .38], r: [-.22, -.54, .10], l: [.38, .26, .02], c: [.66, .40, .44], k: [-.86, -.24, .44], h: [.62, .0, .78] },
+  { th: 1.25, bd: 1, p: [.11, .51, -.40], s: [-.30, .90, .26], r: [-.48, -.46, .22], l: [.58, .32, -.24], c: [.86, .28, -.05], k: [-.80, -.10, .58], h: [.72, .0, .69] }], [
+  { th: -1.20, bd: 1, p: [.02, .58, -.28], s: [-.20, .92, .32], r: [-.42, -.24, -.24], l: [.04, -.48, .24], c: [.40, .0, .92], k: [.20, -.10, .97], h: [.48, .0, .88] },
+  { th: -.50, bd: 1, p: [.02, .53, -.30], s: [-.28, .86, .40], r: [-.44, -.06, -.32], l: [.0, -.50, .26], c: [.34, .0, .94], k: [-.02, .0, 1], h: [.46, .0, .89] },
+  { th: .0, bd: 1, p: [.02, .42, -.36], s: [-.48, .66, .56], r: [-.32, .20, -.42], l: [.0, -.48, .32], c: [.34, -.08, .93], k: [-.25, .02, .97], h: [.50, .0, .86] },
+  { th: .55, bd: 1, p: [.05, .42, -.42], s: [-.66, .64, .38], r: [-.34, -.40, .06], l: [.34, .02, -.10], c: [.72, .24, .55], k: [-.76, .0, .65], h: [.60, .0, .80] },
+  { th: 1.15, bd: 1, p: [.12, .51, -.39], s: [-.16, .96, .16], r: [-.52, -.40, .30], l: [.58, .38, -.34], c: [.88, .26, -.22], k: [-.78, -.04, .62], h: [.74, .0, .67] }]];
+const BSH = [
+  { th: .0, bd: 1, p: [.02, .46, -.40], s: [-.66, .52, .38], r: [-.48, -.04, -.28], l: [.06, -.44, .34], c: [.24, .0, .97], k: [-.30, -.25, .92], h: [.42, .0, .91] },
+  { th: .28, bd: 1, p: [.03, .37, -.38], s: [-.40, .70, .52], r: [-.52, .04, -.20], l: [.10, -.44, .32], c: [.52, .0, .85], k: [-.06, -.20, .98], h: [.48, .0, .88] },
+  { th: .55, bd: 1, p: [.06, .33, -.36], s: [-.14, .82, .54], r: [-.50, .06, -.20], l: [.20, -.36, .36], c: [.80, .0, .60], k: [.14, -.10, .98], h: [.56, .0, .83] },
+  { th: 1.0, bd: 1, p: [.08, .37, -.37], s: [.0, .84, .52], r: [-.44, -.16, -.16], l: [.16, -.26, .42], c: [.92, .0, .38], k: [.28, .02, .96], h: [.62, .0, .78] }], BSH2 = [
+  { th: .0, bd: 1, p: [.02, .50, -.32], s: [-.34, .82, .42], r: [-.50, -.02, -.34], l: [.0, -.50, .28], c: [.34, .0, .94], k: [-.05, .0, 1], h: [.46, .0, .89] },
+  { th: .30, bd: 1, p: [.02, .44, -.34], s: [-.28, .80, .52], r: [-.50, .02, -.34], l: [.04, -.48, .32], c: [.44, .0, .90], k: [.05, .0, 1], h: [.50, .0, .87] },
+  { th: .65, bd: 1, p: [.02, .56, -.29], s: [-.16, .92, .36], r: [-.50, -.20, -.26], l: [.08, -.48, .28], c: [.52, .0, .85], k: [.20, -.02, .98], h: [.54, .0, .84] },
+  { th: 1.0, bd: 1, p: [.03, .56, -.30], s: [-.08, .90, .42], r: [-.46, -.26, -.14], l: [.16, -.40, .34], c: [.72, .0, .69], k: [.28, .0, .96], h: [.60, .0, .80] }];
 function poseEwing(v, b, th, q, B2) {
   const f = V.norm(V.sub([0, 0, 1], V.mul(v, v[2]))), l = V.cross(v, f), at = a => V.add(V.add(V.mul(l, a[0]), V.mul(v, a[1])), V.mul(f, a[2]));
   const key = T => { const t = clamp(th, T[0].th, T[T.length - 1].th); let i = 0; while (i < T.length - 2 && t > T[i + 1].th) i++; const A = T[i], B = T[i + 1], k = ss(0, 1, (t - A.th) / (B.th - A.th)), o = {}; o.p = V.lerp(A.bd ? A.p : at(A.p), B.bd ? B.p : at(B.p), k); for (const n of ["s", "r", "l", "c", "k", "h"]) o[n] = at(V.lerp(A[n] || HIP0, B[n] || HIP0, k)); return o; };
