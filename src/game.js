@@ -44,7 +44,15 @@ let CTL = 0; try { CTL = clamp(Math.round(+localStorage.getItem("surfgame.ctl") 
 /* The calm view for the dial ("Dial, with the wave"): always behind her on the beach side, always the same angle to the wave, so that the arrow and the picture under the thumb stand still. Only when she really rides the other way it swings over to the other side (R.cf = its direction: JA = to the right along the wave and a bit out to sea, PI - JA = to the left). Arrows, fixed dial and keyboard keep the lively chase view */
 const JA = .62, jogCam = () => DIAL() && CTL === 0 && !G.auto && !G.title && G.camMode === 0;
 function jogView(f, d = 5.6) { const F = [Math.cos(f), 0, -Math.sin(f)], c = Math.cos(f) / Math.cos(JA); return [[-F[0] * d, 1.75, -F[2] * d], [F[0] * 3 + Math.sin(f) * c * .9, .62, F[2] * 3 + Math.cos(f) * c * .9]]; }
-function jogA(dt) { // the arrow: where the wave runs to in the calm view
+const JY = (() => { const [e, a] = jogView(JA), L = M4.look(e, a, 0), at = v => { const d = V.sub(v, e), z = -V.dot(d, L.z); return [V.dot(d, L.x) / z, V.dot(d, L.y) / z]; }, p = at([0, 0, 0]), q = at([1.5, 0, 0]); return Math.atan2(q[1] - p[1], q[0] - p[0]); })(); // the angle of the wave line in the calm view
+function jogY(s, on) {
+  const o = dial, t = D.dir * JY; if (o.yw !== R.w) { o.yw = R.w; o.Y = on && o.yt !== undefined && G.t - o.yt < .6 ? o.yp : t; o.ys = s; } // the wave is caught: go on with the compass of paddling
+  if (!on) { o.Y = t; o.ys = undefined; return t; } if (o.ys === undefined) o.Y = t; else { const m = Math.abs(wrapPi(s - o.ys)); o.Y = wrapPi(o.Y + clamp(wrapPi(t - o.Y), -.9 * m, .9 * m)); } o.ys = s; return o.Y;
+}
+function jogA(dt) { // the view swings over, the arrow shows where along the wave is on the dial
+  const o = dial, t = D.dir > 0 ? JA : Math.PI - JA; if (R.cf === undefined) R.cf = t; R.cf = Math.abs(t - R.cf) < .002 ? t : damp(R.cf, t, 2.6, dt); o.wt = R.t; const on = o.on && o.m >= .22, Y = jogY(on ? Math.atan2(o.x, o.y) : 0, on); return o.wa = wrapPi(Math.PI / 2 - (D.dir * Math.PI / 2 - Y));
+}
+function jogOld(dt) { // the arrow: where the wave runs to in the calm view
   const o = dial, t = D.dir > 0 ? JA : Math.PI - JA; if (R.cf === undefined) R.cf = t; R.cf = Math.abs(t - R.cf) < .002 ? t : damp(R.cf, t, 2.6, dt); const [e, a] = jogView(R.cf), L = M4.look(e, a, 0), at = v => { const d = V.sub(v, e), z = -V.dot(d, L.z); return [V.dot(d, L.x) / z, V.dot(d, L.y) / z]; }, p = at([0, 0, 0]), q = at([D.dir * 1.5, 0, 0]); o.wt = R.t; return o.wa = Math.atan2(q[1] - p[1], q[0] - p[0]);
 }
 function waveA(dt) {
@@ -60,7 +68,7 @@ function dialStep(dt = STEP) {
   o.was = 1; inp.l = inp.r = inp.u = inp.d = inp.q = 0; if (o.m < .22) { o.spin = 0; return; }
   if (G.state === "RIDE" && R) {
     const st0 = v => { const st = clamp(v, -1, 1); if (st * D.dir > 0) inp.l = Math.abs(st); else inp.r = Math.abs(st); }; if (R.air || R.flo) { if (Math.abs(o.y) > .3) st0(o.y * 1.4); return; }
-    let a = CTL ? Math.atan2(o.y, o.x * D.dir) : wrapPi(Math.atan2(o.y, o.x) - wa) * D.dir; if (jogCam()) { const s = Math.atan2(o.y, o.x), t = D.dir > 0 ? JA : Math.PI - JA; if (o.fd !== undefined && o.fd !== D.dir && o.fw === R.w) o.fl = { s, a: 0 }; o.fd = D.dir; o.fw = R.w; if (o.fl) { if (Math.abs(wrapPi(s - o.fl.s)) > .35 || Math.abs(R.cf - t) < .02 && Math.abs(a) < .5) o.fl = null; else a = o.fl.a; } } if (!CTL) { const g = .20, A = Math.abs(a); a = A < g ? 0 : A < 1.571 ? Math.sign(a) * (A - g) * 1.571 / (1.571 - g) : a; } /* near the direction of the wave = exactly along it */ const back = Math.abs(a) > 2.35; if (R.prone) { const e = (a > 2.5 || a < -2.4 ? -2.4 : Math.min(a, 1.45) - .55 * ss(.30, .60, R.m) * ss(1.0, .45, a) * ss(-.9, -.3, a)) - R.th; /* along the wave high on the face = an angled take-off, a little downwards */ /* lying, hands planted: along the wave to either side, and up and out over the back */ if (Math.abs(e) > .05) st0(e * 2.2); if (Math.abs(a) < .8) inp.u = 1; inp.q = TAP.s > 0 ? 1 : 0; return; } // a = 0 along the wave, + up the face, - down
+    let a = CTL ? Math.atan2(o.y, o.x * D.dir) : wrapPi(Math.atan2(o.y, o.x) - wa) * D.dir; if (jogCam()) { const s = Math.atan2(o.x, o.y), ps = jogY(s, 1) + s; a = Math.atan2(Math.cos(ps), D.dir * Math.sin(ps)); } if (!CTL) { const g = .20, A = Math.abs(a); a = A < g ? 0 : A < 1.571 ? Math.sign(a) * (A - g) * 1.571 / (1.571 - g) : a; } /* near the direction of the wave = exactly along it */ const back = Math.abs(a) > 2.35; if (R.prone) { const e = (a > 2.5 || a < -2.4 ? -2.4 : Math.min(a, 1.45) - .55 * ss(.30, .60, R.m) * ss(1.0, .45, a) * ss(-.9, -.3, a)) - R.th; /* along the wave high on the face = an angled take-off, a little downwards */ /* lying, hands planted: along the wave to either side, and up and out over the back */ if (Math.abs(e) > .05) st0(e * 2.2); if (Math.abs(a) < .8) inp.u = 1; inp.q = TAP.s > 0 ? 1 : 0; return; } // a = 0 along the wave, + up the face, - down
     if (Math.abs(a) < .6) inp.u = 1;
     /* no outer ring any more. A hard turn = a quick turn of the thumb (o.as follows the thumb at 2.6 rad/s: if it is left behind, that was quick), or turning while COMPRESS is held */
     const sa = Math.atan2(o.y, o.x); if (o.as === undefined || G.t - (o.at || -9) > .4) o.as = sa; o.at = G.t; { const q = wrapPi(sa - o.as); o.as = wrapPi(o.as + clamp(q, -2.6 * dt, 2.6 * dt)); if (Math.abs(q) > .75) o.hd = .9; else o.hd = Math.max(0, (o.hd || 0) - dt); } const hard = o.hd > 0 || inp.act;
@@ -71,7 +79,7 @@ function dialStep(dt = STEP) {
   if (G.state !== "PADDLE" && G.state !== "WALK") return; const s = Math.atan2(o.x, o.y), go = 1; /* as soon as the thumb is off the middle she moves */ const turn = (e, k) => { const t = clamp(e * k, -1, 1); if (t > 0) inp.r = t; else inp.l = -t; };
   const spr = o.run && G.state === "WALK" || TAP.s > 0 && G.state === "PADDLE" ? 1 : 0; if (P.wm) { inp.u = 1; return; } if (P.under) { const e = wrapPi(s - P.under.a); turn(e, 1.6); if (Math.abs(e) < 1.2) { inp.u = go; inp.q = spr; } return; } // under water you see her from the side
   if (P.foamW) { turn(o.x, 1.2); if (o.y > .75 && go) inp.d = 1; return; }
-  if (o.lk && (Math.abs(wrapPi(s - o.lk.s)) > .35 || (o.lk.t -= dt) < 0)) o.lk = null; const to = o.lk ? o.lk.to : wrapPi(camYaw() + s), e = wrapPi(to - P.psi), E = Math.abs(e); o.to = to;
+  if (o.lk && (Math.abs(wrapPi(s - o.lk.s)) > .35 || (o.lk.t -= dt) < 0)) o.lk = null; const to = o.lk ? o.lk.to : wrapPi(camYaw() + s), e = wrapPi(to - P.psi), E = Math.abs(e); o.to = to; if (G.state === "PADDLE") { o.yp = wrapPi(to - s); o.yt = G.t; }
   if (P.swim) { turn(e, 1.6); if (E < 1.2) { inp.u = go; inp.q = spr; } if (!P.loose && Math.abs(wrapPi(Math.atan2(P.bx - P.x, P.z - P.bz) - to)) < .7) inp.d = 1; return; } // towards the board: she pulls the leash as well
   if (G.state === "WALK") { turn(e, 2.2); if (E < 1.6) { inp.u = go; inp.q = spr; } return; }
   /* she paddles wherever the thumb points and turns in a curve. Only when it points (almost) straight behind her she sits back and spins the board, for a moment, then she lies down and paddles again, also when the thumb is still moving */
@@ -171,11 +179,11 @@ function followSpot() {
 }
 function takeWave(w, m) {
   /* she goes where the board points, also if that is the wrong side of the peak. Only when it points straight to the beach the key that is held decides, and without a key the side of the peak she is on */
-  if (!G.auto && !TUT.on) { const hx = Math.sin(P.psi), k = Math.abs(hx) > .07 ? Math.sign(hx) : dial.on && DIAL() ? Math.abs(dial.x) > .3 ? Math.sign(dial.x) : 0 : Math.sign(inp.l - inp.r); if (k && k !== D.dir) setDir(k); }
+  if (!G.auto && !TUT.on) { const hx = Math.sin(P.psi), k = jogCam() ? Math.abs(hx) > .45 ? Math.sign(hx) : Math.sign(P.x - (w.xb_L + w.xb_R) * .5) || D.dir /* only clearly to one side is a side, otherwise the one of the peak she is on */ : Math.abs(hx) > .07 ? Math.sign(hx) : dial.on && DIAL() ? Math.abs(dial.x) > .3 ? Math.sign(dial.x) : 0 : Math.sign(inp.l - inp.r); if (k && k !== D.dir) setDir(k); }
   P.popT = -1; P.drag = 0;
   const o = w.npc || w.tk, deep = o && D.dir * (o.x - P.x) < 0; if (deep) { UI.say("Dropped in", (o.mp ? o.name : "He") + " has priority – get out of " + (o.mp ? "the" : "his") + " way", "bad"); if (!o.mp) yell(o, "angry"); } w.ridden = true; w.amp = 1; if (!w.broken) w.on = Math.max(w.on, .12); if (!deep && !(o && o.mp)) { const p = D.dir * (P.x - w.xb); if (p > -1.5 || G.auto || TUT.on) w.sh = D.dir * (p - clamp(p, G.real && section(w, P.x).a > .15 ? 2.5 : 5.5 + Math.max(0, w.H - 3) * .75, 14)); } /* the curl stays where the peak is, only pushed a little so that the take-off works */ trail = []; P.catchW = null; P.sit = 0;
   const O0 = actor.Y && actor.Z ? { Y: actor.Y.slice(), Z: actor.Z.slice(), pose: actor.pose } : null; // she goes on exactly from where and how she lies
-  R = { t0: G.t, w, dir: D.dir, x: P.x, m, O0, vz: Math.min(P.v, D.c), th: clamp(Math.atan2(Math.cos(P.psi), D.dir * Math.sin(P.psi)), -1.57, -.7), om: 0, v: Math.max(P.v, D.c * .8), t: 0, pop: 9, prone: true, p: 7.5, pts: 0, lines: [], n: {}, rot: 0, m0: 1, m1: 0, thx: 0, tube: 0, tubeT: 0, bestTube: 0, air: null, comp: 0, bt: -9, crouch: .9, bank: 0, tw: 0, far: 0, stall: 0, redir: 0, tPop: 0 };
+  R = { t0: G.t, w, dir: D.dir, x: P.x, m, O0, vz: Math.min(P.v, D.c), th: clamp(Math.atan2(Math.cos(P.psi), D.dir * Math.sin(P.psi)), jogCam() ? -2.05 : -1.57, -.7), om: 0, v: Math.max(P.v, D.c * .8), t: 0, pop: 9, prone: true, p: 7.5, pts: 0, lines: [], n: {}, rot: 0, m0: 1, m1: 0, thx: 0, tube: 0, tubeT: 0, bestTube: 0, air: null, comp: 0, bt: -9, crouch: .9, bank: 0, tw: 0, far: 0, stall: 0, redir: 0, tPop: 0 };
   R.load = P.cob; R.held = P.cob > 0 && inp.act; const now = P.cobQ > 0; if (now) R.load = P.cobQL; P.cob = P.cobQ = 0; G.state = "RIDE"; G.waveNo++; cam.blend = 0; sfx.rumble(); if (now) popUp();
 }
 /* Hold Space = push the chest up (cobra), let go = jump up. The better it was loaded, the faster and the more speed. Too long on the belly costs speed */
@@ -426,7 +434,7 @@ const BF = {
   }
 };
 function updateRide(dt) {
-  const w = R.w; R.t += dt; R.pop += dt; if (!G.auto && !TUT.on && !R.drop && !R.air && Math.cos(R.th) < -.10 && Math.sin(R.th) < 0 && (R.prone || R.t - R.tPop < 1.3)) turnRide(); /* later too: who rides the other way for a moment after a cutback rides that side from then on */ R.aw = !G.auto && !TUT.on && !R.prone && !R.drop && !R.air && !R.flo && !(R.sn > 0) && !(R.post > 0) && !(R.redir > 0) && Math.cos(R.th) < -.80 ? (R.aw || 0) + dt : 0; if (R.aw > (D.dir * (R.x - (w.xb_L + w.xb_R) * .5) < 0 ? .25 : 2.6)) { endTurn(); R.rot = 0; R.aw = 0; turnRide(); } const dir = D.dir; let c = section(w, R.x); R.p = c.p; const fw = faceW(c), Lf = Math.hypot(c.H, fw) * 1.04;
+  const w = R.w; R.t += dt; R.pop += dt; if (!G.auto && !TUT.on && !R.drop && !R.air && Math.cos(R.th) < (jogCam() ? -.45 : -.10) && Math.sin(R.th) < 0 && (R.prone || R.t - R.tPop < 1.3)) turnRide(); /* later too: who rides the other way for a moment after a cutback rides that side from then on */ R.aw = !G.auto && !TUT.on && !R.prone && !R.drop && !R.air && !R.flo && !(R.sn > 0) && !(R.post > 0) && !(R.redir > 0) && Math.cos(R.th) < -.80 ? (R.aw || 0) + dt : 0; if (R.aw > (D.dir * (R.x - (w.xb_L + w.xb_R) * .5) < 0 ? .25 : 2.6)) { endTurn(); R.rot = 0; R.aw = 0; turnRide(); } const dir = D.dir; let c = section(w, R.x); R.p = c.p; const fw = faceW(c), Lf = Math.hypot(c.H, fw) * 1.04;
   if (R.air) { updateAir(dt, w); return; } if (R.drop) { updateDrop(dt); return; } if (R.flo) { updateFloat(dt); return; } R.fgr = Math.max(0, (R.fgr || 0) - dt);
   const pr = R.prone, popping = !pr && R.pop < .45, st = popping ? 0 : dir * (inp.l - inp.r) * (pr && (G.auto || TUT.on) ? .55 : 1), Fr = faceFrame(w, R.x, clamp(R.m, -.5, .97)), slope = clamp(Fr.U[1], 0, 1);
   if (pr) { if (inp.act && R.load > 0) { R.held = 1; R.load = Math.min(1, R.load + dt / .42); } else if (R.held) { popUp(); return; } }
@@ -439,7 +447,7 @@ function updateRide(dt) {
   if (R.redir > 0) { R.redir -= dt; om = -5.2; }
   else if (bf) om = rl * wmax * BT.turn * (rad ? 1.05 : 1);
   else if (Math.abs(st) > .05) { const out = st * R.th > 0 ? Math.abs(R.th) : 0, upw = st > 0, lim = upw ? (BT.snap ? 1 : .72) * lerp(.80, 1.34, Math.max(rad, cm, ss(7.5, 11, R.v))) : .75, res = upw ? .96 * ss(lim, lim + .22, out) : rad ? 0 : .82 * ss(.75, 1.15, out) * (1 - ss(1.62, 1.85, out)); om = st * wmax * BT.turn * (1 + (rad ? .55 : DIAL() && st < 0 && R.th > .4 && R.m > .5 ? .42 : 0)) * (1 - (FREE() ? 0 : res)); } // resists past a normal turn; keep holding for a cutback
-  else if (!pr && FREE() || dial.on && DIAL() && !G.auto) om = 0; // advanced, expert: the board goes where it points, nobody brings it back to the middle of the face
+  else if (!pr && FREE() || DIAL() && !G.auto && (dial.on || !TUT.on)) om = 0; // advanced, expert: the board goes where it points, nobody brings it back to the middle of the face
   else if (FREE() && pr && !TUT.on && R.th < -1.3) om = 0; // on the belly, straight to the beach: straight on
   else { const tgt = clamp((lerp(pr ? .34 : .44, .52, R.tube) - R.m) * 1.25, -.42, pr ? .25 : .50), e = wrapPi(tgt - R.th); om = clamp(e * 2.3, -1.9, 1.9); }
   // snap: heading up the face, then steering down again near the top throws the board round
