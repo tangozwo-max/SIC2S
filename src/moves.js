@@ -59,8 +59,13 @@ function driveOut() {
   const w = R.w, vx = D.dir * R.v * Math.cos(R.th) * .85, vz = D.c * .85 + R.v * Math.max(0, -Math.sin(R.th)) * .45; closeRide("Rode out in front", true); w.ridden = false; w.on = Math.max(w.on, .8);
   K = { lose: false, t: 0, tl: 0, vy: 0, p: actor.pos.slice(), v: [vx, 0, vz], F: actor.Z.slice(), N: actor.Y.slice(), cr: R.crouch, hop: 0 }; R = null; trail = []; G.state = "KICK";
 }
+/* too slow, the wave is lost: she glides on a little and lies down on the board to paddle */
+function layDown(title) {
+  const w = R.w, vx = D.dir * R.v * Math.cos(R.th) * .8, vz = Math.max(0, -Math.sin(R.th)) * R.v * .6 + .5; closeRide(title, true); w.ridden = false;
+  K = { lose: false, t: 0, tl: 0, vy: 0, dn: R.v > 4 ? 1.1 : .12, p: actor.pos.slice(), v: [vx, 0, vz], F: actor.Z.slice(), N: actor.Y.slice(), cr: R.crouch, hop: 0 }; R = null; trail = []; G.state = "KICK";
+}
 function updateKick(dt) {
-  const k = K, DOWN = K.cl ? 2.9 : 1.5, LIE = .75; k.t += dt; if (k.lose) { updateLost(k, dt); return; } for (const i of [0, 2]) k.p[i] += k.v[i] * dt; const y = seaY(k.p[0], k.p[2]);
+  const k = K, DOWN = K.cl ? 2.9 : K.dn || 1.5, LIE = .75; k.t += dt; if (k.lose) { updateLost(k, dt); return; } for (const i of [0, 2]) k.p[i] += k.v[i] * dt; const y = seaY(k.p[0], k.p[2]);
   if (k.tl < 0) { k.v[1] -= 9.8 * dt; k.p[1] += k.v[1] * dt; if (k.p[1] <= y && k.t > .12) { k.tl = 0; k.vy = k.v[1]; if (k.vy < -2) { cam.shake = .4; sfx.splash(.5); for (let i = 0; i < 16; i++) emit(1, [k.p[0] + rnd(-.5, .5), y + .05, k.p[2] + rnd(-.5, .5)], [rnd(-1.6, 1.6), rnd(.8, 2.6), rnd(-1.6, 1.6)], rnd(.015, .035), .6, .8); } } } else { k.tl += dt; k.p[1] = damp(k.p[1], y, 14, dt); k.v[0] *= Math.exp(-dt * .75); k.v[2] *= Math.exp(-dt * .75); }
   const lie = k.tl < 0 ? 0 : clamp((k.tl - DOWN) / LIE, 0, 1), sp = Math.hypot(k.v[0], k.v[2]) || 1, slope = k.tl < 0 ? clamp(k.v[1] * .10, -.35, .5) : .06 * Math.exp(-k.tl * 3) + .035, n = k.tl < 0 ? [0, 1, 0] : seaN(k.p[0], k.p[2]), F1 = V.norm([k.v[0] / sp, slope, k.v[2] / sp]), q = 1 - Math.exp(-dt * 9), S0 = k.late ? ss(0, .62, k.t) : 0;
   if (k.late) { const a = lerp(k.a0, 2.45, S0), y = lerp(.10, k.tl < 0 ? -.10 : .03, S0); k.F = V.norm(V.lerp(k.F, V.norm([D.dir * Math.cos(a), y, Math.sin(a)]), 1 - Math.exp(-dt * 30))); if (k.t < .5 && Math.random() < dt * 90) emit(1, V.mad(k.p, k.F, -.85), [-k.F[2] * D.dir * 3 + rnd(-.6, .6), rnd(.6, 2.6), rnd(-1, 1)], rnd(.014, .04), .8, .9); } /* a snap that came too late: she kicks the tail round all the same, in the air. The nose goes on turning, past the beach, the tail swings round to the front. She lands like that and slides out backwards */
