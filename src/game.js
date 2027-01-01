@@ -14,7 +14,7 @@ const inp = { l: 0, r: 0, u: 0, d: 0, q: 0, e: 0, act: 0, actT: 9 }, held = {};
 const KEYMAP = { arrowleft: "l", arrowright: "r", arrowup: "u", arrowdown: "d", w: "q", shift: "q", r: "e", q: "sn" };
 /* keyboard: W = paddle, jog. Shift = sprint, run, and on the wave it gets you off the board (bailKey) */
 /* ---------------- the dial on a phone ----------------
-   Point where you want to go, as seen on the screen, all round. x right, y up, m = how far out (1 = the edge of the inner disc), ring = the thumb is in the outer ring, only on the wave: hard turns. Sprint is tapping the big button, see TAP.
+   Point where you want to go, as seen on the screen, all round. x right, y up, m = how far out (1 = the edge of the inner disc), hd = the thumb turned quickly, only on the wave: hard turn. Sprint is tapping the big button, see TAP.
    dialStep turns that into the same inputs that the keyboard gives, so everything behind it is the same game */
 /* look around: a finger (or the mouse) on the free part of the screen drags the picture, the view goes round the surfer and the head turns with it. Let go and it swings back.
    LOOK.b = where the camera really is, everything that steers keeps counting from there */
@@ -37,7 +37,7 @@ function lookPose(o) {
   let a = yaw(t); if (Math.abs(a) > 2.3) a = Math.sign(L.h || a) * Math.abs(a); a = clamp(a, -1.42, 1.42); L.h += (a - L.h) * .25; const y0 = clamp(yaw(o.look), -1.6, 1.6), y = lerp(y0, L.h, L.w), v = lerp(V.dot(V.norm(o.look), U), clamp(V.dot(t, U) + .12, -.45, .6), L.w), h = Math.sqrt(1 - v * v), tw = L.w * ss(.7, 1.42, Math.abs(L.h)) * Math.sign(L.h);
   const sp = V.norm(V.sub(o.che, o.pel)), r = .22 * tw * (Math.abs(V.dot(sp, U)) > .5 ? 1 : 0), O = Object.assign({}, o, { look: V.norm(V.add(V.mul(U, v), V.add(V.mul(F, Math.cos(y) * h), V.mul(S2, Math.sin(y) * h)))) }); if (r) O.shAx = rotAx(o.shAx, U, r); return O;
 }
-const dial = { on: 0, x: 0, y: 0, m: 0, ring: 0, spin: 0, was: 0 }, dialAhead = () => ss(1.25, .45, Math.abs(Math.atan2(dial.x, dial.y))), /* the view only turns after her when she goes more or less into the picture, otherwise the direction under the thumb would run away */ camYaw = () => { const Z = (LOOK.C || cam).Z; return Z ? Math.atan2(-Z[0], Z[2]) : 0; };
+const dial = { on: 0, x: 0, y: 0, m: 0, hd: 0, spin: 0, was: 0 }, dialAhead = () => ss(1.25, .45, Math.abs(Math.atan2(dial.x, dial.y))), /* the view only turns after her when she goes more or less into the picture, otherwise the direction under the thumb would run away */ camYaw = () => { const Z = (LOOK.C || cam).Z; return Z ? Math.atan2(-Z[0], Z[2]) : 0; };
 /* Steering on a phone, a setting: 0 = the dial goes with the wave as it lies in the picture, 1 = arrows, exactly like the keys on a computer, 2 = the dial without turning: left and right are always along the wave.
    waveA = where the open wave runs to on the screen right now, seen from her: 0 = right, + = up. In mode 0 the whole dial turns with it, so the thumb goes where she goes */
 let CTL = 0; try { CTL = clamp(Math.round(+localStorage.getItem("surfgame.ctl") || 0), 0, 2); } catch (e) { } const DIAL = () => TOUCH && CTL !== 1;
@@ -54,8 +54,11 @@ function dialStep(dt = STEP) {
   if (G.state === "RIDE" && R) {
     const st0 = v => { const st = clamp(v, -1, 1); if (st * D.dir > 0) inp.l = Math.abs(st); else inp.r = Math.abs(st); }; if (R.air || R.flo) { if (Math.abs(o.y) > .3) st0(o.y * 1.4); return; }
     let a = CTL ? Math.atan2(o.y, o.x * D.dir) : wrapPi(Math.atan2(o.y, o.x) - wa) * D.dir; if (!CTL) { const g = .20, A = Math.abs(a); a = A < g ? 0 : A < 1.571 ? Math.sign(a) * (A - g) * 1.571 / (1.571 - g) : a; } /* near the direction of the wave = exactly along it */ const back = Math.abs(a) > 2.35; if (R.prone) { const e = (a > 2.5 || a < -2.4 ? -2.4 : Math.min(a, 1.45) - .55 * ss(.30, .60, R.m) * ss(1.0, .45, a) * ss(-.9, -.3, a)) - R.th; /* along the wave high on the face = an angled take-off, a little downwards */ /* lying, hands planted: along the wave to either side, and up and out over the back */ if (Math.abs(e) > .05) st0(e * 2.2); if (Math.abs(a) < .8) inp.u = 1; inp.q = TAP.s > 0 ? 1 : 0; return; } // a = 0 along the wave, + up the face, - down
-    if (Math.abs(a) < .6) { inp.u = 1; inp.q = o.ring; } if (back && (!o.ring || R.tube > .35)) { inp.d = 1; return; } // a little back: weight on the tail, she waits for the curl. All the way back: cutback
-    let th = R.th; if (th > 2.4) th -= 2 * Math.PI; const tg = o.tg = a > 2.2 || a < -2.9 ? -2.9 : Math.min(a, 1.5), e = tg - th - (BF.on() ? R.om * .24 : 0); /* the board turns on for a moment while the rail comes out */ if (Math.abs(e) > .04) st0(BF.on() ? Math.sign(e) * Math.pow(Math.min(1, Math.abs(e) * 1.7), .55) : e * 1.5); if (o.ring && Math.abs(e) > .5 && !(R.tube > .38)) inp.d = 1; // back to the curl always goes over the bottom side, that is a cutback
+    if (Math.abs(a) < .6) inp.u = 1;
+    /* no outer ring any more. A hard turn = a quick turn of the thumb (o.as follows the thumb at 2.6 rad/s: if it is left behind, that was quick), or turning while COMPRESS is held */
+    const sa = Math.atan2(o.y, o.x); if (o.as === undefined || G.t - (o.at || -9) > .4) o.as = sa; o.at = G.t; { const q = wrapPi(sa - o.as); o.as = wrapPi(o.as + clamp(q, -2.6 * dt, 2.6 * dt)); if (Math.abs(q) > .75) o.hd = .9; else o.hd = Math.max(0, (o.hd || 0) - dt); } const hard = o.hd > 0 || inp.act;
+    if (back && (o.m < .75 && !hard || R.tube > .35)) { inp.d = 1; return; } // a little back: weight on the tail, she waits for the curl. All the way back: cutback
+    let th = R.th; if (th > 2.4) th -= 2 * Math.PI; const tg = o.tg = a > 2.2 || a < -2.9 ? -2.9 : Math.min(a, 1.5), e = tg - th - (BF.on() ? R.om * .24 : 0); /* the board turns on for a moment while the rail comes out */ if (Math.abs(e) > .04) st0(BF.on() ? Math.sign(e) * Math.pow(Math.min(1, Math.abs(e) * 1.7), .55) : e * 1.5); if (hard && Math.abs(e) > .5 && !(R.tube > .38)) inp.d = 1; if (Math.abs(e) < .25) o.hd = 0; // back to the curl always goes over the bottom side, that is a cutback
     return;
   }
   if (G.state !== "PADDLE" && G.state !== "WALK") return; const s = Math.atan2(o.x, o.y), go = 1; /* as soon as the thumb is off the middle she moves */ const turn = (e, k) => { const t = clamp(e * k, -1, 1); if (t > 0) inp.r = t; else inp.l = -t; };
