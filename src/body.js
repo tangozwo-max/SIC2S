@@ -35,7 +35,7 @@ function avRig(D, P) {
   for (const [s, ft, kp, to, c] of [[1, P.ftL, P.knL, P.toL, "L"], [-1, P.ftR, P.knR, P.toR, "R"]]) {
     const A = V.mad(P.pel, hx, D.hip[1] * s), T = V.norm(to), [K, B, h] = ik(A, V.add(ft, [0, .055, 0]), THIGH, SHIN, kp), n0 = V.add(V.norm(V.sub(K, B)), V.norm(kp)), n = V.norm(V.sub(n0, V.mul(T, V.dot(n0, T)))), H0 = [V.cross(n, T), n, T]; legs.push({ s, A, J: K, B, h, H0, H: tl(H0, [[0, -fx("f" + c + "u")], [2, s * fx("f" + c + "r")]]) });
   }
-  const hv = V.sub(P.head, P.che), hl = V.len(hv), HL = .158, hd = hl > HL ? V.mad(P.che, hv, HL / hl) : P.head, L = V.norm(P.look), sd0 = V.norm(V.cross(V.lerp(sp, [0, 1, 0], .5), L)), sd = fx("hdr") ? rotAx(sd0, L, fx("hdr")) : sd0, hu = V.cross(L, sd);
+  const hv = V.sub(P.head, P.che), hl = V.len(hv), HL = .158, hd = hl > HL ? V.mad(P.che, hv, HL / hl) : P.head, L = V.norm(P.look), sd0 = V.norm(V.cross(P.hup || V.lerp(sp, [0, 1, 0], .5), L)), sd = fx("hdr") ? rotAx(sd0, L, fx("hdr")) : sd0, hu = V.cross(L, sd);
   return { spine, at0, atS, arms, legs, head: [hd, sd, hu, L, sp, sx, fsx] };
 }
 /* P = pose, returns the frames of the ends. lk = the look (own colours of a heat vest) */
