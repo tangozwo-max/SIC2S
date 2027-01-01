@@ -21,15 +21,15 @@ const MAP = {
     /* the breaks */
     for (const S of SPOTS) { const x = X(S.x), y = Z(S.lu), me = S.i === D.si; g.beginPath(); g.arc(x, y, (me ? 5 : 4) * u, 0, 7); g.fillStyle = me ? "#ffb23e" : "#fff"; g.fill(); g.lineWidth = 1.5 * u; g.strokeStyle = "#06262c"; g.stroke(); txt(S.name, x, y + (me || S.i === 2 || S.i === 5 ? 19 : -10) * u, 10.5, me ? "#ffb23e" : "#fff"); }
     for (const n of allCrowd()) if (n.pos && n.M) { g.beginPath(); g.arc(X(n.pos[0]), Z(n.pos[2]), 1.7 * u, 0, 7); g.fillStyle = "rgba(6,38,44,.8)"; g.fill(); }
-    const who = (p, a, col, t, up) => { const x = clamp(X(p[0]), 7 * u, w - 7 * u), y = clamp(Z(p[2]), 7 * u, h - 7 * u); g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(0, -8 * u); g.lineTo(5.5 * u, 6 * u); g.lineTo(0, 3 * u); g.lineTo(-5.5 * u, 6 * u); g.closePath(); g.lineWidth = 2.5 * u; g.strokeStyle = "#06262c"; g.stroke(); g.fillStyle = col; g.fill(); g.restore(); if (t) txt(t, x, y + (up ? -12 : 20) * u, 11, col); };
-    if (MP.live() && MP.up && FR.pos && FR.Z) who(FR.pos, Math.atan2(FR.Z[0], -FR.Z[2]), "#7df0c8", FR.name, 1); const A = actor.Z; who(actor.pos, G.state === "RIDE" && A ? Math.atan2(A[0], -A[2]) : P.psi, "#ff7a45", Math.hypot(actor.pos[0] - SPOTS[D.si].x, actor.pos[2] - SPOTS[D.si].lu) > 75 ? "You" : "", 0);
+    const who = (p, a, col, t, up, nx) => { const x = clamp(X(p[0]), 7 * u, w - 7 * u), y = clamp(Z(p[2]), 7 * u, h - 7 * u); g.save(); g.translate(x, y); g.rotate(a); g.beginPath(); g.moveTo(0, -8 * u); g.lineTo(5.5 * u, 6 * u); g.lineTo(0, 3 * u); g.lineTo(-5.5 * u, 6 * u); g.closePath(); g.lineWidth = 2.5 * u; g.strokeStyle = "#06262c"; g.stroke(); g.fillStyle = col; g.fill(); g.restore(); if (!t) return; let k = 0; if (nx) { k = nx.filter(q => Math.abs(q[0] - x) < 52 * u && Math.abs(q[1] - y) < 30 * u).length; nx.push([x, y]); } txt(t, x, y + (up ? -12 - 12 * k : 20) * u, 11, col); };
+    const nx = []; if (MP.live()) for (const f of F4) if (f.in && f.pos && f.Z) who(f.pos, Math.atan2(f.Z[0], -f.Z[2]), ["#ffe066", "#7df0c8", "#8fc7ff", "#ff9ed2"][f.slot], f.name, 1, nx); const A = actor.Z; who(actor.pos, G.state === "RIDE" && A ? Math.atan2(A[0], -A[2]) : P.psi, "#ff7a45", Math.hypot(actor.pos[0] - SPOTS[D.si].x, actor.pos[2] - SPOTS[D.si].lu) > 75 ? "You" : "", 0);
   }
 };
 /* ---------------- the look at the closest surfer ----------------
    With a friend: the friend. Alone: whoever is closest. As long as the button is held the view stays behind her, turned to the other one and two to four times closer, and her head turns too. Steering goes on as before, LOOK.b is the camera that it counts from */
 const BUD = {
   on: 0, w: 0, n: null,
-  find() { if (MP.live() && MP.up) return FR.pos ? FR : null; let b = null, m = 400; for (const n of allCrowd()) { if (!n.pos || !n.M) continue; const d = Math.hypot(n.pos[0] - actor.pos[0], n.pos[2] - actor.pos[2]); if (d < m) { m = d; b = n; } } return b; },
+  find() { if (MP.live() && MP.up) return nearFr(); let b = null, m = 400; for (const n of allCrowd()) { if (!n.pos || !n.M) continue; const d = Math.hypot(n.pos[0] - actor.pos[0], n.pos[2] - actor.pos[2]); if (d < m) { m = d; b = n; } } return b; },
   can: () => isPlay() && !G.auto && !TUT.on && !!actor.pos && !P.wm && !P.under && !cam.under,
   press(v) { if (v && this.can()) { this.n = this.find(); this.on = this.n ? 1 : 0; if (!this.n) UI.toast("Nobody around"); } else this.on = 0; },
   step(dt) {
@@ -41,4 +41,23 @@ const BUD = {
   },
   zoom(f) { return this.w > .004 ? 2 * Math.atan(Math.tan(f / 2) / lerp(1, this.z || 2, ss(0, 1, this.w))) : f; }, // 2 times closer, up to 4 times when he is far away
   pose(o) { return this.w > .01 && this.n && this.n.pos && o && o.look && actor.X && !busy() && !(R && R.air) ? glance({ pos: actor.pos, X: actor.X, Y: actor.Y, Z: actor.Z }, o, this.w, V.add(this.n.pos, [0, .5, 0])) : o; }
+};
+/* ---------------- the wheel ---------------- hold the finger on your own surfer, see WORDS and GR in multi.js */
+const WHL = {
+  on: 0, stay: 0, sel: -1, x: 0, y: 0, tm: 0,
+  /* where she is on the screen, and how big a metre is there */
+  me() { const st = G.state === "WALK" || G.state === "KICK" || G.state === "RIDE" && R && !R.prone, p = V.add(actor.pos, [0, st ? .85 : .4, 0]), w = VP[3] * p[0] + VP[7] * p[1] + VP[11] * p[2] + VP[15]; return w < .2 ? null : { x: ((VP[0] * p[0] + VP[4] * p[1] + VP[8] * p[2] + VP[12]) / w * .5 + .5) * innerWidth, y: (.5 - (VP[1] * p[0] + VP[5] * p[1] + VP[9] * p[2] + VP[13]) / w * .5) * innerHeight, m: innerHeight / (2 * Math.tan(cam.fov / 2) * w) }; },
+  hit(x, y) { if (!GR.can()) return 0; const q = this.me(); return q && Math.hypot(x - q.x, y - q.y) < clamp(q.m * .95, 46, 110) ? 1 : 0; },
+  arm(x, y) { clearTimeout(this.tm); if (!this.hit(x, y)) return; this.x0 = x; this.y0 = y; this.tm = setTimeout(() => this.open(), 300); },
+  open() {
+    if (!GR.can()) return; const q = this.me(), e = $("whl"), r = 122; if (!q) return; if (!e.firstChild) { e.addEventListener("pointerdown", v => { v.preventDefault(); v.stopPropagation(); if (WHL.stay) WHL.tap(v.clientX, v.clientY); }); const N = WORDS.length, at = (a, d) => [(r + Math.sin(a) * d).toFixed(1), (r - Math.cos(a) * d).toFixed(1)], h = Math.PI / N - .025; e.innerHTML = `<svg viewBox="0 0 ${2 * r} ${2 * r}" width="${2 * r}" height="${2 * r}">` + WORDS.map(([t], i) => { const a = i * 2 * Math.PI / N, [x, y] = at(a, 82), L = t.length > 8 ? t.replace(" ", "|").split("|") : [t]; return `<g><path d="M${at(a - h, 46)}L${at(a - h, 118)}A118 118 0 0 1 ${at(a + h, 118)}L${at(a + h, 46)}A46 46 0 0 0 ${at(a - h, 46)}Z"/><text x="${x}" y="${y}">${L.map((s, j) => `<tspan x="${x}" dy="${j ? 15 : L.length > 1 ? -3 : 5}">${s}</tspan>`).join("")}</text></g>`; }).join("") + "</svg>"; }
+    this.x = clamp(q.x, r + 4, innerWidth - r - 4); this.y = innerHeight > 2 * r + 8 ? clamp(q.y, r + 4, innerHeight - r - 4) : innerHeight / 2; e.style.left = this.x + "px"; e.style.top = this.y + "px"; e.hidden = false; this.on = 1; this.stay = 0; this.mv = 0; this.pick(-1); LOOK.on = 0; if (navigator.vibrate) navigator.vibrate(12);
+  },
+  at(x, y) { const dx = x - this.x, dy = y - this.y, d = Math.hypot(dx, dy), N = WORDS.length; return d < 40 || d > 190 ? -1 : (Math.round(Math.atan2(dx, -dy) / (2 * Math.PI / N)) + N) % N; },
+  pick(i) { this.sel = i; $("whl").querySelectorAll("g").forEach((g, j) => g.classList.toggle("on", i === j)); },
+  move(x, y) { if (!this.on) { if (Math.hypot(x - this.x0, y - this.y0) > 12) clearTimeout(this.tm); return; } if (Math.hypot(x - this.x0, y - this.y0) > 14) this.mv = 1; if (this.mv) this.pick(this.at(x, y)); },
+  /* let go: on a word = say it. Without having moved the wheel stays open for a tap */
+  up() { clearTimeout(this.tm); if (!this.on) return; if (this.sel >= 0) { const g = this.sel; this.close(); GR.go(g); } else if (!this.mv) { this.stay = 1; $("whl").style.pointerEvents = "auto"; this.tm = setTimeout(() => this.close(), 4000); } else this.close(); },
+  tap(x, y) { const g = this.at(x, y); this.close(); if (g >= 0) GR.go(g); },
+  close() { clearTimeout(this.tm); this.on = this.stay = 0; this.sel = -1; $("whl").hidden = true; $("whl").style.pointerEvents = ""; }
 };

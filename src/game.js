@@ -118,7 +118,7 @@ addEventListener("keydown", e => {
   if (k.startsWith("arrow")) e.preventDefault(); if (KEYMAP[k] && isPlay()) { inp[KEYMAP[k]] = 1; if (k === "q" && !e.repeat && !G.paused) { if (!TUT.can("snap")) inp.sn = 0; if (inp.sn && G.state === "RIDE") inp.d = 1; } } if (e.repeat) return;
   if (k === "escape" || k === "p") { if (UI.studyOpen()) UI.study(false); else if (isPlay()) UI.pause(!G.paused); }
   if (k === "c") { G.camMode = (G.camMode + 1) % 3; UI.toast(["Chase camera", "Beach camera", "Front camera"][G.camMode]); }
-  if (k === "m") { UI.sound(); if (G.title || G.paused) MENU.optShow(); else UI.toast(soundOn ? "Sound on" : "Sound off"); } if (k === "n" && G.title) musicSet(MU.on ? 0 : 1); if (k === "v" && isPlay()) UI.voices(); if (k === "o" && isPlay()) MAP.toggle(); if (k === "u") BUD.press(1); if (isPlay() && MP.up && !e.repeat && "yxj".includes(k)) GR.go(k === "x" ? 1 : k === "j" ? 2 : 0); if (k === "h") UI.toggleKeys(); if (k === "l" && (G.state === "PADDLE" || G.state === "WALK" || G.state === "CARD")) { UI.card(null); card = null; toLineup(); } if (k === "t" && isPlay()) UI.pause(!G.paused); if (k === "g" || k === "b") UI.study(!UI.studyOpen());
+  if (k === "m") { UI.sound(); if (G.title || G.paused) MENU.optShow(); else UI.toast(soundOn ? "Sound on" : "Sound off"); } if (k === "n" && G.title) musicSet(MU.on ? 0 : 1); if (k === "v" && isPlay()) UI.voices(); if (k === "o" && isPlay()) MAP.toggle(); if (k === "u") BUD.press(1); if (isPlay() && k >= "1" && k <= "6") GR.go(k - 1); if (k === "h") UI.toggleKeys(); if (k === "l" && (G.state === "PADDLE" || G.state === "WALK" || G.state === "CARD")) { UI.card(null); card = null; toLineup(); } if (k === "t" && isPlay()) UI.pause(!G.paused); if (k === "g" || k === "b") UI.study(!UI.studyOpen());
 });
 addEventListener("keyup", e => { const k = e.key.toLowerCase(); if (e.code === "Space") release(); if (k === "u") BUD.press(0); if (KEYMAP[k]) inp[KEYMAP[k]] = 0; if (k === "q") inp.d = inp.dk || 0; if (k === "arrowdown") { inp.dk = 0; if (inp.sn && G.state === "RIDE") inp.d = 1; } });
 addEventListener("keydown", e => { if (e.key === "ArrowDown") inp.dk = 1; });
@@ -163,7 +163,7 @@ function onAct() {
 /* the wave has the surfer: he slides down the face on his belly until he stands up */
 /* call out. Somebody in front of you on your wave looks round, says sorry and leaves it. Whoever is deeper than you has priority and shouts back */
 /* somebody surfs in front of you on your wave (a friend, too) */
-const inFront = () => !!R && (crowd.some(n => n.w === R.w && n.dir === D.dir && n.st === "RIDE" && !n.out && ahead(n) > 0 && ahead(n) < 45) || !!(FR.ride && FR.pos && FR.ride.w === R.w && FR.ride.dir === D.dir && D.dir * (FR.pos[0] - R.x) > 0));
+const inFront = () => !!R && (crowd.some(n => n.w === R.w && n.dir === D.dir && n.st === "RIDE" && !n.out && ahead(n) > 0 && ahead(n) < 45) || anyFr(f => f.ride && f.pos && f.ride.w === R.w && f.ride.dir === D.dir && D.dir * (f.pos[0] - R.x) > 0));
 /* what the voice button says right now: sorry (somebody is angry with you), mine (you go for a wave), out (somebody is in front of you), hi (all other times) */
 const voiceKind = () => G.state === "RIDE" ? "out" : SCENE && G.state === "PADDLE" ? "sorry" : P.cob > 0 || P.next && mePaddles(P.next.w) ? "mine" : "hi";
 function shout() {
@@ -200,7 +200,7 @@ function takeWave(w, m) {
 }
 /* Hold Space = push the chest up (cobra), let go = jump up. The better it was loaded, the faster and the more speed. Too long on the belly costs speed */
 /* pointing to the other side of straight ahead until just after the pop-up: then she surfs the other way. The heading of the board in the world stays exactly the same */
-function turnRide() { const w = R.w; if (!FR.ride || FR.ride.w !== w) w.ridden = false; setDir(-D.dir); R.dir = D.dir; w.ridden = true; R.th = wrapPi(Math.PI - R.th); R.om *= -1; R.bank *= -1; R.rl = -(R.rl || 0); R.ld = 0; R.tw = R.lead = R.hip = 0; R.omT = undefined; R.psg = 0; dial.wt = -1; }
+function turnRide() { const w = R.w; if (!anyFr(f => f.ride && f.ride.w === w)) w.ridden = false; setDir(-D.dir); R.dir = D.dir; w.ridden = true; R.th = wrapPi(Math.PI - R.th); R.om *= -1; R.bank *= -1; R.rl = -(R.rl || 0); R.ld = 0; R.tw = R.lead = R.hip = 0; R.omT = undefined; R.psg = 0; dial.wt = -1; }
 function popUp() {
   if (P.brk) { UI.say("Only half a board", "This one stays on the belly"); return; } const l = R.load || 0, good = l > .55 && R.t < 1.6, c = section(R.w, R.x); if (c.a > .26 && R.m > .42 && (1 - R.m) * faceW(c) < c.a * c.H * 1.5 + .3) { lateDrop(c, l); return; } R.prone = false; R.pop = R.pp0 = .10 * Math.min(1, l * 1.3); R.ppL = .28 * Math.min(1, l * 1.3); R.tPop = R.t; R.held = 0; R.v += .3 + 1.2 * l;
   if (good) award("take", "Perfect take-off", 40); else UI.say(R.t >= 1.6 ? "Slow pop-up" : "Up!", l < .3 ? "Hold it longer to push up with more power" : ""); sfx.splash(.6);
