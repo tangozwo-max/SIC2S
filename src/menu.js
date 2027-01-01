@@ -66,7 +66,9 @@ const MENU = {
     this.spin += dt; this.slide = damp(this.slide, 0, 7, dt); if (this.dirty > 0 && (this.dirty -= dt) <= 0) { if (this.keyNow() !== this.key0) this.scene(true); else if (this.crNow() !== this.cr0) this.scene(false); }
   },
   tick() { const t = performance.now() / 1000, d = Math.min(t - (this.lt || t), 2); this.lt = t; if (!G.title) return; if (!this.kiosk && !this.multi && (this.idle += d) > this.wait) this.attract(); },
-  attract() { this.kiosk = true; G.menu = false; this.on = 0; document.body.className = "title kiosk"; this.wasK = 1; SHOW.i = -1; showNext(); },
+  attract() { if (DN.on || UI.helpOn) { this.idle = 0; return; } /* where she was in the menu: page, selection, the open settings. leave() brings all of it back */
+    this.was = { page: this.page, sel: this.sel, look, ww: G.ww, opt: this.optOn, os: this.optSel, more: document.body.classList.contains("more"), sc: $("mid").scrollTop }; G.ww = 0; if (this.optOn) this.optOpen(false); this.kiosk = true; G.menu = false; this.on = 0; document.body.className = "title kiosk"; this.wasK = 1; SHOW.i = -1; showNext(); },
+  leave() { const k = this.was || { page: "main", sel: 0, look, ww: G.ww }; this.was = null; look = k.look; G.ww = k.ww; SHOW.f = null; inp.l = inp.r = inp.u = inp.d = inp.act = 0; this.open(k.page); this.sel = k.sel; if (k.more) this.more(1); this.show(); $("mid").scrollTop = k.sc || 0; if (k.opt) { this.optOpen(true); this.optSel = k.os; this.optShow(); } },
   go() { if (this.multi) { this.open("lobby"); MP.create(this.mode); return; } this.on = 0; UI.start(this.mode); if (G.ww) toLineup(); },
   /* the pages of a session with a friend and the line in the pause menu */
   lobby() {
@@ -124,7 +126,7 @@ const MENU = {
   flip(d) { this.idle = 0; if (this.page === "board") { const n = this.BOARDS.length; this.pick((this.BOARDS.indexOf(myBoard()) + d + n) % n); return; } if (this.page === "cond") { const n = this.PRE.length; let i = this.cs < 0 ? d > 0 ? -1 : 0 : this.cs; do i = (i + n + d) % n; while (this.small(i) && !this.PRE[i].rnd); this.pick(i); } else { let i = this.plAt(); do i = (i + d + this.PL) % this.PL; while (!i && this.mode === "heat"); this.pick(i); } const h = $("mid"); h.classList.remove("fl", "fr"); void h.offsetWidth; h.classList.add(d > 0 ? "fr" : "fl"); }, // one break per screen
   // ---- input. Returns true when the key was used here
   nav(c) {
-    this.idle = 0; if (this.optOn) return this.optNav(c); if (this.kiosk) { this.open("main"); return; } const p = this.page, d = c === "up" || c === "left" ? -1 : 1;
+    this.idle = 0; if (this.optOn) return this.optNav(c); if (this.kiosk) { this.leave(); return; } const p = this.page, d = c === "up" || c === "left" ? -1 : 1;
     if (c === "ok") { if (this.FLAT.includes(p)) document.querySelectorAll(this.lists[p])[this.sel].click(); else if (p === "keys") this.open("main"); else this.next(); return; }
     if (c === "back") { this.back1(); return; }
     if (p === "set") { if (c === "left" || c === "right") this.step(this.ROWS[this.sel], d); else { const n = this.ROWS.length; do this.sel = (this.sel + n + d) % n; while (this.locked(this.ROWS[this.sel])); this.show(); } return; }
