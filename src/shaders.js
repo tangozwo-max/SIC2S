@@ -187,7 +187,7 @@ void main(){vec3 n=normalize(vN),V=normalize(uCam-vW);if(uTer<.5&&dot(n,V)<0.)n=
 
 /* spray, mist, bubbles: camera-facing instanced quads */
 const pPuff = program(COMMON + `layout(location=0) in vec2 aQ;layout(location=1) in vec4 aP;layout(location=2) in vec4 aD;/* pos,size | alpha,kind,seed,stretch */
-uniform vec3 uX,uY;out vec2 vQ;out vec4 vD;out vec3 vW;void main(){float c=cos(aD.z*6.28+aD.w),s=sin(aD.z*6.28+aD.w);vec2 q=mat2(c,s,-s,c)*aQ;vQ=aQ;vD=aD;vec3 w=aP.xyz+(uX*q.x+uY*q.y)*aP.w;vW=w;gl_Position=uVP*vec4(w,1.);}`,
+uniform vec3 uX,uY;out vec2 vQ;out vec4 vD;out vec3 vW;void main(){bool fly=aD.y>3.5;/* 4 + n = a flying drop, drawn n times longer along its way */float an=fly?aD.w:aD.z*6.28+aD.w,c=cos(an),s=sin(an);vec2 q=mat2(c,s,-s,c)*(fly?aQ*vec2(aD.y-3.,1.):aQ);vQ=aQ;vD=aD;if(fly)vD.y=1.;vec3 w=aP.xyz+(uX*q.x+uY*q.y)*aP.w;vW=w;gl_Position=uVP*vec4(w,1.);}`,
   COMMON + `in vec2 vQ;in vec4 vD;in vec3 vW;out vec4 o;
 void main(){float r=length(vQ);if(r>1.)discard;float al;vec3 c;vec3 lit=uSunC*.50+mix(uHor,uZen,.35)*.62;
  if(vD.y<.5){float n=texture(uB,vQ*.17+vD.z*vec2(3.1,7.7)).g*.62+texture(uB,vQ*.42+vD.z*5.).g*.38;al=smoothstep(.26,.74,n+.42*(1.-r)-.16)*(1.-smoothstep(.35,1.,r));c=lit*(.80+.42*n+.10*vQ.y);}
