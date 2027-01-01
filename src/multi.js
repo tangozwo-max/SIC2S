@@ -8,7 +8,7 @@
    - The surfer is sent 20 times a second as the finished pose. On a wave the place is given relative to curl and crest, otherwise relative to the water, so he always sits right on the water of the other screen.
    There are no other surfers in the water, they would have to be shared as well. */
 const MP = {
-  on: false, host: false, up: false, auth: false, epoch: 0, code: "", key: "", seed: 0, seeded: false, name: "", rtt: .06, err: 0, at: "", gone: false, tries: 0, ver: 10,
+  on: false, host: false, up: false, auth: false, epoch: 0, code: "", key: "", seed: 0, seeded: false, name: "", rtt: .06, err: 0, at: "", gone: false, tries: 0, ver: 11,
   BASE: location.protocol === "file:" || location.hostname.endsWith("usercontent.com") ? "https://sic2s.vercel.app" : location.origin + location.pathname.replace(/\/(admin|index\.html)?$/, ""), // also under a path, e.g. riosieira.de/surf/
   ICE: [{ urls: "stun:stun.l.google.com:19302" }, { urls: "stun:stun.cloudflare.com:3478" }],
   live() { return this.on && !G.title; }, clean: s => String(s || "").replace(/[^\p{L}\p{N} ._-]/gu, "").trim().slice(0, 12),
@@ -18,6 +18,7 @@ const MP = {
   async api(o) { const r = await fetch(this.BASE + "/api/room", { method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify(o) }), j = await r.json().catch(() => ({})); if (!r.ok) { const e = new Error(j.error || "error " + r.status); e.status = r.status; throw e; } return j; },
   say(t) { this.at = t; MENU.lobby(); },
   /* host, still on land: the friend sees every choice at once */
+  ready() { if (this.on && this.up && G.title) this.ev({ k: "rdy", r: ["setup", "board"].includes(MENU.page) ? 0 : 1 }); },
   share() { const s = this.settings(); delete s.real; delete s.xp; delete s.bd; const m = { k: "set", set: s, mode: MENU.mode, cn: MENU.condName(), pg: MENU.page }, j = JSON.stringify(m); if (j === this.shd) return; this.shd = j; this.ev(m); },
   /* host: open a room, then look every second and a half whether somebody knocks. He keeps looking while he surfs, so the friend can come later or come back */
   async create(mode) {
@@ -55,7 +56,7 @@ const MP = {
   },
   open() { this.up = true; this.shd = ""; this.tries = 0; this.heard = performance.now(); this.lastW = performance.now(); this.ev({ k: "hi", v: this.ver, av: AVATARS.indexOf(AV), bd: myBoard(), name: this.name, seed: this.live() ? this.seed : 0, ep: this.epoch }); this.say("Connected"); },
   down(run) { if (!this.up) return; this.up = false; this.busy = 0; const pc = this.pc; this.pc = null; if (pc) pc.close(); if (!this.on || run !== this.run) return; this.auth = true; this.epoch++; FR.off(); if (this.live() && !this.gone) UI.toast("Connection lost"); this.say("Waiting for your friend…"); this.retry(run); },
-  leave() { if (this.up) this.ev({ k: "bye" }); if (this.host && this.code) this.api({ op: "close", code: this.code, key: this.key }).catch(() => { }); const pc = this.pc; this.run = this.pc = null; if (pc) setTimeout(() => pc.close(), 150); Object.assign(this, { on: false, up: false, busy: 0, auth: false, seeded: false, code: "", at: "" }); FR.off(); if (this.keep) { const k = this.keep; this.keep = null; this.use(k); } },
+  leave() { if (this.up) this.ev({ k: "bye" }); if (this.host && this.code) this.api({ op: "close", code: this.code, key: this.key }).catch(() => { }); const pc = this.pc; this.run = this.pc = null; if (pc) setTimeout(() => pc.close(), 150); Object.assign(this, { on: false, up: false, busy: 0, auth: false, seeded: false, code: "", at: "", chose: 0, wait: 0 }); FR.rd = 0; FR.off(); if (this.keep) { const k = this.keep; this.keep = null; this.use(k); } },
   ev(o) { if (this.e && this.e.readyState === "open") this.e.send(JSON.stringify(o)); }, st(o) { if (this.s && this.s.readyState === "open" && this.s.bufferedAmount < 30000) this.s.send(JSON.stringify(o)); },
   // ================= the session =================
   settings: () => ({ real: G.real, xp: G.xp, bd: G.bd, sea: G.sea, ft: SW.ft, per: SW.per, wind: SW.wind, spot: SW.spot, ww: G.ww ? 1 : 0, look: Math.max(0, MENU.TIMES.findIndex(q => LOOKS[q] === look)) }),
@@ -66,7 +67,11 @@ const MP = {
   full(res) { { const set = this.settings(); delete set.real; delete set.xp; delete set.bd; /* everybody has his own board and mode */ this.ev({ k: "F", res: res ? 1 : 0, set, mode: G.mode, clock: G.clock, seed: this.seed, w: this.sea(SPOTS.map(s => s.i)) }); } if (HT.on) HT.sync(); },
   again() { if (this.host) this.begin(); else if (this.up) { this.ev({ k: "again" }); $("eAgain").textContent = "Asking…"; } else UI.title(); },
   event(d) {
-    if (d.k === "hi") { if (d.v !== this.ver) { UI.toast("Both of you must reload the page"); this.say("Different versions of the game. Reload the page, both of you"); return; } FR.name = this.clean(d.name) || "Friend"; FR.av = AVATARS[d.av] ? d.av : 0; FR.bd = MYBOARDS[d.bd] ? d.bd : "real"; if (!HT.on) FR.look = 10 + FR.av; avLoad(AVATARS[FR.av].id); MENU.frIn = 1; if (this.host) { this.epoch = Math.max(this.epoch, +d.ep || 0) + 1; this.auth = true; if (this.live()) { if (G.state === "END") this.begin(); else this.full(d.seed === this.seed); } UI.toast(FR.name + " is here"); this.say(FR.name + " is here"); } else { this.say("Connected to " + FR.name); if (G.title && MENU.page === "join") MENU.open("lobby"); } }
+    if (d.k === "hi") { if (d.v !== this.ver) { UI.toast("Both of you must reload the page"); this.say("Different versions of the game. Reload the page, both of you"); return; } FR.name = this.clean(d.name) || "Friend"; FR.av = AVATARS[d.av] ? d.av : 0; FR.bd = MYBOARDS[d.bd] ? d.bd : "real"; if (!HT.on) FR.look = 10 + FR.av; avLoad(AVATARS[FR.av].id); MENU.frIn = 1; if (this.host) { this.epoch = Math.max(this.epoch, +d.ep || 0) + 1; this.auth = true; if (this.live()) { if (G.state === "END") this.begin(); else this.full(d.seed === this.seed); } UI.toast(FR.name + " is here"); this.say(FR.name + " is here"); } else { this.say("Connected to " + FR.name); } if (G.title) { if (!this.chose) { this.chose = 1; MENU.open("setup"); } else if (MENU.page === "join") MENU.open("lobby"); this.ready(); } }
+    else if (d.k === "nm") { FR.name = this.clean(d.n) || "Friend"; MENU.lobby(); }
+    else if (d.k === "rdy") { FR.rd = d.r ? 1 : 0; MENU.lobby(); }
+    else if (d.k === "in" && this.host && this.live()) this.full();
+    else if (d.k === "F" && !this.host && G.title && ["setup", "board"].includes(MENU.page)) { this.wait = 1; } // he is still choosing: he comes in when he is done
     else if (d.k === "set" && !this.host && G.title) { if (!this.keep) this.keep = this.settings(); this.mode = MENU.mode = d.mode === "heat" ? "heat" : "free"; this.use(d.set); MENU.cn = String(d.cn || "").slice(0, 24); MENU.pg = String(d.pg); MENU.changed(); MENU.lobby(); }
     else if (d.k === "F" && !this.host) { // everything the guest needs to know
       const res = d.res && this.live(); if (!res) { if (!this.keep) this.keep = this.settings(); this.seed = d.seed >>> 0; this.seeded = true; MENU.on = 0; FR.sc = []; this.use(d.set); G.t = d.w[2]; UI.start(d.mode === "heat" ? "heat" : "free"); waves = []; for (const S of SPOTS) S.waves = []; UI.say("Surfing with " + FR.name, ""); }
