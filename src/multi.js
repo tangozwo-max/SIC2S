@@ -171,7 +171,7 @@ const mkFr = slot => ({
   pack() {
     if (!actor.board || !actor.bodyM || !actor.pose || !actor.pos) return null; const n = MP.n3, p = actor.pos, B = actor.bodyM, C = actor.board, off = m => [n(m[12] - p[0]), n(m[13] - p[1]), n(m[14] - p[2])], ax = (m, i) => [n(m[i]), n(m[i + 1]), n(m[i + 2])], rd = R && G.state === "RIDE" ? R : null, w = rd && rd.w, L = [];
     for (const k of P_KEYS) { const v = actor.pose[k]; if (v) for (let i = 0; i < 3; i++) L.push(Math.round(v[i] * 500)); else L.push(0, 0, 0); }
-    const m = ["p", n(G.t), D.si, D.dir, G.state, (P.brk ? 1 : 0) + (P.loose || P.noB || P.noLeash ? 2 : 0), n(p[0]), n(p[2]), n(p[1] - seaY(p[0], p[2])), w ? [w.id, D.dir, n(p[0] - w.xb), n(p[2] - crestZ(w, p[0])), n(w.xb), n(w.on), n(w.grow), sec(w.sc), n(rd.t0 || 0), rd.prone ? 1 : 0, n(rd.v)] : 0, off(B), ax(B, 4), ax(B, 8), off(C), ax(C, 4), ax(C, 8), L]; return JSON.stringify(m).includes("null") ? null : m;
+    const m = ["p", n(G.t), D.si, D.dir, G.state, (P.brk ? 1 : 0) + (P.loose || P.noB || P.noLeash || P.sd && P.sd.off ? 2 : 0), n(p[0]), n(p[2]), n(p[1] - seaY(p[0], p[2])), w ? [w.id, D.dir, n(p[0] - w.xb), n(p[2] - crestZ(w, p[0])), n(w.xb), n(w.on), n(w.grow), sec(w.sc), n(rd.t0 || 0), rd.prone ? 1 : 0, n(rd.v)] : 0, off(B), ax(B, 4), ax(B, 8), off(C), ax(C, 4), ax(C, 8), L]; return JSON.stringify(m).includes("null") ? null : m;
   },
   take(d) {
     if (d[16].length !== P_KEYS.length * 3 || !SPOTS[d[2]]) return; const pose = {}; P_KEYS.forEach((k, i) => pose[k] = [d[16][i * 3] / 500, d[16][i * 3 + 1] / 500, d[16][i * 3 + 2] / 500]);
@@ -203,7 +203,7 @@ const mkFr = slot => ({
   /* the same avatar, the same board and the same leash as on his own screen */
   draw() {
     const b = this.board(), M = this.M, B = this.B, k = AVATARS[this.av].k, nol = b.nol || this.brkn & 2; let m = b.mesh; if (this.brkn & 1) { const o = BT; BT = b; m = mkPart(true); BT = o; }
-    seeThrough([B[12], 0, B[14]]); drawObj(m, m.n, B, 0, 1); seeThrough(this.pos); PANIC = this.st === "WIPE" ? 1 : 0; CUFF = b.nol ? 0 : 1; drawSurfer(M, this.pose, 1, this.look, k); PANIC = 0; if (!nol) drawLeash(leashHang(M, B, this.pose, k, b, this.st === "WALK", 0), 1);
+    seeThrough([B[12], 0, B[14]]); drawObj(m, m.n, B, 0, 1); seeThrough(this.pos); PANIC = this.st === "WIPE" ? 1 : 0; CUFF = nol ? 0 : 1; drawSurfer(M, this.pose, 1, this.look, k); PANIC = 0; if (!nol) drawLeash(leashHang(M, B, this.pose, k, b, this.st === "WALK", 0), 1);
   }
 });
 const F4 = [0, 1, 2, 3].map(mkFr), anyFr = fn => F4.some(f => f.in && fn(f)), frList = () => MP.live() && MP.up ? F4.filter(f => f.in && f.pos && f.pose) : [], names = () => { const L = F4.filter(f => f.in).map(f => f.name); return L.length > 1 ? L.slice(0, -1).join(", ") + " and " + L[L.length - 1] : L[0] || "your friends"; };
@@ -216,7 +216,7 @@ const WORDS = [["Hi", "hi", 0], ["Set coming!", "set", 2], ["Go, go!", "go", 1],
 const nearFr = () => { let b = null, m = 1e9; for (const f of F4) if (f.in && f.pos) { const d = Math.hypot(f.pos[0] - actor.pos[0], f.pos[2] - actor.pos[2]); if (d < m) { m = d; b = f; } } return b; };
 const GR = {
   q: null, dist: f => f && f.pos ? Math.hypot(f.pos[0] - actor.pos[0], f.pos[2] - actor.pos[2]) : 0,
-  can: () => isPlay() && !G.paused && !G.auto && !TUT.on && /^(PADDLE|WALK|RIDE|KICK)$/.test(G.state) && !P.wm && !P.under,
+  can: () => isPlay() && !G.paused && !G.auto && !TUT.on && /^(PADDLE|WALK|RIDE|KICK)$/.test(G.state) && !P.wm && !P.under && !SAND.busy(),
   voice(g, lv, m) { const v = (m ? "pm_" : "pf_") + WORDS[g][1] + (lv ? "Y" : "C"); return g === 0 && lv > 1 ? ["y1", m ? .72 : 1, 1, "HEEEY!!!"] : [v, lv > 1 ? .95 : 1, [.5, .8, 1][lv], lv > 1 ? VOICES[v].t.toUpperCase() : VOICES[v].t]; },
   go(g) {
     if (!WORDS[g] || !this.can() || G.t - (this.t0 === undefined ? -9 : this.t0) < .9) return; const f = MP.live() && MP.up ? nearFr() : null; this.t0 = G.t; if (!f && g === 0 && G.state !== "RIDE") { this.q = { g: 0, t: 0, lv: 0, solo: 1 }; shout(); return; } /* alone: the others in the water greet back, or a chat starts */

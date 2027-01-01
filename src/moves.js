@@ -125,7 +125,7 @@ function lipHit(kind) { const w = R.w, v = R.v, tb = R.tube > .25; wipe(kind ===
 
 /* ---------------- what happens to the board in heavy water ---------------- */
 const mkPart = lo => BT[lo ? "mT" : "mN"] || (BT[lo ? "mT" : "mN"] = mkBoard(Object.assign({}, BT, { cut: lo ? -1 : 1 })));
-function newBoard() { pickBoard(myBoard()); P.fateT = 0; P.brk = P.loose = P.noB = P.ding = P.bru = 0; P.noLeash = BT.nol ? 1 : 0; P.nose = null; }
+function newBoard() { pickBoard(myBoard()); P.fateT = 0; P.brk = P.loose = P.noB = P.ding = P.bru = 0; P.noLeash = BT.nol ? 1 : 0; P.nose = P.sd = null; }
 /* damage from a hit: n dings, p = chance that it snaps at once (Simulation). From 4 dings on it takes water: slower, and only a new one from the beach helps. In Arcade dings are only scars */
 const hurt = () => G.xp && !P.brk && P.ding >= 4 ? lerp(.88, .70, clamp((P.ding - 4) / 5, 0, 1)) : 1;
 function damage(n, p) {

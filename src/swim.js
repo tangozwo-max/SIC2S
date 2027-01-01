@@ -38,7 +38,7 @@ function leashLine() { if (!actor.pose || !actor.board || P.loose || P.noLeash) 
 
 /* board under the surfer or under his arm: the slack of the leash trails behind, on land it hangs down and drags over the sand */
 function leashIdle() {
-  if (!actor.pose || !actor.board || !actor.bodyM || P.loose || P.noB || P.noLeash) return null; const walk = G.state === "WALK" && P.jump < 0; return leashHang(actor.bodyM, actor.board, actor.pose, TALL.me, BT, walk, walk ? .05 * Math.sin(P.gait) * P.stride : 0);
+  if (!actor.pose || !actor.board || !actor.bodyM || P.loose || P.noB || P.noLeash || P.sd && P.sd.off) return null; const walk = G.state === "WALK" && P.jump < 0; return leashHang(actor.bodyM, actor.board, actor.pose, TALL.me, BT, walk, walk ? .05 * Math.sin(P.gait) * P.stride : 0);
 }
 function leashHang(bM, M, pose, tl, bt, walk, sw) {
   const a = M4.pt(bM, V.mul(V.add(pose.ftR, [0, .07, -.02]), tl)), b = M4.pt(M, [0, .055, bt.tail + .07]), L = V.len(V.sub(b, a)), slack = Math.max(0, Math.min(1.5, LEASH - L)), back = [-M[8], -M[9], -M[10]], p = [];
