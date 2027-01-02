@@ -59,6 +59,18 @@ function driveOut() {
   const w = R.w, vx = D.dir * R.v * Math.cos(R.th) * .85, vz = D.c * .85 + R.v * Math.max(0, -Math.sin(R.th)) * .45; closeRide("Rode out in front", true); w.ridden = false; w.on = Math.max(w.on, .8);
   K = { lose: false, t: 0, tl: 0, vy: 0, p: actor.pos.slice(), v: [vx, 0, vz], F: actor.Z.slice(), N: actor.Y.slice(), cr: R.crouch, hop: 0 }; R = null; trail = []; G.state = "KICK";
 }
+/* small white water, up to the knee (after Alessandro): it shakes her but it does not throw her off. She gets down on her belly and goes on with the foam. Riding towards the beach she takes a little more */
+const smallFoam = c => { const h = boreH(c.H, c.q); return !G.auto && !R.prone && h < (Math.sin(R.th) < -.25 ? .70 : .50); };
+function toBelly() {
+  const w = R.w, x = R.x, z = actor.pos[2], F = actor.Z.slice(), N = actor.Y.slice(), y = actor.pos[1], o = actor.pose, v = Math.min(R.v, 7); closeRide("Into the white water", true); w.ridden = false; w.on = Math.max(w.on, .8); resetP({ x, z, psi: Math.atan2(F[0], -F[2]), v });
+  P.foamW = w; P.hit = w; P.ld = { t: 0, F, N, y, o, vx: v * F[0] }; cam.shake = .35; sfx.splash(.6); UI.say("Back on the belly", TOUCH ? "Small white water. Hold PUSH UP, let go to stand" : "Small white water. Hold Space, let go to stand up");
+}
+/* the change from standing to lying, 1.2 s: feet wide and low over the bump, hands to the rails, legs back */
+function layPose(dt, pos, F, N) {
+  const L = P.ld; L.t += dt; P.cob = 0; P.x += L.vx * dt; L.vx *= Math.exp(-dt * 2.2); const k = ss(0, .45, L.t), e = Math.exp(-L.t * 2.4); if (L.dy === undefined) L.dy = L.y - pos[1];
+  const Z = V.norm(V.add(V.lerp(L.F, F, k), [0, .10 * e * Math.sin(L.t * 15), 0])); let Y = V.lerp(L.N, N, k); Y = V.norm(V.sub(Y, V.mul(Z, V.dot(Y, Z)))); Y = rotAx(Y, Z, .14 * e * Math.sin(L.t * 12 + .6)); setBoard([pos[0], pos[1] + L.dy * (1 - k) + .035 * e * Math.sin(L.t * 19), pos[2]], Z, Y);
+  const u = V.norm(toBoard(V.norm(V.add(V.mul(actor.Y, .4), [0, .6, 0])))), st = poseStand(u, .95, 0, .8, 0, G.t); actor.pose = L.t < .38 ? blendPose(L.o, st, ss(0, .34, L.t)) : blendPose(st, posePopup(1 - clamp((L.t - .38) / .82, 0, 1), u), ss(.38, .55, L.t)); if (L.t > 1.2) P.ld = null;
+}
 /* too slow, the wave is lost: she glides on a little and lies down on the board to paddle */
 function layDown(title) {
   const w = R.w, vx = D.dir * R.v * Math.cos(R.th) * .8, vz = Math.max(0, -Math.sin(R.th)) * R.v * .6 + .5; closeRide(title, true); w.ridden = false;
@@ -121,7 +133,7 @@ function lipContact(w, n) { // n = somebody else on the wave
   if (hit(pt(q.head, .03), .07)) return "head"; if (hit(pt(q.che), .06) || hit(pt(q.pel), .06)) return "body";
   for (const k of [-.45, 0, .45]) if (hit(V.mad(at, Z, k), .03)) return "board"; if (!n && !(R.sn > 0) && !(R.post > 0) && (hit(pt(q.haL), .01) || hit(pt(q.haR), .01))) return "arm"; return "";
 }
-function lipHit(kind) { const w = R.w, v = R.v, tb = R.tube > .25; wipe(kind === "head" ? "Hit by the lip" : kind === "arm" ? "The lip caught your arm" : kind === "board" || kind === "body" ? "The lip landed on you" : "Pushed back by the lip", kind === "head" || kind === "arm" ? TOUCH ? "Stay lower: hold ▲ to tuck" : "Stay lower: hold ↑ to tuck" : kind === "board" || kind === "body" ? "" : "Too late to get out here"); W.lip = w; W.v = [D.dir * v * .35, kind === "head" || kind === "arm" ? 2.5 : 1.6, D.c + 2.2]; W.brk = kind === "board" || kind === "body" || kind === "lip"; P.bru = Math.min(3, (P.bru || 0) + 1); W.tb = tb; sfx.thud(); cam.shake = 1.8; G.slow = .35; lipSpin(); }
+function lipHit(kind) { if (smallFoam(section(R.w, R.x))) { toBelly(); return; } const w = R.w, v = R.v, tb = R.tube > .25; wipe(kind === "head" ? "Hit by the lip" : kind === "arm" ? "The lip caught your arm" : kind === "board" || kind === "body" ? "The lip landed on you" : "Pushed back by the lip", kind === "head" || kind === "arm" ? TOUCH ? "Stay lower: hold ▲ to tuck" : "Stay lower: hold ↑ to tuck" : kind === "board" || kind === "body" ? "" : "Too late to get out here"); W.lip = w; W.v = [D.dir * v * .35, kind === "head" || kind === "arm" ? 2.5 : 1.6, D.c + 2.2]; W.brk = kind === "board" || kind === "body" || kind === "lip"; P.bru = Math.min(3, (P.bru || 0) + 1); W.tb = tb; sfx.thud(); cam.shake = 1.8; G.slow = .35; lipSpin(); }
 /* Hit by the lip, after Alessandro: one single movement. The lip hits the head, the head is pushed away first, the body flips after it in the same direction, and when she hits the water she goes on turning that way, only much slower. Never a change of direction: the wash (updateWash) takes over axis and speed (M.spin).
    Everything is written in the axes of the trunk: z = to the head, x = to her left, y = her back (as poseTumble), so the limbs can go loose while the trunk turns on */
 function lipSpin() {
