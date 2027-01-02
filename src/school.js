@@ -1,5 +1,5 @@
 "use strict";
-/* school.js - Surf school, Training (menu: Surf school). Short exercises that start again and again at the same moment.
+/* school.js - Surf school, Training (menu: Single, Surf school). Short exercises that start again and again at the same moment.
    The picture stands still until the dial (or a key) is touched, then everything runs. When the exercise is over, or she falls, she is back at the start.
    take = the wave comes, which way does it go, sprint, push up, stand. combo = bottom turn and top turn, snap, cut, tube (at The Wedge), pump (at The Wall, only to the right). side: 1 = a left, -1 = a right (as the surfer sees it)
    The board is always the hybrid (everybody starts the same). Another one: Settings during the training (MENU.OPTS board), until the training is over */
@@ -63,7 +63,7 @@ const TRN = {
   page() { $("trD").textContent = "Direction: " + (this.side > 0 ? "left" : "right"); },
   init() {
     try { this.side = +localStorage.getItem("surfgame.side") > 0 ? 1 : -1; } catch (e) { }
-    $("bSchool").onclick = () => MENU.first(() => MENU.open("school")); $("scT").onclick = () => TUT.start(); $("scR").onclick = () => MENU.open("train"); $("scB").onclick = () => MENU.open("main"); $("trB").onclick = () => MENU.open("school");
+    $("bSchool").onclick = () => MENU.first(() => MENU.open("school")); $("scT").onclick = () => TUT.start(); $("scR").onclick = () => MENU.open("train"); $("scB").onclick = () => MENU.open("single"); $("trB").onclick = () => MENU.open("school");
     for (const [id, k] of [["trTake", "take"], ["trCombo", "combo"], ["trSnap", "snap"], ["trCut", "cut"], ["trTube", "tube"], ["trPump", "pump"]]) $(id).onclick = () => { audioInit(); this.start(k); }; $("trD").onclick = () => { this.flip(); this.page(); }; $("trnS").onclick = e => { this.flip(); e.currentTarget.blur(); }; $("trnX").onclick = () => this.exit(); this.page();
   }
 };
