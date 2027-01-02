@@ -4,7 +4,7 @@
    It never changes the game. "Send to Claude" gives a text with all changes; they are worked into the formulas of the game by hand, so that the movements keep flowing. */
 const ADM = {
   LIM: [4, 10], sel: 0, play: true, spd: 1, t: 0, yaw: 0, pit: .16, dist: 4.4, draft: null, W: [], th: [], st: { e: {}, last: {} }, cam: null, thumbs: new Set(), drag: null, orig: false,
-  BN: { easy: "Beginner softy", mid: "Funboard", real: "Hybrid shortboard", expert: "High performance shortboard", gun: "Big wave gun" },
+  BN: { easy: "Beginner softy", mid: "Funboard", fish: "Retro twin fish", real: "Hybrid shortboard", expert: "High performance shortboard", gun: "Big wave gun" },
   /* the sliders: key, label, from, to, unit */
   P: [["Stance", [["h", "Height", -45, 35, "cm"], ["fw", "Weight forward", -40, 40, "cm"], ["ac", "Weight sideways", -30, 30, "cm"], ["lf", "Lean forward", -70, 70, "°"], ["ls", "Lean sideways", -60, 60, "°"]]],
     ["Rotation", [["hr", "Hips", -90, 90, "°"], ["tr", "Waist and shoulders", -90, 90, "°"], ["hy", "Head left / right", -90, 90, "°"], ["hp", "Head up / down", -60, 60, "°"]]],

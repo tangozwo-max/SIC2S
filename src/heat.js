@@ -27,7 +27,7 @@ const HT = {
   /* the opponent: same class, so the same kind of board in other colours */
   seed() {
     const b = MYBOARDS[myBoard()], k = myBoard(); if (!this.brds[k]) this.brds[k] = mkBoard(Object.assign({}, b, { mesh: null, art: undefined, deck: [.95, .96, .97, 1], s1: [.08, .26, .72, 1], s2: [.08, .26, .72, 1], rail: [.08, .26, .72, 1], bot: [.88, .90, .94, .8] }));
-    PACK = 1; LANES = 0; const sd = Math.random() < .5 ? 1 : -1, x = peakX() + sd * rnd(5, 7), z = LINEUP_Z - rnd(4, 7), n = { i: 0, ht: 1, dir: D.dir, look: this.LOOK + (this.side(1) ? 2 : 0) + (Math.random() < .5 ? 1 : 0), sty: STYLES[{ easy: 0, mid: 4, real: 2, expert: 2, gun: 3 }[k] || 0], ag: .3, brd: this.brds[k], home: { x, z }, x, z, st: "SIT", psi: 0, v: 0, ph: rnd(6), sit: 1, t: rnd(4), sp: 2.7, dv: -1, ld: -1, hs: -1, under: 0, fr: 0, vao: Object.assign(makeVAO(new Float32Array(15000 * 10), [3, 3, 4], gl.DYNAMIC_DRAW), { n: 0 }) };
+    PACK = 1; LANES = 0; const sd = Math.random() < .5 ? 1 : -1, x = peakX() + sd * rnd(5, 7), z = LINEUP_Z - rnd(4, 7), n = { i: 0, ht: 1, dir: D.dir, look: this.LOOK + (this.side(1) ? 2 : 0) + (Math.random() < .5 ? 1 : 0), sty: STYLES[{ easy: 0, mid: 4, fish: 1, real: 2, expert: 2, gun: 3 }[k] || 0], ag: .3, brd: this.brds[k], home: { x, z }, x, z, st: "SIT", psi: 0, v: 0, ph: rnd(6), sit: 1, t: rnd(4), sp: 2.7, dv: -1, ld: -1, hs: -1, under: 0, fr: 0, vao: Object.assign(makeVAO(new Float32Array(15000 * 10), [3, 3, 4], gl.DYNAMIC_DRAW), { n: 0 }) };
     crowd.push(n); this.opp = n; this.ost = "SIT";
   },
   // ---- the horn: two air horns a little apart in pitch, blown together

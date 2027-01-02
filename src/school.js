@@ -14,7 +14,7 @@ const TRN = {
     pump: { name: "Pump", spot: 4, ft: 6, side: -1, at: { m: .5, th: 0, v: 8, p: 7 }, text: () => "The Wall is fast. Tap " + TRN.btn("PUMP", "W") + " again and again and stay ahead of it" }
   },
   btn: (t, k) => "<k>" + (TOUCH ? t : k || "Space") + "</k>",
-  boards() { return this.k === "snap" ? ["real", "expert"] : MENU.BOARDS; }, // a long board does not snap
+  boards() { return this.k === "snap" ? ["fish", "real", "expert"] : MENU.BOARDS; }, // a long board does not snap
   board(k) { if (!this.on || k === G.bd || !this.boards().includes(k)) return; G.bd = k; settings(); this.note = ""; this.set(); },
   start(k) {
     if (!this.X[k]) return; const x = this.X[k]; this.k = k; MP.leave(); this.keep = { s: MP.settings(), cn: G.cnR }; this.on = true; this.n = this.ok = 0; this.note = ""; G.cnR = 0; MP.use(Object.assign({}, this.keep.s, { real: true, bd: "real", ft: x.ft || 5, per: 13, wind: -.5, spot: x.spot === undefined ? 3 : x.spot, ww: 0 })); MENU.on = 0; UI.start("free"); clearTimeout(UI.mt); $("msg").className = ""; $("trn").hidden = false; this.set();

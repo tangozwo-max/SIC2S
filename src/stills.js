@@ -5,7 +5,7 @@
    Never give an old number to another movement, never change EVERY or the input (set, f) of a movement without need: the numbers in old feedback would point to something else. Where each picture comes from in the code: admin/STILLS.md, and STL.where() */
 const STL = {
   EVERY: 6, W: 800, H: 600, seed: 1, cur: 0, side: "F", board: "real", view: "side", shots: [], run: 0, notes: {}, big: -1,
-  LV: { easy: 2, mid: 1, real: 2, expert: 3, gun: 3 }, BN: { real: "Hybrid shortboard", expert: "High performance", mid: "Funboard", easy: "Beginner softy", gun: "Big wave gun" }, VN: { side: "From the side", ahead: "From the front", back: "From behind", game: "In the game" },
+  LV: { easy: 2, mid: 1, fish: 2, real: 2, expert: 3, gun: 3 }, BN: { real: "Hybrid shortboard", expert: "High performance", mid: "Funboard", easy: "Beginner softy", fish: "Retro twin fish", gun: "Big wave gun" }, VN: { side: "From the side", ahead: "From the front", back: "From behind", game: "In the game" },
   clr() { inp.l = inp.r = inp.u = inp.d = inp.q = inp.e = inp.act = inp.sn = 0; dial.on = 0; dial.x = dial.y = dial.m = 0; for (const k of ["as", "sd", "ys", "yw", "h0", "lk", "cf"]) dial[k] = undefined; dial.was = dial.spin = 0; TAP.s = TAP.on = 0; },
   world(b, wind = -.5, ft = 5) { this.seed = 7; G.t = 100; this.clr(); G.raw = false; MP.use({ lv: this.LV[b], ft, per: 13, wind, spot: 3, look: 1 }); G.xp = false; MENU.on = 0; G.cnR = 0; G.bd = b; UI.start("free"); G.scores = []; pickBoard(b); P.stam = 1; crowd = []; UI.hs = 3; G.esF = G.tsF = undefined; this.PH = 0; this.A = undefined; this.T1 = this.T3 = 0; cam.cut = true; },
   /* on a wave: d = direction (-1 frontside, +1 backside), s = height on the face, heading, speed, metres ahead of the curl */
